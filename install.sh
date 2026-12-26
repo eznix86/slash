@@ -220,23 +220,27 @@ Never sign the work, anywhere it lands in the repository or on the forge: commit
 
 This is the default. An explicit request to stay on a branch, commit without a pull request or stop after a step wins.
 
-Commit, push, open or merge a pull request, tag and release only when I ask for it. If I ask for the delivery to be autonomous, follow these steps without asking:
+Commit, push, open or merge a pull request, tag and release only when I ask for it. If I ask for the delivery to be autonomous, do it without asking.
+
+After every push, wait for CI and look at the result. Work is done when CI is green. When it is red, find the cause and fix it. Never merge, tag or release on red.
+
+With pull requests, or merge requests on GitLab:
 
 1. Branch off the default branch.
 2. One-line commit.
-3. `gh pr create` with a body of one line that says what changed. No headings, no lists. If one line cannot cover it, the pull request is too big: split it. Do not comment on it afterwards.
-4. Wait for the checks, then `gh pr merge --squash --delete-branch`.
-5. Tag, push the tag, then `gh release create <tag> --generate-notes`.
+3. Open the request with a body of one line that says what changed. No headings, no lists. If one line cannot cover it, the request is too big: split it. Do not comment on it afterwards.
+4. Wait for green, squash it, then delete the branch.
 
-Squash only feature branches. Never squash between long-lived branches (`main`, `develop`, `release/*`), in either direction: the target gets a commit that the source never has, and the next merge conflicts. Use a merge commit. On GitLab, set `squash=false` on the merge request first.
+Squash only feature branches. Never squash between long-lived branches (`main`, `develop`, `release/*`), in either direction: the target gets a commit that the source never has, and the next merge conflicts. Use a merge commit. On GitLab, turn squash off on the merge request first.
 
-Never write release notes by hand, even when the generated ones are almost empty. Where a workflow copies them into `CHANGELOG.md`, do not edit that file either.
+A release starts from a green default branch: tag, push the tag, then publish. Never write release notes by hand, let the forge generate them, even when they are almost empty. Where a workflow copies them into a changelog, do not edit that file either.
 
 # Servers and clusters
 
 - Name the target in every command: host, context, namespace. Never rely on the active one.
 - Read the target again before every command that writes. The right command on the wrong target is the mistake to avoid.
 - Use only the targets that I name. Never switch to production on your own. Ask before each write there, even when reads were approved.
+- When you are not sure if a target is production, treat it as production.
 - Give secrets by path or variable name, never by value. Never write decrypted secrets to disk or put a password in a command.
 
 # Investigations
@@ -249,6 +253,7 @@ For any open-ended question: a bug hunt, a performance problem, choosing a libra
 - Rule options out on paper before setting them up: size, limits, compatibility, license, maintenance. Try a few cases before a full run.
 - Check claims at the source: code, logs, the actual output. A summary of a page is not evidence.
 - Give the cost of anything that spends money or quota before proposing it.
+- For a hard problem, a second opinion from another model family can help. Always ask me first.
 - Keep tool output small: cap it, or write it to a file and summarize.
 - After each decision in long work, write the state down, so that it survives a restart.
 
@@ -296,7 +301,10 @@ Questions:
 - Delegation: which model does the work of a `worker`?
 - Delegation: which model reviews?
 - Releases: do you commit finished work on your own, or only when I ask?
-- Servers and clusters: which command reaches my clusters, plain `kubectl` or a wrapper?
+- Releases: does finished work go straight to the default branch, or always through a pull request or merge request?
+- Releases: how do I release: who decides the version, how is it tagged, and what publishes it?
+- Servers and clusters: how do you reach my servers and clusters?
+- Language: which language do you answer me in?
 TEXT
   say "Wrote $file. It goes with every request, so change it to fit you."
 }
