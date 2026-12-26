@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, chown, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -48,9 +48,8 @@ export function servedReleases() {
       await mkdir(join(folder, "content"));
       await writeFile(join(folder, "content", inside), program);
       await chmod(join(folder, "content", inside), 0o755);
-      const isGnu = (await Bun.$`tar --version`.text()).includes("GNU");
-      const owned = owner === undefined ? [] : isGnu ? [`--owner=${owner}`] : ["--uid", `${owner}`];
-      await Bun.$`tar ${owned} -czf ${join(folder, "archive")} -C ${join(folder, "content")} ${inside}`.quiet();
+      if (owner !== undefined) await chown(join(folder, "content", inside), owner, owner);
+      await Bun.$`tar -czf ${join(folder, "archive")} -C ${join(folder, "content")} ${inside}`.quiet();
       const archive = new Uint8Array(await readFile(join(folder, "archive")));
       const actual = new Bun.CryptoHasher("sha256").update(archive).digest("hex");
       releases.set(version, { archive, sum: sum ?? actual, draft, stalls });
