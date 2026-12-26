@@ -2,17 +2,17 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { compileLikeTheRelease } from "~test/support/build.ts";
 import { finished } from "~test/support/project.ts";
 
-const repository = join(import.meta.dir, "..", "..");
-const binary = join(repository, "dist", "slash");
+const released = process.env.RELEASED_AS ? join(import.meta.dir, "..", "..", "dist", "slash") : undefined;
 
 let elsewhere: string;
+let binary: string;
 beforeAll(async () => {
-  const build = Bun.spawn([process.execPath, "run", "build"], { cwd: repository, stdout: "pipe", stderr: "pipe" });
-  const { exitCode, stderr } = await finished(build);
-  if (exitCode !== 0) throw new Error(stderr);
   elsewhere = await realpath(await mkdtemp(join(tmpdir(), "pi-binary-")));
+  binary = released ?? join(elsewhere, "slash");
+  if (!released) await compileLikeTheRelease("./src/main.ts", binary);
 }, 60_000);
 afterAll(() => rm(elsewhere, { recursive: true, force: true }));
 

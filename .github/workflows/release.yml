@@ -23,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       PROGRAM: ${{ matrix.program }}
-      RELEASED_AS: ${{ github.ref_type == 'tag' && format('slash-{0}', matrix.program) || '' }}
+      RELEASED_AS: slash-${{ matrix.program }}
     steps:
       - uses: actions/checkout@v7
       - if: ${{ !matrix.image }}
