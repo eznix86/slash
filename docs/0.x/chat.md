@@ -1,0 +1,54 @@
+# Chat
+
+A chat asks at a `›` prompt, answers, and asks again.
+
+```bash
+/ -i                 # open a chat
+/ c fix the tests    # open a chat with a first message
+```
+
+`-i`, `--interactive` and the word `chat` do the same. So does a `new` or `global` with no prompt. With `chat` on in [settings](./settings), every prompt stays open as a chat, and `--once` asks for a single run.
+
+`--new`, `--session` and `--model` apply. The chat holds its session until it ends or switches. A chat needs a terminal for both the keyboard and stderr. It does not read a pipe.
+
+## Keys
+
+| Key                              | Effect                                    |
+| -------------------------------- | ----------------------------------------- |
+| Enter                            | send                                      |
+| Esc, Ctrl+C, Ctrl+D, empty Enter | end the chat                              |
+| Ctrl+C during an answer          | stop that answer only                     |
+| Ctrl+B                           | send the chat to the background           |
+| ↓ on an empty line               | open the [list of work](./background-work) |
+
+A pasted text keeps its line breaks. What you type during an answer waits at the next prompt. Its Enter does not send it.
+
+With [background work](./background-work) or [schedules](./schedules), Esc, Ctrl+D and an empty line ask first. So does opening another run from `/tasks` or `/cron`: press Enter twice.
+
+A failed answer prints its error and the chat goes on. Each answer ends with its own duration and CPU share. The memory is the peak since the program started.
+
+## Words of the chat
+
+When one of these is the whole message, the chat runs it. A space after the slash is allowed. Every other message goes to the agent.
+
+| Message                       | Effect                                      |
+| ----------------------------- | ------------------------------------------- |
+| `/new`, `/n`                  | start a new session                         |
+| `/sessions`, `/session`, `/s` | switch to another [session](./sessions)      |
+| `/history`                    | print the whole conversation                |
+| `/global`, `/g`               | switch to the global conversation, or back  |
+| `/todos`, `/todo`, `/t`       | show and edit the [todos](./todos)           |
+| `/memory`, `/memories`        | show and edit the [memory](./memory)         |
+| `/machines`, `/machine`       | add and remove [machines](./machines)        |
+| `/models`, `/model`, `/m`     | change the default model, and go on with it |
+| `/tasks`, `/task`, `/b`       | the list of work and background runs        |
+| `/cron`                       | list the schedules, or open one             |
+| `/undo`                       | [undo](./undo) the files of the last run     |
+| `/settings`, `/config`        | show and change the [settings](./settings)   |
+| `/b <prompt>`                 | start a background run in this folder       |
+| `/compact`                    | [summarize](./compaction) the conversation   |
+| `/compact <instructions>`     | summarize, and say what to keep             |
+| `/help`, `/h`                 | list these                                  |
+| `!<command>`                  | [run a command yourself](./your-commands)    |
+
+After a switch, the chat shows the first line and the conversation. It does not switch to a session that another run holds or that cannot be opened.
