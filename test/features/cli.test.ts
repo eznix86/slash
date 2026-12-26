@@ -106,8 +106,7 @@ test("a run killed with SIGKILL mid-answer is resumed by the next one", async ()
   const killed = startInTerminal(project, ["count"], { FAUX_SCRIPT: "slow" });
   await killed.shows("token20 ");
   expect(killed.screen()).not.toContain("token1999");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const { stdout, stderr, exitCode } = await project.run("resumed", ["and then?"]);
   expect(exitCode).toBe(0);

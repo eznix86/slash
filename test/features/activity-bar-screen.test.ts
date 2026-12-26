@@ -92,7 +92,7 @@ test("ctrl+b in a view goes back first, and sends the chat away on the next pres
   expect(run.child.exitCode).toBeNull();
   run.type("\x02");
   expect(await run.child.exited).toBe(0);
-  expect(run.display()).toContain("goes on in the background");
+  expect(run.display()).toContain("works in the background");
   expect(pidsIn(project()).every(isAlive)).toBe(true);
   await open("go");
 });

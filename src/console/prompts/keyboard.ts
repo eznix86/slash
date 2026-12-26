@@ -31,6 +31,7 @@ export type KeyboardView = {
   toggleDetails: () => void;
   cycleThinking: () => void;
   sendAway: () => void;
+  pressed: () => void;
   suspend: () => void;
   resume: () => void;
   steer: (key: Key, isTypingAhead: boolean) => boolean;
@@ -118,6 +119,7 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
   }
 
   function receive(typed: Key[]) {
+    if (typed.length > 0) view.pressed();
     const keys = (captor ? captor(typed) : typed).filter((key) => !obey(key));
     const isRunning = watching !== undefined && !listener;
     waiting.push(...(isRunning ? typedDuringRun(keys, waiting) : keys));

@@ -48,9 +48,14 @@ A waiting task that an older version of slash started goes on in the current one
 
 ## Send a run to the background
 
-Press Ctrl+B in a run or a chat. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it finished.
+Press Ctrl+B in a run or a chat, or [close the terminal](./working#close-the-terminal) while it works. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it finished.
 
-At the `›` of a chat with nothing running, Ctrl+B only says so.
+```text
+Task 3 works in the background: fix the login test · / tasks to look
+you get a notification when it is done
+```
+
+The second line comes when `notifications` is on. At the `›` of a chat with nothing running, Ctrl+B only says so.
 
 ## When a run ends
 
@@ -60,7 +65,7 @@ The next `/` on a terminal says once which runs have finished, failed or were in
 Task 3 finished: fix the login test · / tasks
 ```
 
-Turn on `notifications` in [settings](./settings) to get a notification.
+You also get a system notification. Turn `notifications` off in [settings](./settings) when you do not want it.
 
 ## Tasks the agent starts
 

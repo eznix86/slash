@@ -71,8 +71,7 @@ test("a queued message of a killed process is taken by the resumed run, which ca
   await killed.shows("Thinking");
   await openLine(killed, "kept\t");
   await killed.shows("› kept · queued");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const run = start("held", ["next"]);
   await run.shows("Thinking");

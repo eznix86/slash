@@ -37,7 +37,6 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
       thinking,
       hasUnfinishedRun: false,
       close: joined.leave,
-      goesOn: () => `Task ${record.id} goes on · ${COMMAND_NAME} tasks`,
     });
     return {
       ...opened,

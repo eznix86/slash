@@ -152,6 +152,8 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
     isAsking: () => asked.length > 0,
     sayAsking,
     compactWhileWaiting,
+    notifies: async () => app.notifies && (await app.settings.isOn("notifications")),
+    title: titleOf,
     isScheduled: () => resident?.runs.isScheduled() === true,
     async work() {
       const status = await resident?.agent.status();

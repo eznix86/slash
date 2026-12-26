@@ -64,7 +64,7 @@ test("ctrl+b at the prompt keeps the chat with its schedule, and stopping the ta
   await shown(chat, /Started\.[\s\S]*Ask anything/);
   chat.type("\x02");
   expect(await chat.child.exited).toBe(0);
-  expect(chat.display()).toContain("Task 1 goes on in the background");
+  expect(chat.display()).toContain("Task 1 works in the background");
   await passTime(project, 11 * 60_000);
   await due(1);
   expect(store(project).read(1)?.end).toBeUndefined();

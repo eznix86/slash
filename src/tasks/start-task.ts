@@ -24,7 +24,10 @@ export async function startTask(store: TaskStore, run: NewRun) {
   );
   try {
     await joined.open({ model, announce: true });
-    return await joined.background({ draft: "", pending: prompt, title, startedBy }, (task) => `Task ${task} goes on`);
+    return await joined.background(
+      { draft: "", pending: prompt, title, startedBy },
+      ({ task }) => `Task ${task} goes on`,
+    );
   } finally {
     await joined.leave();
   }

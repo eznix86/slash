@@ -2,6 +2,7 @@ import type { Link } from "~/agent/remote-conversation.ts";
 import { Departed } from "~/support/interrupt.ts";
 import { type Connection, Ended, Refused, within } from "~/support/socket-messages.ts";
 import {
+  type Answers,
   askOver,
   type BecomeTask,
   type Open,
@@ -97,13 +98,14 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
       gone: gone.signal,
       leave,
       depart,
+      abandon: () => void connection.ask({ kind: "abandon" }).catch(() => {}),
       open: (opening: Omit<Open, "kind">) => through(() => askOver<"open">(connection, { kind: "open", ...opening })),
       close: () => through(() => askOver<"close">(connection, { kind: "close" })),
-      background(leavingWith: Omit<BecomeTask, "kind">, line: (task: number) => string) {
+      background(leavingWith: Omit<BecomeTask, "kind">, line: (task: Answers["background"]) => string) {
         const asked = askOver<"background">(connection, { kind: "background", ...leavingWith });
-        const departed = asked.then(({ task }) => {
-          depart(new Departed(line(task)));
-          return task;
+        const departed = asked.then((answer) => {
+          depart(new Departed(line(answer)));
+          return answer.task;
         });
         departing = departed.then(
           () => {},

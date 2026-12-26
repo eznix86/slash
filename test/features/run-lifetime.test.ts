@@ -28,7 +28,7 @@ test("Ctrl+C stops the run and its command, and exits 130", async () => {
   expect((await project.run("report", ["again"])).stderr).not.toContain("Resuming");
 });
 
-test.each(["SIGKILL", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)(
+test.each(["SIGTERM", "SIGQUIT"] as const)(
   "a client that gets %s takes the run and its command with it, to be resumed",
   async (signal) => {
     const { project, run, command } = await working();
@@ -40,13 +40,6 @@ test.each(["SIGKILL", "SIGTERM", "SIGHUP", "SIGQUIT"] as const)(
     expect((await project.run("report", ["tasks"])).stdout).toBe("No tasks\n");
   },
 );
-
-test("closing the terminal ends the run and its command", async () => {
-  const { project, run, command } = await working();
-  run.child.terminal!.close();
-  await run.child.exited;
-  await allEnd(command, ...hostPids(project));
-});
 
 test("a host that dies under a run is an error", async () => {
   const { project, run } = await working();

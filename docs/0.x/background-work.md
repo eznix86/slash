@@ -84,9 +84,10 @@ The work belongs to the process of the conversation.
 | Ctrl+B                            | keeps it in a background run, which lasts as long as the work             |
 | Ctrl+C in a waiting single run    | stops all of it                                                           |
 | Ctrl+C during an answer in a chat | stops the answer only                                                     |
-| terminal closed, crash or kill    | commands end. Subagents go on when the session is opened again            |
+| terminal closed or screen killed  | keeps it in a background run, as Ctrl+B does                              |
+| the process of the agent dies     | commands end. Subagents go on when the session is opened again            |
 
-After a terminal was closed or a process was killed, the agent hears with your next message that its commands were interrupted.
+After the process of the agent was killed, the agent hears with your next message that its commands were interrupted.
 
 ## Limits
 

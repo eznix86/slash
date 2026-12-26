@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { killIfAlive } from "~test/support/background.ts";
 import type { createProject } from "~test/support/project.ts";
@@ -29,6 +30,11 @@ export function startInTerminal(project: Project, args: string[], env: Record<st
   return {
     child,
     type: (keys: string) => child.terminal!.write(keys),
+    async killWithItsHost() {
+      for (const host of hostsOf(project)) killIfAlive(host);
+      child.kill("SIGKILL");
+      await child.exited;
+    },
     screen: () => Bun.stripANSI(screen),
     raw: () => screen,
     display() {
@@ -49,6 +55,11 @@ export function startInTerminal(project: Project, args: string[], env: Record<st
       }
     },
   };
+}
+
+function hostsOf({ home }: Project) {
+  const file = join(home, "host-pids");
+  return existsSync(file) ? readFileSync(file, "utf8").split("\n").filter(Boolean).map(Number) : [];
 }
 
 function asTheProgram<Program extends Bun.Subprocess>(shell: Program) {

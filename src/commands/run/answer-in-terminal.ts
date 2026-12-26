@@ -4,11 +4,13 @@ import { keptRecorded, recordRan } from "~/agent/shell/ran.ts";
 import type { Following, Replay } from "~/agent/transcript/follow.ts";
 import { answer, finishUnfinishedRun, joinRun } from "~/agent/run.ts";
 import { followQuestions } from "~/commands/run/follow-questions.ts";
+import { hintThatItGoesOn } from "~/commands/run/stay-hint.ts";
 import { compactingWhenAsked } from "~/commands/compaction/steered-compaction.ts";
 import { isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
 import type { TypeAhead } from "~/console/prompts/keyboard.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { abortOnCtrlC, type Interrupt, pressCtrlC } from "~/support/interrupt.ts";
+import type { Clock } from "~/support/clock.ts";
 import { asTyped, type Ran } from "~/support/user-command.ts";
 import { goneOf, type Opened } from "~/commands/run/opened.ts";
 
@@ -27,6 +29,7 @@ export type AnswerOptions = {
   shownThrough?: (entry: EntryId) => void;
   waitsForJobs?: boolean;
   askedFrom?: string;
+  clock: Clock;
 };
 
 export async function answerInTerminal(opened: Opened, terminal: Terminal, options: AnswerOptions) {
@@ -46,6 +49,7 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
       isAway = true;
       away(draft);
     });
+  using _hint = opened.kind === "hosted" ? hintThatItGoesOn(terminal, options.clock) : undefined;
   await conversation.markFigures();
   terminal.countRun();
   using _keys = terminal.watchKeys(typeAhead, isDrafting);

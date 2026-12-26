@@ -3,6 +3,7 @@ import { remoteConversation } from "~/agent/remote-conversation.ts";
 import type { App } from "~/app.ts";
 import type { Opened } from "~/commands/run/opened.ts";
 import { withThinkingKey } from "~/commands/run/saved-switches.ts";
+import { wentAway } from "~/commands/tasks/task-words.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { type Measurements, measureProcess } from "~/console/measurements.ts";
 import { describeFailure } from "~/support/interrupt.ts";
@@ -17,12 +18,11 @@ export type Linked = {
   thinking: Thinking;
   hasUnfinishedRun: boolean;
   close: () => Promise<void>;
-  goesOn: (task: number) => string;
   timedHere?: Measures;
 };
 
 export function linkedAgent(app: App, joined: HostLink, linked: Linked): Opened {
-  const { session, model, thinking, hasUnfinishedRun, close, goesOn, timedHere } = linked;
+  const { session, model, thinking, hasUnfinishedRun, close, timedHere } = linked;
   const { terminal } = app;
   const hosted = remoteConversation({ session, link: joined.link, close });
   const remote = timedHere ? timedInThisProcess(hosted, timedHere) : hosted;
@@ -33,7 +33,7 @@ export function linkedAgent(app: App, joined: HostLink, linked: Linked): Opened 
     gone: joined.gone,
     sendAway: {
       send(leaving) {
-        joined.background(leaving, goesOn).catch((error: unknown) => {
+        joined.background(leaving, wentAway).catch((error: unknown) => {
           if (leaving.pending !== undefined) terminal.notSent([leaving.pending]);
           terminal.fail(describeFailure(error));
         });

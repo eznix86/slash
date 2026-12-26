@@ -167,3 +167,6 @@ printWidth = 120
     ] },
   ] },
 ]
+
+[test]
+preload = ["./test/support/quiet-notifications.ts"]
