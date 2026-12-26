@@ -3,6 +3,7 @@ import type { Action } from "~/commands/command-line/action.ts";
 import { showArrival } from "~/commands/sessions/history.ts";
 import { hasWork, leftBehind, NO_WORK, workIn } from "~/commands/chat/leaving.ts";
 import { openTask } from "~/commands/tasks/open-task.ts";
+import { checkInBackground } from "~/commands/updates/background-check.ts";
 import type { Stay, Turn, Visit } from "~/commands/chat/stay.ts";
 import type { App } from "~/app.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
@@ -30,6 +31,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
   let stay: Stay | undefined;
   let held: Claim | undefined;
   let keyboard: Disposable | undefined;
+  await using _updates = checkInBackground(app);
 
   async function leave(left: Stay | undefined, { isLastOne = false, keepsSchedules = false } = {}) {
     if (!left) return;

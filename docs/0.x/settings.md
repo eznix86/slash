@@ -24,6 +24,7 @@ There is one set of settings for every folder and the global conversation.
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
 | `compact-at`     | the tokens of context at which [compaction](./compaction) starts        | `default`        |
 | `compact-idle`   | compaction while idle above this many tokens                            | `150K`           |
+| `updates`        | how slash [updates itself](./installation#update)                       | `automatic`      |
 
 ## From the command line
 
@@ -43,6 +44,7 @@ There is one set of settings for every folder and the global conversation.
 | `cost-limit`              | an amount, or `off`                                           |
 | `compact-at`              | tokens such as `300K`, or `default`                           |
 | `compact-idle`            | tokens, or `off`                                              |
+| `updates`                 | `automatic`, `tell` or `off`                                  |
 
 Tokens are 20K or more. An amount over what the model allows changes nothing.
 

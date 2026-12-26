@@ -3,8 +3,10 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { claimFile } from "~/support/claim-file.ts";
 
+export const homeDirectory = () => resolve(process.env.SLASH_HOME || join(homedir(), ".slash"));
+
 export async function openHome() {
-  const directory = resolve(process.env.SLASH_HOME || join(homedir(), ".slash"));
+  const directory = homeDirectory();
   await mkdir(directory, { recursive: true, mode: 0o700 });
   await chmod(directory, 0o700);
   return {

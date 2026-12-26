@@ -28,3 +28,18 @@ test("a narrow terminal loses the way to open first, and then cuts the line", ()
   expect(barLine(counts, 55)).toBe("  2 agents · 1 command · 3 tasks · 1 waits for you");
   expect(barLine(counts, 30)).toBe("  2 agents · 1 command · 3 ta…");
 });
+
+const ready = { kind: "ready", version: "0.1.1" } as const;
+
+test("with nothing to count, a newer version stands alone on the right", () => {
+  expect(barLine({}, 80, ready)!.trimStart()).toBe("v0.1.1 ready · next launch");
+  expect(Bun.stringWidth(barLine({}, 80, ready)!)).toBe(79);
+  expect(barLine({}, 80, { kind: "out", version: "0.1.1" })!.trimStart()).toBe("v0.1.1 is out · / update");
+  expect(barLine({}, 20, ready)).toBeUndefined();
+});
+
+test("a newer version shares the bar while there is room, and goes first when there is not", () => {
+  const counts = { agent: 1 };
+  expect(drawn(barLine(counts, 80, ready))).toBe("  1 agent | v0.1.1 ready · next launch    ↓ open");
+  expect(barLine(counts, 40, ready)).toBe(barLine(counts, 40));
+});

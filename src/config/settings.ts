@@ -3,6 +3,8 @@ import { shownPath } from "~/config/home.ts";
 import { spelled } from "~/config/name.ts";
 import {
   type ModelName,
+  type OptionName,
+  type OptionValue,
   type Setting,
   type SettingName,
   settingNames,
@@ -26,6 +28,7 @@ type ValueOf = {
   thinking: Record<string, string>;
   amount: number;
   tokens: number | "off";
+  option: OptionValue;
 };
 
 type Entry = (typeof SETTINGS)[keyof typeof SETTINGS];
@@ -38,7 +41,8 @@ const IS_VALID = {
   thinking: isLevels,
   amount: isAmount,
   tokens: isTokens,
-} satisfies Record<Setting["kind"], (value: unknown) => boolean>;
+  option: (value, setting) => setting.kind === "option" && setting.values.some((one) => one === value),
+} satisfies Record<Setting["kind"], (value: unknown, setting: Setting) => boolean>;
 
 export const modelKey = ({ provider, modelId }: ModelChoice) => `${provider}/${modelId}`;
 
@@ -82,9 +86,16 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
   const setOn = (name: SwitchName, on: boolean) => save(() => ({ [SETTINGS[name].key]: on }));
   const saveModelOf = (name: ModelName, model: ModelChoice | null) => save(() => ({ [SETTINGS[name].key]: model }));
 
+  async function optionOf(name: OptionName) {
+    return (await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default;
+  }
+
   return {
     isOn,
     setOn,
+    optionOf,
+    updates: () => optionOf("updates"),
+    saveOption: (name: OptionName, value: OptionValue) => save(() => ({ [SETTINGS[name].key]: value })),
     savedModelOf,
     saveModelOf,
     savedModel: () => savedModelOf("model"),
@@ -113,8 +124,9 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
 
 function wrongValueIn(stored: Record<string, unknown>, names: readonly SettingName[]) {
   return names.find((name) => {
-    const { key, kind } = SETTINGS[name];
-    return stored[key] != null && !IS_VALID[kind](stored[key]);
+    const setting: Setting = SETTINGS[name];
+    const { key, kind } = setting;
+    return stored[key] != null && !IS_VALID[kind](stored[key], setting);
   });
 }
 
@@ -139,6 +151,8 @@ function replacementOf(name: SettingName) {
       return "off";
     case "tokens":
       return "default";
+    case "option":
+      return setting.default;
     default:
       return setting satisfies never;
   }

@@ -7,6 +7,8 @@ import { runCli } from "~/kernel.ts";
 import { ollamaProvider } from "~/models/ollama.ts";
 import { platformNotifier } from "~/support/alert.ts";
 
+declare const SLASH_PROGRAM: string | undefined;
+
 registerBunOAuthFlows();
 setBedrockProviderModule(bedrockProviderModule);
 
@@ -15,4 +17,5 @@ process.exitCode = await runCli({
   providers: [...builtinProviders(), ollamaProvider()],
   defaultModel: { provider: "anthropic", modelId: "claude-opus-5-6" },
   notifier: platformNotifier,
+  release: typeof SLASH_PROGRAM === "string" ? SLASH_PROGRAM : undefined,
 });

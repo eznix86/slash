@@ -102,7 +102,8 @@ export async function noteWhatCounts(
 ) {
   if (changed.length === 0) return;
   const isOfThisChat = modelKey(await defaultModelOf(app)) === modelKey(chatModel);
-  const waits = (name: SettingName) => name === "chat" || name === "model" || (name === "thinking" && !isOfThisChat);
+  const waits = (name: SettingName) =>
+    name === "chat" || name === "model" || name === "updates" || (name === "thinking" && !isOfThisChat);
   const texts = (later: boolean) =>
     changed
       .filter(({ name }) => waits(name) === later)
@@ -136,6 +137,14 @@ async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | 
     case "amount": {
       const typed = await app.terminal.ask("Cost limit per answer in dollars, or off", { placeholder: "2" });
       return app.settings.saveCostLimit(amountIn(name, typed));
+    }
+    case "option": {
+      const { text, values } = SETTINGS[setting.name];
+      const options = values.map((value) => ({ value, label: value }));
+      const current = await app.settings.optionOf(setting.name);
+      const chosen = await app.terminal.choose(text, options, current);
+      const value = values.find((one) => one === chosen);
+      return value && app.settings.saveOption(setting.name, value);
     }
     case "tokens": {
       const { text } = SETTINGS[setting.name];

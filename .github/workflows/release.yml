@@ -23,6 +23,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       PROGRAM: ${{ matrix.program }}
+      RELEASED_AS: ${{ github.ref_type == 'tag' && format('slash-{0}', matrix.program) || '' }}
     steps:
       - uses: actions/checkout@v7
       - if: ${{ !matrix.image }}
@@ -48,13 +49,13 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
         run: |
-          docker run --rm --init -v "$PWD:/source" "$IMAGE" sh -ec '
+          docker run --rm --init -e RELEASED_AS -v "$PWD:/source" "$IMAGE" sh -ec '
             apk add -q git openssh procps python3 less vim zsh bash rsync curl tmux screen util-linux perl perl-utils
             addgroup bun wheel
             ln -sf vim /usr/bin/vi
             cp -a /source /home/bun/slash
             chown -R bun:bun /home/bun/slash
-            su bun -c "cd /home/bun/slash && SHELL=/bin/bash scripts/check.sh"
+            su bun -c "cd /home/bun/slash && SHELL=/bin/bash RELEASED_AS=$RELEASED_AS scripts/check.sh"
             mkdir -p /source/dist
             cp /home/bun/slash/dist/slash /source/dist/slash
           '

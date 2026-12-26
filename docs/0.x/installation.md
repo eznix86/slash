@@ -52,7 +52,22 @@ When a file already has another line for `/`, the script replaces it and keeps t
 
 ### Update
 
-Run the script again.
+slash updates itself. When a chat opens, at most once a day, it asks GitHub for the releases in the background. It downloads a newer version, checks it and puts it in place of the program. The next `/` is the new version, and the open chat goes on as it is. Pipes, single runs, background runs and help do not check.
+
+| What                           | Effect                                                    |
+| ------------------------------ | --------------------------------------------------------- |
+| `/ update`                     | check and update now                                      |
+| `/ settings updates automatic` | install a newer version for the next launch (the default) |
+| `/ settings updates tell`      | only say at the bottom of a chat that a newer one is out  |
+| `/ settings updates off`       | never check                                               |
+
+- A finished version moves to finished versions only. A release candidate also moves to a newer candidate. slash never goes back to an older version.
+- A failed update is silent and is tried again the next day. `/ update` says why it failed.
+- slash must be able to write in the folder of the program. In a folder that it cannot write, run the install script again.
+- The previous program stays in `~/.slash/programs`, so that open chats can go on. The two newest are kept.
+- A program that you build yourself does not update itself.
+
+The install script also updates: run it again.
 
 ### Options
 
@@ -81,6 +96,8 @@ bun run build
 mkdir -p ~/.local/bin
 cp dist/slash ~/.local/bin/
 ```
+
+This program does not [update itself](#update). Pull and build again.
 
 The build is compiled ahead of time with `--aot`, which Bun still marks as experimental. The executable does not load `.env` or `bunfig.toml` from the folder where it runs.
 

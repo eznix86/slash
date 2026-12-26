@@ -91,6 +91,7 @@ export const WORDS = {
     takesGlobal: true,
     does: "summarize the conversation to make it smaller. In a chat, words after it say what to keep",
   },
+  update: { aliases: [], position: "alone", inChat: true, does: "update slash to the newest version" },
   help: { aliases: ["h"], position: "alone", inChat: true, does: "show the help" },
 } as const satisfies Record<string, Word>;
 

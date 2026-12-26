@@ -10,6 +10,7 @@ export type Action =
   | { kind: "version" }
   | { kind: "providers" }
   | { kind: "models" }
+  | { kind: "update" }
   | { kind: "compact"; place: PlaceKind }
   | { kind: "settings"; setting?: SettingWords }
   | { kind: "sessions"; place: PlaceKind }

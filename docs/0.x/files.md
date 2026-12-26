@@ -7,6 +7,8 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `auth.json`                   | the logins and API keys                                               |
 | `settings.json`               | the [settings](./settings)                                            |
 | `machines.json`               | the [machines](./machines)                                            |
+| `updates.json`                | when slash last checked for an [update](./installation#update)        |
+| `programs/<version>/slash`    | earlier programs, for chats that were open during an update           |
 | `AGENTS.md`                   | your [instructions](./agents-md); the install script writes a starter |
 | `device-id`                   | the ID of this installation                                           |
 | `<folder name>/<session id>/` | one session, as JSONL                                                 |
@@ -32,5 +34,6 @@ The folder name comes from the folder path. `/Users/ada/My Project` becomes `use
 | `auth.json`     | the run stops and names the file       |
 | `settings.json` | the run stops and names the file       |
 | `todos.json`    | the file is named, and the run goes on |
+| `updates.json`  | it counts as never checked             |
 
-A damaged file is never overwritten. A wrong value in `settings.json` names its key and the `/ settings` command that replaces it. You can also fix that line. The other values are kept. A key that this version does not know stays.
+A damaged file is never overwritten, except `updates.json`. A wrong value in `settings.json` names its key and the `/ settings` command that replaces it. You can also fix that line. The other values are kept. A key that this version does not know stays.

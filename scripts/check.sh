@@ -20,4 +20,8 @@ while read -r file; do
     result=1
   fi
 done <"$failed"
+if [ "$result" -eq 0 ] && [ -n "${RELEASED_AS:-}" ]; then
+  bun run build --define "SLASH_PROGRAM='$RELEASED_AS'"
+  dist/slash --version
+fi
 exit "$result"

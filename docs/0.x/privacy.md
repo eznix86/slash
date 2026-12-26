@@ -10,6 +10,9 @@ Your data stays on your computer, except what a run sends out.
 | [Exa](https://exa.ai)    | the search words of `web_search` and the number of results                                             |
 | the server of a web page | the address that `web_read` opens                                                                      |
 | your machines            | the commands and files of the calls that work there                                                    |
+| GitHub                   | a request for the releases of slash, and the download of a newer one                                   |
+
+A released program asks GitHub at most once a day, when a chat opens, and when you run `/ update`. The request holds the address of the list and the name `slash`. It holds nothing about you, your computer or your work. As with each request, GitHub sees your IP address. `/ settings updates off` stops the daily request.
 
 The agent also runs commands for you. A command can send data anywhere. See [Questions and risky actions](./questions).
 

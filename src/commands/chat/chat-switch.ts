@@ -22,7 +22,7 @@ import { saveCurrentSession } from "~/sessions/current-session.ts";
 import { describeFailure, Interrupted } from "~/support/interrupt.ts";
 import { listTasks } from "~/tasks/state.ts";
 
-type SwitchWord = Exclude<ChatWord, "compact" | "history">;
+type SwitchWord = Exclude<ChatWord, "compact" | "history" | "update">;
 
 export function reopenedForMachines(
   app: App,

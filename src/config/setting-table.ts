@@ -3,7 +3,8 @@ export type Setting =
   | { kind: "model"; key: string; text: string; default: "builtIn" | "conversation"; note?: string }
   | { kind: "thinking"; key: string; text: string; default: "model"; note?: string }
   | { kind: "amount"; key: string; text: string; default: "off"; note?: string }
-  | { kind: "tokens"; key: string; text: string; default: "default" | number; turnsOff?: true; note?: string };
+  | { kind: "tokens"; key: string; text: string; default: "default" | number; turnsOff?: true; note?: string }
+  | { kind: "option"; key: string; text: string; values: readonly string[]; default: string; note?: string };
 
 export const SETTINGS = {
   chat: {
@@ -72,6 +73,14 @@ export const SETTINGS = {
     turnsOff: true,
     note: "Above this many tokens, shortly before the cache of the model expires",
   },
+  updates: {
+    kind: "option",
+    key: "updates",
+    text: "Updates",
+    values: ["automatic", "tell", "off"],
+    default: "automatic",
+    note: "automatic installs a new version for the next launch. tell only names it",
+  },
 } as const satisfies Record<string, Setting>;
 
 export type SettingName = keyof typeof SETTINGS;
@@ -81,6 +90,8 @@ type NamesOf<Kind> = {
 export type SwitchName = NamesOf<"switch">;
 export type ModelName = NamesOf<"model">;
 export type TokensName = NamesOf<"tokens">;
+export type OptionName = NamesOf<"option">;
+export type OptionValue<Name extends OptionName = OptionName> = (typeof SETTINGS)[Name]["values"][number];
 
 export const settingNames = Object.keys(SETTINGS) as SettingName[];
 

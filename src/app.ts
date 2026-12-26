@@ -7,6 +7,8 @@ import type { Terminal } from "~/console/terminal.ts";
 import type { Alert, Notifier } from "~/support/alert.ts";
 import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";
+import { runningProgram } from "~/updates/programs.ts";
+import { version } from "~root/package.json";
 
 export type AppOptions = {
   home: Home;
@@ -15,9 +17,10 @@ export type AppOptions = {
   terminal: Terminal;
   clock: Clock;
   notifier?: Notifier;
+  release?: string;
 };
 
-export function openApp({ home, providers, defaultModel, terminal, clock, notifier }: AppOptions) {
+export function openApp({ home, providers, defaultModel, terminal, clock, notifier, release }: AppOptions) {
   const settings = openSettings(home.settingsFile, home.settingsLockFile);
   return {
     home,
@@ -27,6 +30,7 @@ export function openApp({ home, providers, defaultModel, terminal, clock, notifi
     catalog: openCatalog(providers, new FileCredentialStore(home.authFile, home.authLockFile), terminal.warn),
     settings,
     notifies: notifier !== undefined,
+    program: release === undefined ? undefined : { ...runningProgram, archive: release, version },
     async alert(alert: Alert) {
       try {
         if (notifier && (await settings.isOn("notifications"))) notifier(alert);

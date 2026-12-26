@@ -103,6 +103,7 @@ function wordAlone(word: AloneWord, place: PlaceKind): Action {
     case "machines":
     case "models":
     case "providers":
+    case "update":
     case "settings":
     case "help":
       return { kind: word };

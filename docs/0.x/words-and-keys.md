@@ -1,6 +1,6 @@
 # Words and keys
 
-Words you can type after `/` are on [Command line](./command-line#words). Words for a chat are on [Chat](./chat#words-of-the-chat).
+Words you can type after `/` are on [Command line](./command-line#words). Words for a chat are on [Chat](./chat#words-of-the-chat). `/ update` [updates slash](./installation#update).
 
 ## During a run
 

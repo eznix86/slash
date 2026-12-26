@@ -1,6 +1,7 @@
 import type { App } from "~/app.ts";
 import {
   named,
+  type OptionName,
   type SettingName,
   settingNames,
   SETTINGS,
@@ -61,6 +62,8 @@ async function valueOf(app: App, name: SettingName) {
       const limit = await app.settings.costLimit();
       return limit === undefined ? "off" : dollars(limit);
     }
+    case "option":
+      return app.settings.optionOf(setting.name);
     case "tokens": {
       const stored = await storedTokens(app, setting.name);
       if (stored === undefined) return "default";
@@ -106,6 +109,9 @@ export async function setFromText(given: App, typed: string, value: string) {
     case "tokens":
       await app.settings.saveTokens(setting.name, tokensIn(setting.name, value));
       break;
+    case "option":
+      await app.settings.saveOption(setting.name, optionIn(setting.name, value));
+      break;
     default:
       setting satisfies never;
   }
@@ -142,6 +148,13 @@ function storedTokens({ settings }: App, name: TokensName) {
     default:
       return name satisfies never;
   }
+}
+
+function optionIn(name: OptionName, value: string) {
+  const { values } = SETTINGS[name];
+  const chosen = values.find((one) => one === value);
+  if (chosen) return chosen;
+  throw new Error(`${name} is one of ${values.join(", ")}, not ${value}.`);
 }
 
 export function tokensIn(name: TokensName, value: string) {

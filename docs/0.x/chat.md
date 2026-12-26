@@ -45,6 +45,7 @@ When one of these is the whole message, the chat runs it. A space after the slas
 | `/cron`                       | list the schedules, or open one             |
 | `/undo`                       | [undo](./undo) the files of the last run    |
 | `/settings`, `/config`        | show and change the [settings](./settings)  |
+| `/update`                     | [update slash](./installation#update) now   |
 | `/b <prompt>`                 | start a background run in this folder       |
 | `/compact`                    | [summarize](./compaction) the conversation  |
 | `/compact <instructions>`     | summarize, and say what to keep             |

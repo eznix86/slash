@@ -11,7 +11,7 @@ import { decoratedReport } from "~/console/decorated-report.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
 import { plainReport } from "~/console/plain-report.ts";
 import { createQuestions } from "~/console/questions.ts";
-import { barLine } from "~/console/work/bar.ts";
+import { barLine, type UpdateNotice } from "~/console/work/bar.ts";
 import type { WorkCounts } from "~/console/work/kinds.ts";
 import { createOverlay } from "~/console/work/overlay.ts";
 import type { Page } from "~/console/work/page.ts";
@@ -48,7 +48,8 @@ export function createTerminal() {
   let isViewing = false;
   const isLive = () => !isViewing && !keyboard.isLent() && isForeground(decorated ? 2 : 1) !== false;
   let work: WorkSource | undefined;
-  const bar = (columns: number) => work && barLine(work.counts(), columns);
+  let update: UpdateNotice | undefined;
+  const bar = (columns: number) => work && barLine(work.counts(), columns, update);
   const details = { shown: false };
   const screen = createScreen({
     write: decorated ? toStderr : toStdout,
@@ -79,7 +80,7 @@ export function createTerminal() {
   });
 
   function openWork() {
-    if (!work || bar(size().columns) === undefined) return false;
+    if (!work || barLine(work.counts(), size().columns) === undefined) return false;
     work.open();
     return true;
   }
@@ -278,6 +279,10 @@ export function createTerminal() {
         work = undefined;
         screen.paint();
       });
+    },
+    showUpdate(notice: UpdateNotice) {
+      update = notice;
+      if (work) screen.paint();
     },
     repaintWork(source: WorkSource) {
       if (work === source) screen.paint();

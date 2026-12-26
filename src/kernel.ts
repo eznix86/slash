@@ -21,6 +21,7 @@ import { deleteSessionCommand, sessionsCommand } from "~/commands/sessions/sessi
 import { readTaskCommand, stopTaskCommand, tasksCommand } from "~/commands/tasks/tasks.ts";
 import { todosCommand } from "~/commands/stored/todos.ts";
 import { undoCommand } from "~/commands/undo.ts";
+import { updateCommand } from "~/commands/updates/update.ts";
 import { openHome } from "~/config/home.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
@@ -37,10 +38,11 @@ export type CliOptions = {
   defaultModel: ModelChoice;
   clock?: Clock;
   notifier?: Notifier;
+  release?: string;
 };
 
 export async function runCli(options: CliOptions): Promise<number> {
-  const { argv, providers, defaultModel, clock = systemClock, notifier } = options;
+  const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
   const terminal = createTerminal();
   try {
     const [flag, socket] = argv;
@@ -66,7 +68,7 @@ export async function runCli(options: CliOptions): Promise<number> {
       return 0;
     }
 
-    const app = openApp({ home, providers, defaultModel, terminal, clock, notifier });
+    const app = openApp({ home, providers, defaultModel, terminal, clock, notifier, release });
     await runCommand(app, action);
     return 0;
   } catch (error) {
@@ -109,6 +111,8 @@ function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version"
       return deleteSessionCommand(app, action);
     case "providers":
       return providersCommand(app);
+    case "update":
+      return updateCommand(app);
     case "background":
       return backgroundCommand(app, action);
     case "tasks":

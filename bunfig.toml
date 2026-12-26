@@ -120,6 +120,18 @@ printWidth = 120
       "./src/console",
       "./src/machines",
     ] },
+    { target = "./src/updates", from = [
+      "./src/main.ts",
+      "./src/kernel.ts",
+      "./src/commands",
+      "./src/app.ts",
+      "./src/tasks",
+      "./src/agent",
+      "./src/sessions",
+      "./src/auth",
+      "./src/models",
+      "./src/console",
+    ] },
     { target = "./src/config", from = [
       "./src/main.ts",
       "./src/kernel.ts",

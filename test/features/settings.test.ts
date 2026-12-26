@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\ndetails\toff\nsubagent-model\tconversation\nrisky-actions\ton\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\ndetails\toff\nsubagent-model\tconversation\nrisky-actions\ton\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -52,11 +52,11 @@ test("a script sets each setting by name and value", async () => {
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle.",
+    "No setting colour. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle.",
+    "No setting notifications. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -84,6 +84,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "  Cost limit per answer     off",
       "  Compact at                default",
       "  Compact when idle         150K",
+      "  Updates                   automatic",
       "↑↓ select · enter or space change · esc close",
     ].join("\n"),
   );

@@ -19,6 +19,7 @@ import type { Action } from "~/commands/command-line/action.ts";
 import { type Printed, showHistory } from "~/commands/sessions/history.ts";
 import { workIn } from "~/commands/chat/leaving.ts";
 import { sayUndoCoverage } from "~/commands/undo.ts";
+import { updateInChat } from "~/commands/updates/update.ts";
 import type { Present, Stay, Turn, Visit } from "~/commands/chat/stay.ts";
 import { settingInChat } from "~/commands/settings/settings.ts";
 import { backgroundPromptIn, chatWordIn, compactionIn, settingLineIn } from "~/commands/command-line/words.ts";
@@ -118,6 +119,7 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
         else if (setting) await settingInChat(app, setting, stay.model);
         else if (asked) await compactInChat(terminal, stay, asked.instructions);
         else if (word === "history") await showHistory(terminal, stay);
+        else if (word === "update") await updateInChat(app);
         else if (!word || word === "compact") turn = { prompt: next.text };
         else {
           const visit = await switchFor(app, word, stay, work);

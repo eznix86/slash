@@ -54,6 +54,7 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `providers`, `provider`, `p`               | alone | [connect or disconnect a provider](./providers) |
 | `settings`, `setting`, `config`, `configs` | alone | the [settings](./settings)                      |
 | `compact`                                  | alone | [summarize](./compaction) a long conversation   |
+| `update`                                   | alone | [update slash](./installation#update) now       |
 | `help`, `h`                                | alone | show the help                                   |
 
 First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Case does not matter.

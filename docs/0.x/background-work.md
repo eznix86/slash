@@ -38,6 +38,8 @@ The last line of the screen counts what works beside you:
 
 It counts the subagents that run, the background commands and the open [terminals](./terminals) of this conversation, and the [background runs](./background-runs) of this folder that run or wait (of all folders in the global conversation). `waits for you` counts those with an open question. A background subagent that waits for one of the three places counts too, and the list says so. A part that is zero is left out. In a narrow terminal `↓ open` goes first.
 
+After an [update](./installation#update), the line can also say `v0.1.1 ready · next launch`, or `v0.1.1 is out · / update`. In a narrow terminal this goes before all else.
+
 Press ↓ on an empty `›` line, or during a run when no steering line is open. `/tasks` in a chat opens the same list:
 
 ```text

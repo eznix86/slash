@@ -1,7 +1,10 @@
+import { homeDirectory } from "~/config/home.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { connectMessages } from "~/support/socket-messages.ts";
 import { zoneAtStart } from "~/support/zone.ts";
 import { PROTOCOL_VERSION } from "~/tasks/protocol.ts";
+import { programForHosts, runningProgram } from "~/updates/programs.ts";
+import { version } from "~root/package.json";
 
 export const HOST_FLAG = "--background-host";
 
@@ -12,7 +15,9 @@ export const ENDED_EARLY = "The background run ended before it started";
 export class HostUnavailable extends Error {}
 
 export async function startHost(socket: string, folder = process.cwd()) {
-  const program = Bun.main.startsWith("/$bunfs/") ? [process.execPath] : [process.execPath, Bun.main];
+  const program = Bun.main.startsWith("/$bunfs/")
+    ? [programForHosts(runningProgram, homeDirectory(), version)]
+    : [process.execPath, Bun.main];
   const host = spawnHost([...program, HOST_FLAG, socket], folder);
   const deadline = performance.now() + LISTEN_WAIT_MS;
   for (;;) {
