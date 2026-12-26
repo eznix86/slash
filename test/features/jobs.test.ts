@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { makeCopyDirectory } from "~/jobs/copies.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 import { git } from "~test/jobs/project.ts";
 import { alertsIn } from "~test/support/alerts.ts";
@@ -196,4 +197,25 @@ test("an opened job shows what it delivered, and delivers its follow-ups", async
   screen.type("\x1b");
   await ended();
   expect(await read("a.txt")).toBe("a\nb\nb\n");
+});
+
+test("an interrupted task with an earlier delivery says what arrived and where the copy is", async () => {
+  const delivery = { folder: project.folder, changed: [{ path: "a.txt" }], conflicts: [], left: [] };
+  const tasks = store();
+  makeCopyDirectory(project.home, "aaaaaaaa");
+  const session = join(project.home, "session");
+  await mkdir(session);
+  const task = tasks.create({
+    session,
+    folder: project.folder,
+    title: "t",
+    startedAt: 0,
+    socket: "a.sock",
+    copy: "aaaaaaaa",
+  });
+  task.deliver(delivery);
+  task[Symbol.dispose]();
+  const said = await readTask();
+  expect(said).toContain("changed  a.txt");
+  expect(said).toContain("the copy is in ");
 });

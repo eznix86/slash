@@ -48,9 +48,15 @@ type Resident = {
   model: ModelChoice;
 };
 
-export type HostRunOptions = { options: AppOptions; screen: HostScreen; socket: string; onIdle: () => void };
+export type HostRunOptions = {
+  options: AppOptions;
+  screen: HostScreen;
+  socket: string;
+  onIdle: () => void;
+  onBroken: () => void;
+};
 
-export function createHostRun({ options, screen, socket, onIdle }: HostRunOptions) {
+export function createHostRun({ options, screen, socket, onIdle, onBroken }: HostRunOptions) {
   let firstLine = "";
   const intro = (text: string) => {
     firstLine = text;
@@ -70,6 +76,7 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
   let unseen: CompactionOutcome | undefined;
   let plan: JobPlan | undefined;
   let job: HostJob | undefined;
+  let broken: string | undefined;
 
   function compactWhileWaiting() {
     waiting?.abort();
@@ -202,6 +209,10 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
         for (const text of deliveryLines(delivery)) screen.tell({ kind: "delivered", text });
       },
       onSettled: () => resident && rest(resident.runs),
+      onBroken: (reason) => {
+        broken = reason;
+        onBroken();
+      },
     });
   }
 
@@ -296,6 +307,7 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
       return { task: task.id, worksIn };
     },
 
+    isPreparing: () => job?.isBusy() === true,
     ready: async () => void (await job?.settled()),
 
     async finish(ending: Exclude<HostEnding, "abandoned">) {
@@ -314,7 +326,11 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
         await within(CLEAN_UP_WAIT_MS, closeAgent());
         claimed?.claim[Symbol.dispose]();
       } finally {
-        if (owned && last) {
+        if (owned && broken !== undefined) {
+          owned.end({ kind: "failed", reason: broken, at: Date.now() });
+          if (!isWatched) await app.alert(endedTaskAlert(owned.id, "failed", titleOf(owned.id)));
+          owned[Symbol.dispose]();
+        } else if (owned && last) {
           const outcome = ending === "stopped" ? ({ kind: "stopped" } as const) : last.runs.outcome();
           await job?.conclude();
           if (isWatched || ending === "stopped") store.markSeen(owned.id);

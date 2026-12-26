@@ -1,16 +1,8 @@
+import { isRegeneratedName } from "~/support/regenerated.ts";
 import { basename } from "node:path";
 import { valuedBy } from "~/agent/risk/flags.ts";
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import {
-  followed,
-  type Folders,
-  isFreeRemotely,
-  isInside,
-  isRegeneratedName,
-  loses,
-  mayVanish,
-  targetsOf,
-} from "~/agent/risk/place.ts";
+import { followed, type Folders, isFreeRemotely, isInside, loses, mayVanish, targetsOf } from "~/agent/risk/place.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import {
   afterFlags,

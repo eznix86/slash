@@ -14,6 +14,11 @@ export const PROTOCOL_VERSION = 12;
 
 const STILL_UNDERSTOOD_VERSIONS = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
+export const SERVED_TO_OLDER = {
+  versions: [11],
+  serves: ({ kind }: Request) => ["ping", "partial", "stop", "output", "stopJob"].includes(kind),
+};
+
 export type Measures = "process" | "turns";
 
 export type Start = {
@@ -92,6 +97,7 @@ export type ScreenUpdate =
     }
   | { kind: "intro"; text: string }
   | { kind: "delivered"; text: string }
+  | { kind: "preparing"; text: string }
   | { kind: "warning"; text: string };
 
 const isThinking = (value: unknown): value is Thinking =>
@@ -214,6 +220,7 @@ export function readScreenUpdate(body: unknown): ScreenUpdate | undefined {
     case "warning":
     case "intro":
     case "delivered":
+    case "preparing":
       return isText(text) ? { kind, text } : undefined;
     case "claimed": {
       const { session, becomesCurrent } = body;

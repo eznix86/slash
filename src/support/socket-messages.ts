@@ -25,23 +25,29 @@ export type Peer = { closed: Promise<void> };
 export type ServeOptions<Request> = {
   path: string;
   version: number;
+  older?: { versions: readonly number[]; serves: (request: Request) => boolean };
   read: (body: unknown) => Request | undefined;
   handle: (request: Request, update: (body: unknown) => Promise<void>, peer: Peer) => Promise<unknown>;
 };
 
-export function serveMessages<Request>({ path, version, read, handle }: ServeOptions<Request>) {
+export function serveMessages<Request>({ path, version, older, read, handle }: ServeOptions<Request>) {
   const peers = new Map<Socket, ReturnType<typeof serverPeer>>();
   const answering = new Set<Promise<void>>();
+
+  const otherVersion = (theirs: number) => `This task speaks protocol version ${version}, not ${theirs}`;
 
   function serverPeer(socket: Socket) {
     const channel = lineChannel<FromServer>(socket);
     const closed = Promise.withResolvers<void>();
-    let isGreeted = false;
+    let greeted: number | undefined;
     const peer: Peer = { closed: closed.promise };
 
     function answer(id: number, body: unknown) {
       const request = read(body);
       if (request === undefined) return channel.send({ kind: "failed", id, reason: "Unknown request" });
+      if (greeted !== version && !older?.serves(request)) {
+        return channel.send({ kind: "failed", id, reason: otherVersion(greeted!) });
+      }
       const update = (body: unknown) => channel.send({ kind: "update", id, body });
       const answered = handle(request, update, peer).then(
         (result) => channel.send({ kind: "answer", id, body: result }),
@@ -54,10 +60,10 @@ export function serveMessages<Request>({ path, version, read, handle }: ServeOpt
 
     function receive(message: unknown) {
       if (!isFromClient(message)) return socket.end();
-      if (message.kind === "request") return isGreeted ? answer(message.id, message.body) : socket.end();
-      if (message.version === version) return void (isGreeted = true);
-      const reason = `This task speaks protocol version ${version}, not ${message.version}`;
-      void channel.send({ kind: "refused", reason });
+      if (message.kind === "request") return greeted === undefined ? socket.end() : answer(message.id, message.body);
+      const isServed = message.version === version || older?.versions.includes(message.version);
+      if (isServed) return void (greeted = message.version);
+      void channel.send({ kind: "refused", reason: otherVersion(message.version) });
       channel.end();
     }
 

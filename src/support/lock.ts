@@ -64,6 +64,14 @@ export async function waitForLock(path: string): Promise<Disposable> {
   }
 }
 
+export async function waitForLockRemovedOnRelease(path: string): Promise<Disposable> {
+  for (;;) {
+    const lock = tryLockRemovedOnRelease(path);
+    if (lock) return lock;
+    await Bun.sleep(20);
+  }
+}
+
 type Lock = Disposable & { isAtItsPath: () => boolean };
 
 function tryHold(path: string, take: (database: Database) => void): Lock | undefined {

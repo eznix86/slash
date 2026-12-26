@@ -16,6 +16,7 @@ export type HostJobOptions = {
   save: (delivery: Delivery) => void;
   tell: (delivery: Delivery) => void;
   onSettled: () => void;
+  onBroken: (reason: string) => void;
 };
 
 const askToSolve = (paths: string[]) =>
@@ -93,7 +94,7 @@ export function hostJob(options: HostJobOptions) {
         if (failure !== undefined) {
           record({ ...empty(), note: `No copy was made, so the task works in this folder: ${failure}` });
         }
-        await begin(failure);
+        await begin(failure).catch((error: unknown) => options.onBroken(messageOf(error)));
       });
     },
     idle() {

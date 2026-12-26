@@ -7,7 +7,7 @@ import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
 import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
-import { enterFolder } from "~/commands/tasks/task-folder.ts";
+import { enterFolder, showAsProject } from "~/commands/tasks/task-folder.ts";
 import { noteOn } from "~/commands/tasks/task-words.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import { saveCurrentSession } from "~/sessions/current-session.ts";
@@ -26,6 +26,7 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
   const { model, thinking, firstLine, warnings, draft, compacted } = joined.first;
   try {
     enterFolder(record);
+    await showAsProject(app.home.directory, record);
     const kind = placeKindOf(record.session, app.home);
     const place = await describePlace(kind, process.cwd(), app.home);
     terminal.intro(firstLine);

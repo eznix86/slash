@@ -22,6 +22,7 @@ export type TaskRow = {
   heading?: string;
   label?: string;
   lead?: string;
+  losesChanges?: boolean;
 };
 
 export type RowKeys = { entry: "open" | "read" | "type"; removal: "stop" | "remove" | "close"; canContinue: boolean };
@@ -45,6 +46,7 @@ const MOST_ROWS = 10;
 const ROWS_AROUND_TASKS = 4;
 const ROWS_AROUND_A_SCREEN = 5;
 const LONGEST_TITLE = 40;
+const LOSING = "x again deletes its changes that were not delivered";
 
 const keyOf = (target: RowTarget) => JSON.stringify(target);
 
@@ -182,12 +184,14 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
       const problem = source.problem();
       const { item: task } = selected();
       const footnote = source.footnote?.();
+      const isLosing = task?.losesChanges && marks.marked() === removalMark(task);
       return [
         ...(source.title ? [palette.text(source.title)] : []),
         ...taskLines(columns),
         ...(footnote ? [palette.dim(cut(footnote, columns))] : []),
         ...(problem ? [palette.text(cut(problem, columns))] : []),
         ...(warned ? [palette.text(cut(warned.question, columns))] : []),
+        ...(isLosing ? [palette.text(cut(LOSING, columns))] : []),
         palette.dim(cut(keysFor(task), columns)),
       ];
     },

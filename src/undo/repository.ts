@@ -53,7 +53,7 @@ export async function repositoryExcludes(workTree: string) {
   return readFile(resolve(workTree, path), "utf8").catch(() => "");
 }
 
-export function openRepository(store: string) {
+export function openRepository(store: string, chosen: readonly string[] = []) {
   const directory = join(store, "git");
 
   function environment({ workTree, index }: GitOptions) {
@@ -71,7 +71,7 @@ export function openRepository(store: string) {
   }
 
   function command(args: readonly string[], { packed, excludes = "/dev/null" }: GitOptions) {
-    const own = [...SETTINGS, `core.excludesFile=${excludes}`];
+    const own = [...SETTINGS, ...chosen, `core.excludesFile=${excludes}`];
     const settings = packed ? [...own, "core.bigFileThreshold=1"] : own;
     return [gitProgram() ?? "git", ...settings.flatMap((setting) => ["-c", setting]), ...args];
   }

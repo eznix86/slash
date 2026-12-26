@@ -6,6 +6,7 @@ import { underHome } from "~/config/home.ts";
 import { elapsed, formatCost } from "~/console/measurements.ts";
 import type { RowTarget, TaskRow } from "~/console/prompts/task-list.ts";
 import { clean } from "~/console/rendering/clean.ts";
+import { mayHoldChanges } from "~/tasks/record.ts";
 import { isAsking, isUnderWay, jobsIn, schedulesIn, type Task, type TaskState } from "~/tasks/state.ts";
 
 export function taskRows(task: Task, now: number): TaskRow[] {
@@ -39,6 +40,7 @@ function rowOf({ record, state }: Task): TaskRow {
     title: record.title,
     status: cost ? `${status} · ${cost}` : status,
     state: stateOfRow(state),
+    ...(!isUnderWay(state) && mayHoldChanges(record) && { losesChanges: true }),
   };
 }
 

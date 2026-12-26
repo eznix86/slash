@@ -6,7 +6,7 @@ import { createHostLife } from "~/commands/host/host-life.ts";
 import { createHostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
 import { Ended, type Peer, serveMessages, within } from "~/support/socket-messages.ts";
-import { type BecomeTask, PROTOCOL_VERSION, readRequest, type Request } from "~/tasks/protocol.ts";
+import { type BecomeTask, PROTOCOL_VERSION, readRequest, type Request, SERVED_TO_OLDER } from "~/tasks/protocol.ts";
 import { holdSocket } from "~/tasks/store.ts";
 
 const START_WAIT_MS = 10_000;
@@ -32,7 +32,13 @@ export async function agentHost(options: AppOptions, socket: string) {
     if (!run.isBusy()) return life.end("abandoned");
     sendAway({ kind: "background", draft: "" }).then(lookAfter, () => life.end("abandoned"));
   });
-  const run = createHostRun({ options, screen, socket, onIdle: () => endWhenLeft() });
+  const run = createHostRun({
+    options,
+    screen,
+    socket,
+    onIdle: () => endWhenLeft(),
+    onBroken: () => life.end("left"),
+  });
 
   function endWhenLeft() {
     const isIdle = !run.isBusy() && !run.isScheduled();
@@ -85,9 +91,14 @@ export async function agentHost(options: AppOptions, socket: string) {
         screen.leaving();
         try {
           const became = await sendAway(request);
+          if (!screen.isTaken()) lookAfter();
           return { ...became, title: run.title(became.task), notifies: await run.notifies() };
         } catch (error) {
-          if (!screen.isTaken() && run.task() === undefined) life.end("abandoned");
+          screen.stayed();
+          if (!screen.isTaken()) {
+            if (run.task() === undefined) life.end("abandoned");
+            else lookAfter();
+          }
           throw error;
         }
       }
@@ -114,8 +125,16 @@ export async function agentHost(options: AppOptions, socket: string) {
       case "attach": {
         const task = run.task();
         if (task === undefined) throw new Error("This task has not started yet");
-        if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
-        await run.ready();
+        const refuseIfTaken = () => {
+          if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        };
+        refuseIfTaken();
+        if (run.isPreparing()) {
+          await update({ kind: "preparing", text: `Task ${task} is preparing its copy of the project` });
+          await run.ready();
+          if (life.isEnding()) throw new Ended(`Task ${task} has ended`);
+          refuseIfTaken();
+        }
         await screen.take(peer, update, run.opening());
         return {};
       }
@@ -143,7 +162,13 @@ export async function agentHost(options: AppOptions, socket: string) {
     }
   }
 
-  const server = serveMessages({ path: socket, version: PROTOCOL_VERSION, read: readRequest, handle: answer });
+  const server = serveMessages({
+    path: socket,
+    version: PROTOCOL_VERSION,
+    older: SERVED_TO_OLDER,
+    read: readRequest,
+    handle: answer,
+  });
   within(START_WAIT_MS, life.asked).catch(() => life.end("abandoned"));
   const ending = await life.over;
   if (ending === "abandoned") exitNow(socket);
