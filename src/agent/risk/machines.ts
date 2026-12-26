@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import type { Finding, Judged, Place, ToolUse, Workspace } from "~/agent/risk/finding.ts";
 import { grantFor } from "~/agent/risk/grant.ts";
-import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
+import { fromEveryFolder, type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { globally } from "~/agent/risk/outside.ts";
 import { isFreeRemotely, isScratchThere, isUnder, START_FOLDER, targetOf } from "~/agent/risk/place.ts";
 import { type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
@@ -182,7 +182,7 @@ async function ofCommand(command: string, { machine, reach, workspace }: OnMachi
   const found = new Map<string, Finding>();
   const add = (finding: Finding) => found.set(`${finding.rule} ${finding.says}`, finding);
   let isPlain = unreadable === undefined;
-  for (const invocation of invocations) {
+  for (const invocation of invocations.flatMap(fromEveryFolder)) {
     for (const rule of await rulesFor(invocation, cwd, workspace)) {
       add({ rule, says: RULES[rule].says });
       isPlain &&= rule !== "remoteScript" && grantFor(rule, invocation, cwd) !== undefined;

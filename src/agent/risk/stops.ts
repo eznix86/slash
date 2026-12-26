@@ -12,14 +12,16 @@ const STOPPERS = new Map([
 ]);
 
 export function stops(invocation: Invocation, { made }: Folders) {
-  const { program, args, variables } = invocation;
+  const { program, args, variables, isInTrap } = invocation;
   if (program === "shutdown" || program === "reboot" || program === "halt") return true;
   const words = texts(args);
   if (program === "kill") {
     if (has(args, "-0", "-l", "-L")) return false;
     const own = (text: string) => {
       const name = /^\$\{?([A-Za-z_]\w*)\}?$/.exec(text)?.[1];
-      return /^%|^\$[!$]$/.test(text) || (name !== undefined && variables.get(name)?.text === "$!");
+      const value = name === undefined ? undefined : variables.get(name);
+      if (/^%|^\$[!$]$|^\$\(jobs -pr?\)$/.test(text) || (isInTrap && text === "0")) return true;
+      return (value?.orEmpty ?? value)?.text === "$!";
     };
     const targets = words[0]?.startsWith("-") ? words.slice(words[0] === "-s" ? 2 : 1) : words;
     return targets.some((target) => !own(target));

@@ -132,7 +132,13 @@ function afterSubstitution(text: string) {
   return undefined;
 }
 
-const makesFresh = ({ inner }: Word) => inner.some((command) => command.words[0]?.text === "mktemp");
+const PRINTS_NOTHING = new Set(["cd", "true", "false", ":", "exit", "return"]);
+const BEFORE_A_PROGRAM = /^([A-Za-z_]\w*=.*|if|then|else|fi|\{|\}|!)$/s;
+
+function makesFresh({ inner }: Word) {
+  const programs = inner.flatMap(({ words }) => words.find((word) => !BEFORE_A_PROGRAM.test(word.text))?.text ?? []);
+  return programs.includes("mktemp") && programs.every((name) => name === "mktemp" || PRINTS_NOTHING.has(name));
+}
 
 function isFresh(word: Word) {
   if (!makesFresh(word) || !word.text.startsWith("$(")) return false;
@@ -158,10 +164,16 @@ export function startsAtLostFolder(word: Word, variables: ReadonlyMap<string, Wo
   return name !== undefined && variables.has(name) && plainIn(variables, name) === undefined;
 }
 
+const isAlone = (text: string) => /^\$([A-Za-z_]\w*|\{[A-Za-z_]\w*(:?\?[^}]*|:?-)?\})$/.test(text);
+
 export function targetOf(word: Word, cwd: string | undefined, variables: ReadonlyMap<string, Word>): Target {
   const name = /^\$\{?([A-Za-z_]\w*)/.exec(word.text)?.[1];
   const whole = /^\$(\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)/.exec(word.text)?.[0];
   const value = name === undefined ? undefined : variables.get(name);
+  const safe = value?.orEmpty;
+  if (safe && isAlone(word.text) && !(word.isSplit && !safe.isDynamic && /\s/.test(safe.text))) {
+    return targetOf(safe, cwd, variables);
+  }
   if (value && isBelowFresh(word.text, name!, value)) return { kind: "scratch" };
   if (name === "TMPDIR") {
     return !value && isInTmpdir(word.text) ? { kind: "scratch" } : { kind: "unknown", word };

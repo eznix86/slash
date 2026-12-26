@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { containersStartedBy } from "~/agent/risk/containers.ts";
 import type { Finding, Judged, Place, ToolUse } from "~/agent/risk/finding.ts";
 import { type Grant, grantFor } from "~/agent/risk/grant.ts";
-import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
+import { fromEveryFolder, type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { judgeOnMachine, reachingProduction } from "~/agent/risk/machines.ts";
 import { replacedPaths } from "~/agent/risk/overwrites.ts";
 import {
@@ -28,12 +28,19 @@ const folderGrant = (program: string, folder: string): Grant => ({
   covers: `${program === "any" ? "any change" : program} in ${folder}`,
 });
 
-async function ofInvocation(invocation: Invocation, folders: Folders) {
-  const { cwd } = invocation;
-  const elsewhere = cwd === undefined || cwd === folders.cwd ? {} : { folder: underHome(cwd) };
+async function firstMatching(invocations: Invocation[], matches: Rule["matches"], folders: Folders) {
+  for (const invocation of invocations) if (await matches(invocation, folders)) return invocation;
+  return undefined;
+}
+
+async function ofInvocation(read: Invocation, folders: Folders) {
   const found: Finding[] = [];
+  const ways = fromEveryFolder(read);
   for (const [rule, { says, matches }] of Object.entries(RULES) as [keyof typeof RULES, Rule][]) {
-    if (!(await matches(invocation, folders))) continue;
+    const invocation = await firstMatching(ways, matches, folders);
+    if (!invocation) continue;
+    const { cwd } = invocation;
+    const elsewhere = cwd === undefined || cwd === folders.cwd ? {} : { folder: underHome(cwd) };
     const outside = rule === "outside" && folders.isGlobal ? foldersOutside(invocation, folders) : [];
     const grant = rule === "remoteScript" ? undefined : grantFor(rule, invocation, folders.cwd);
     const grants = outside.length > 0 ? outside.map((folder) => folderGrant("any", folder)) : [grant];
@@ -43,8 +50,8 @@ async function ofInvocation(invocation: Invocation, folders: Folders) {
 }
 
 function createdBy(invocation: Invocation) {
-  const { program, args, outputs, isRemote } = invocation;
-  if (isRemote) return [];
+  const { program, args, outputs, isRemote, alsoIn } = invocation;
+  if (isRemote || alsoIn.length > 0) return [];
   const copy = program === "cp" ? copyOf(invocation) : undefined;
   const touched = program === "touch" ? operands(args) : [];
   const words = [...outputs, ...replacedBy(invocation), ...touched, ...(copy ? [copy.into] : [])];
@@ -64,7 +71,7 @@ export async function judgeCommand(command: string, folders: Place, at?: At): Pr
   const found = new Map<string, Finding>();
   for (const invocation of invocations) {
     for (const finding of await ofInvocation(invocation, folders)) {
-      found.set(finding.grant?.key ?? `${finding.rule} ${found.size}`, finding);
+      found.set(finding.grant?.key ?? JSON.stringify(finding), finding);
     }
     for (const finding of folders.reach ? await reachingProduction(invocation, folders.reach) : []) {
       found.set(finding.says, finding);

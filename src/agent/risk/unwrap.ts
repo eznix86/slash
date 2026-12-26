@@ -1,5 +1,14 @@
 import { valuedBy } from "~/agent/risk/flags.ts";
-import { ASSIGNMENT, assignedValue, distrustTmpdir, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
+import {
+  ASSIGNMENT,
+  assign,
+  assignedValue,
+  distrustTmpdir,
+  forget,
+  moved,
+  type Scope,
+  unsure,
+} from "~/agent/risk/scope.ts";
 import type { Simple, Word } from "~/agent/risk/shell.ts";
 import { afterFlags, literal, programOf, texts } from "~/agent/risk/words.ts";
 
@@ -13,6 +22,7 @@ export type Peeled = Scope & {
 const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "while", "until", "do", "done", "{", "}", "!", "esac"]);
 const HEADERS = new Set(["for", "select", "case", "function"]);
 const SHELL_WORDS = new Set([...KEYWORDS, "time", "-p"]);
+const ELEMENT = /^([A-Za-z_]\w*)\[[^\]]*\]\+?=/;
 
 const WRAPPERS = {
   nohup: [],
@@ -69,8 +79,12 @@ export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string>
     if (KEYWORDS.has(first.text)) words.shift();
     else if (HEADERS.has(first.text)) {
       const counter = words[1]?.text;
-      if ((first.text === "for" || first.text === "select") && counter) scope.variables.set(counter, unsure(counter));
+      if ((first.text === "for" || first.text === "select") && counter) forget(scope, counter);
       words.length = 0;
+    } else if (ELEMENT.test(first.text)) {
+      words.shift();
+      const name = ELEMENT.exec(first.text)![1]!;
+      assigned.set(name, unsure(name));
     } else if (ASSIGNMENT.test(first.text)) {
       words.shift();
       const [, name] = ASSIGNMENT.exec(first.text)!;
@@ -84,9 +98,11 @@ export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string>
       peeled.around = [...peeled.around, first.text];
     } else if (!unwrap(peeled)) break;
   }
-  const isLasting = command.words.every(({ text }) => SHELL_WORDS.has(text) || ASSIGNMENT.test(text));
+  const isLasting = command.words.every(
+    ({ text }) => SHELL_WORDS.has(text) || ASSIGNMENT.test(text) || ELEMENT.test(text),
+  );
   if (!isLasting) peeled.passed = [...assigned.keys()];
-  else for (const [name, value] of assigned) scope.variables.set(name, value);
+  else for (const [name, value] of assigned) assign(scope, name, value);
   return peeled;
 }
 
@@ -121,6 +137,7 @@ function unwrap(peeled: Peeled) {
     const folder = program === "env" ? /^(?:-C|--chdir=?)(.*)$/.exec(text) : null;
     if (folder) {
       const target = folder[1] ? literal(folder[1]) : words[0];
+      peeled.alsoIn = peeled.alsoIn.map((cwd) => moved({ ...peeled, cwd }, target, { folders: peeled.folders }));
       peeled.cwd = moved(peeled, target, { folders: peeled.folders });
       if (!folder[1]) strip(peeled, 1);
       continue;

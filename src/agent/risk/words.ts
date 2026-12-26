@@ -47,3 +47,23 @@ export function findRoots(args: Word[]) {
 }
 
 export const programOf = (word: Word | undefined) => (word ? basename(word.text) : "");
+
+const EXPANSION = /\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
+
+const UNSPLITTABLE: Word = { ...literal("$?"), isDynamic: true };
+
+export function splitWord(word: Word, variables: ReadonlyMap<string, Word>): Word[] {
+  if (!word.isSplit) return [word];
+  const plain = (name: string) => {
+    const value = variables.get(name);
+    return value && !value.isDynamic ? value.text : undefined;
+  };
+  const names = [...word.text.matchAll(/\$\{?([A-Za-z_]\w*)/g)].map((found) => found[1]!);
+  if (!names.some((name) => /\s/.test(plain(name) ?? ""))) return [word];
+  const filled = word.text.replace(EXPANSION, (written, braced, bare) => plain(braced ?? bare) ?? written);
+  if (variables.has("IFS") || filled.includes("$")) return [UNSPLITTABLE];
+  return filled
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((text) => ({ ...literal(text), isPattern: /[*?[]/.test(text) }));
+}

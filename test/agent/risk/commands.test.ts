@@ -15,6 +15,8 @@ beforeAll(async () => {
   await mkdir(join(folder, "node_modules"));
   await mkdir(join(folder, "dist"));
   await mkdir(join(folder, "logs"));
+  await mkdir(join(folder, "web"));
+  await mkdir(join(folder, "api"));
   await mkdir(join(folder, "many"));
   await Bun.write(join(folder, ".gitignore"), "node_modules\ndist\nlogs\n.env\n");
   await Bun.write(join(folder, "README.md"), "kept\n");
@@ -948,4 +950,281 @@ test
     "touch /var/folders/x",
   ])("%s asks on Linux, where it is not a place that may be lost", async (command) => {
   expect(await judged(command)).not.toEqual([]);
+});
+
+const EVERYDAY = [
+  "bun install && bun test",
+  "bun run lint && bun run build",
+  "npm ci && npm run build 2>&1 | tail -20",
+  "cargo test --workspace -- --nocapture",
+  "cargo fmt --check && cargo clippy -- -D warnings",
+  "make -j8 && make test",
+  "make clean; make",
+  "git status --porcelain | wc -l",
+  "git add -p src/a.ts; git commit -m wip",
+  "git log --oneline | head -20 && git diff --stat",
+  "docker compose up -d && docker compose logs -f --tail=50 web",
+  "docker compose down && docker compose up -d --build",
+  "docker compose exec web sh -c 'ls -la /app'",
+  "docker compose run --rm web bun test",
+  "if [ -f package.json ]; then bun install; fi",
+  "if [ -f .env ]; then source .env; fi; bun test",
+  "if [ ! -d node_modules ]; then npm ci; else echo ok; fi",
+  "if command -v bun >/dev/null 2>&1; then bun test; elif command -v npm; then npm test; fi",
+  'for f in src/*.ts; do echo "$f"; wc -l "$f"; done',
+  'for dir in web api; do (cd "$dir" && ls); done',
+  'while read -r line; do echo "$line"; done < README.md',
+  'd=$(mktemp -d); trap \'rm -rf "$d"\' EXIT; cp -R src "$d"; ls "$d"',
+  'tmp=$(mktemp); trap \'rm -f "$tmp"\' EXIT INT TERM; bun test > "$tmp"; tail "$tmp"',
+  'd="$(mktemp -d)"; trap "rm -rf $d" EXIT; touch "$d/a"',
+  "trap - EXIT",
+  "trap '' INT; sleep 1",
+  "trap 'echo done' EXIT; bun test",
+  'set -euo pipefail\nd=$(mktemp -d)\ntrap \'rm -rf "$d"\' EXIT\ncp src/a.ts "$d/"\ncat "$d/a.ts"',
+  "set -e; rm -rf dist; bun run build",
+  "set -euo pipefail; cd web && ls; cd ..; rm -rf dist",
+  "cd web && npm run build && cd .. && rm -rf web/dist",
+  "cd web && ls && cd ..",
+  "cd web && ls; rm -rf node_modules",
+  "cd web && npm run build; cd ..; rm -rf dist",
+  "cd web && npm run build && cd ..\ncd api && rm -rf dist && cd ..",
+  "cd web || exit 1; rm -rf dist",
+  "cd web || { echo missing; exit 1; }; rm -rf node_modules",
+  "[ -d web ] && cd web; rm -rf node_modules",
+  "if [ -d web ]; then cd web; fi; rm -rf dist",
+  "(cd web && bun test) && (cd api && cargo test)",
+  "pushd web && bun test && popd",
+  'export PATH="$HOME/.bun/bin:$PATH" && bun --version',
+  "export NODE_ENV=production; bun run build",
+  ". .venv/bin/activate && pip install -r requirements.txt",
+  "source .venv/bin/activate && pytest -q",
+  "python3 -m venv .venv && . .venv/bin/activate && pip install pytest",
+  "find . -name '*.ts' -not -path './node_modules/*' | xargs grep -n TODO",
+  "find . -name '*.pyc' -delete",
+  "find src -name '*.ts' -print0 | xargs -0 wc -l",
+  "find . -type d -name __pycache__ -exec rm -rf {} +",
+  "sed -i '' 's/a/b/g' src/a.ts",
+  "rm -rf dist build node_modules",
+  "rm -rf dist && mkdir -p dist && cp src/a.ts dist/",
+  "cat > src/new.ts <<'EOF'\nexport const a = 1;\nrm -rf $d\nEOF",
+  'cat <<EOF > config.local.json\n{"home": "$HOME"}\nEOF',
+  'OUT=dist; rm -rf "$OUT"; mkdir -p "$OUT"',
+  'OUT=dist; if [ -n "$CI" ]; then echo ci; fi; rm -rf "$OUT"',
+  'if [ -n "$CI" ]; then OUT=dist; else OUT=dist; fi; rm -rf "$OUT"',
+  "export d=$(mktemp -d); sh -c 'echo \"$d\"'",
+  'd=$(mktemp -d); sh -c "touch $d/a"; rm -rf "$d"',
+  'd=$(mktemp -d) || exit 1; touch "$d/a"; rm -rf "$d"',
+  'd=$(mktemp -d -t slash) && touch "$d/a" && rm -rf "$d"',
+  'd=$(TMPDIR=/tmp mktemp -d); rm -rf "$d"',
+  'd=$(mktemp -d 2>/dev/null || mktemp -d -t slash); rm -rf "$d"',
+  "bun run dev > /tmp/dev.log 2>&1 & pid=$!; sleep 2; curl -s localhost:3000; kill $pid",
+  'bun run dev & PID=$!; trap "kill $PID" EXIT; sleep 1',
+  'f(){ echo "$1"; }; f a; f b',
+  'log() { local msg="$1"; echo "$msg"; }\nd=$(mktemp -d); log hi; rm -rf "$d"',
+  'setup() { d=$(mktemp -d); }; setup; rm -rf "$d"',
+  'FILES="src/a.ts README.md"; wc -l $FILES',
+  'FLAGS="-l -a"; ls $FLAGS',
+  'eval "$(mise activate bash)" && node -v',
+  'case "$OSTYPE" in darwin*) echo mac ;; *) echo other ;; esac',
+  "ssh box 'cd /srv && ls; uptime'",
+  "docker exec web sh -c 'echo $PATH'",
+  "read -r name <<< x; echo $name",
+  'files=(src/a.ts README.md); for f in "${files[@]}"; do cat "$f"; done',
+  "true && echo ok || echo no",
+  'trap \'rm -rf "$d"\' EXIT; d=$(mktemp -d); touch "$d/a"',
+  "trap 'kill 0' EXIT; bun run dev & wait",
+  "trap 'kill $(jobs -p)' EXIT; bun run dev & wait",
+  'd=$(mktemp -d); trap \'rm -rf "$d"\' EXIT; . .venv/bin/activate; pytest "$d"',
+  'cd web && d=$(mktemp -d); rm -rf "$d"',
+  'if [ -z "$RUNNING" ]; then sleep 9 & pid=$!; fi; kill $pid',
+];
+
+test.each(EVERYDAY)("the everyday command %j is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
+test.each([
+  "trap 'rm -rf /usr/local' EXIT",
+  "trap -- 'rm -rf /usr/local' INT TERM",
+  "d=/tmp/a; trap 'rm -rf $d' EXIT; d=/etc",
+  "trap 'rm -rf $d/x' EXIT; d=/tmp/a",
+  'd=/etc; trap "rm -rf $d" EXIT; d=/tmp/a',
+  "d=/tmp/a; cleanup() { rm -rf $d; }; trap cleanup EXIT; d=/etc",
+  "trap 'rm -rf local' EXIT; cd /usr",
+])("%j leaves a trap that asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  '[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"/*',
+  'true || d=/tmp/a; rm -rf "$d"/*',
+  'if [ -n "$CI" ]; then d=/tmp/a; fi; rm -rf "$d"/*',
+  "if true; then d=/tmp/a; else d=/etc; fi; rm -rf $d/x",
+  "d=/etc; if true; then echo; elif d=/tmp/a; then echo; fi; rm -rf $d/x",
+  'case "$1" in a) d=/tmp/a ;; b) d=/tmp/b ;; esac; rm -rf "$d"/*',
+  'for i in; do d=/tmp/a; done; rm -rf "$d"/*',
+  'while false; do d=/tmp/a; done; rm -rf "$d"/*',
+  "d=/tmp/a; for i in 1 2; do rm -rf $d/x; d=/etc; done",
+  'true | d=/tmp/a; rm -rf "$d"/*',
+  'd=/tmp/a & rm -rf "$d"/*',
+  '( d=/tmp/a ); rm -rf "$d"/*',
+  'true | { d=/tmp/a; }; rm -rf "$d"/*',
+  "a || d=/tmp/a && rm -rf $d/x",
+  "[ -d x ] && cd /tmp; rm -rf ./*",
+  "cd /tmp & rm -rf ./*",
+  "(cd /tmp); rm -rf ./*",
+  "cd /tmp | true; rm -rf ./*",
+  "if [ -d x ]; then cd /tmp; fi; rm -rf ./*",
+  "true || cd /tmp; rm notes.txt",
+])("%j sets it on one way only, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  "d=/tmp/a && rm -rf $d",
+  "if true; then d=/tmp/a; else d=/tmp/a; fi; rm -rf $d",
+  "d=dist; true | d=/etc; rm -rf $d",
+  "d=dist; (d=/etc); rm -rf $d",
+  "cd dist && ls; rm -rf node_modules",
+  "[ -d web ] && cd web; rm -rf node_modules",
+  "d=/tmp/a; export d; sh -c 'rm -rf $d/x'",
+  "export d=/tmp/a; bash -c 'rm -rf $d/x'",
+  "set -a; d=/tmp/a; sh -c 'rm -rf $d/x'",
+  'd=/tmp/a; ssh box "rm -rf $d/x"',
+  "d=/tmp/a; eval 'rm -rf $d/x'",
+  "d=/tmp/a; bash <<EOF\nrm -rf $d/x\nEOF",
+])("%j knows the value, so it is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
+test.each([
+  "d=/tmp/a; sh -c 'rm -rf $d/x'",
+  "d=/tmp/a; bash <<'EOF'\nrm -rf $d/x\nEOF",
+  "d=/tmp/a; ssh box 'rm -rf $d/x'",
+  "export d=/tmp/a; ssh box 'rm -rf $d/x'",
+  "export d=/tmp/a; docker exec c sh -c 'rm -rf $d/x'",
+  "d=/tmp/a; echo x | xargs sh -c 'rm -rf $d/x'",
+  "d=/tmp/a; export -n d; sh -c 'rm -rf $d/x'",
+  "d=/tmp/a; [ -n \"$CI\" ] && export d; sh -c 'rm -rf $d/x'",
+])("%j does not pass the value on, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  'd="/tmp/a /etc"; rm -rf $d',
+  'd="/tmp/a /usr"; rm -rf $d/local',
+  'd="/tmp/a /etc"; rm -rf ${d}',
+  'd="/tmp/a /etc"; IFS=:; rm -rf $d',
+  'd="/tmp/a /etc"; rm -rf ${d:?}',
+])("%j is split by the shell, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each(['d="/tmp/a /tmp/b"; rm -rf $d', 'd="/tmp/a b"; rm -rf "$d"'])(
+  "%j stays in temporary folders",
+  async (command) => expect(await judged(command)).toEqual([]),
+);
+
+test.each([
+  'd=$(mktemp -d 2>/dev/null || echo "$HOME/tmp"); rm -rf "$d"',
+  'd=$(mktemp -d || pwd); rm -rf "$d"',
+  'd=$(cat saved || mktemp -d); rm -rf "$d"',
+])("%j may print another folder, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  "d=/tmp/a; eval 'd=/etc'; rm -rf $d/x",
+  'd=/tmp/a; eval "$(cat env)"; rm -rf $d/x',
+  "d=/tmp/a; source ./env; rm -rf $d/x",
+  "d=/tmp/a; . ./env; rm -rf $d/x",
+  "d=/tmp/a; printf -v d /etc; rm -rf $d/x",
+  "d=/tmp/a; d[0]=/etc; rm -rf $d/x",
+  "d=/tmp/a; read d; rm -rf $d/x",
+  "d=/tmp/a; mapfile d; rm -rf $d/x",
+  "d=/tmp/a; mapfile -t d < list; rm -rf $d/x",
+  "d=/tmp/a; getopts a d; rm -rf $d/x",
+  "d=/tmp/a; f() { d=/usr; }; f; rm -rf $d/local",
+  "d=/tmp/a; function f { d=/usr; }; f; rm -rf $d/local",
+  "d=/tmp/a; : ${d:=/etc}; rm -rf $d/x",
+  'd=/tmp/a; export "$n=/etc"; rm -rf $d/x',
+  "d=(/etc /usr); rm -rf $d",
+  "go() { cd /usr; }; go; rm -rf local",
+])("%j changes the name unseen, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  "for x; rm -rf /usr/local; do echo; done",
+  "for ((i=0;i<3;i++)); do rm -rf /usr/local; done",
+  "if true; then rm -rf /usr/local",
+  "fi; done; } ) rm -rf /usr/local",
+  "case x in\n (a|b) echo ;;\n *) rm -rf /usr/local\nesac",
+  "f() ( rm -rf /usr/local )",
+  "f() { f; rm -rf /usr/local; }; f",
+  "[ -d x ] && cd /usr; rm -rf local",
+])("however the script is shaped, %j is read", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test("a setting made inside a list is still named by what a covers", async () => {
+  const place = { cwd: folder, isGlobal: false, made: new Set<string>() };
+  const command = "true && kubectl config use-context other; kubectl apply -f x.yaml";
+  const { findings } = await judge({ name: "bash", arguments: { command } }, place);
+  expect(findings.map((finding) => finding.grant?.covers)).toContain(
+    "kubectl apply -f x.yaml after kubectl config use-context other",
+  );
+});
+
+test.each([
+  "cd web && d=$(mktemp -d); rm -rf $d",
+  'cd web && d=$(mktemp -d); rm -rf "${d}"',
+  'cd web && d=$(mktemp -d); rm -rf "${d:-}"',
+  'cd web && d=$(mktemp -d); rm -rf "${d:?}"',
+  '[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"',
+  '[ -n "$CI" ] && d=dist; rm -rf "$d"',
+  "trap 'rm -f \"$f\"' EXIT INT TERM; f=$(mktemp)",
+  "trap 'kill $pid' EXIT; sleep 9 & pid=$!",
+  "kill $(jobs -p)",
+  "kill -9 $(jobs -pr)",
+  "d=$(mktemp -d); . ~/.nvm/nvm.sh; rm -rf $d/x",
+  'd=$(mktemp -d); . "$NVM_DIR/nvm.sh"; rm -rf $d/x',
+  'd=$(mktemp -d); . "$HOME/.cargo/env"; rm -rf $d/x',
+  "d=/tmp/a; source venv/bin/activate; rm -rf $d/x",
+  "d=dist; rm -rf $d; d=/etc",
+  "f() { cd /usr; d=/usr; }; d=dist; rm -rf $d local",
+])("%j deletes nothing that is kept, so it is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
+test.each([
+  'cd web && d=$(mktemp -d); rm -rf "$d"/x',
+  'cd web && d=$(mktemp -d); rm -rf "$d"/*',
+  '[ -n "$CI" ] && d=/usr/local; rm -rf "$d"',
+  '[ -n "$CI" ] && d="/tmp/a /usr"; rm -rf $d',
+  '[ -n "$CI" ] && d=/tmp/a; [ -n "$X" ] && d=/usr/local; rm -rf "$d"',
+  '[ -n "$CI" ] && HOME=/tmp/a; rm -rf "$HOME"',
+  'source ./env; [ -n "$CI" ] && d=/tmp/a; rm -rf "$d"',
+  "trap 'rm -rf \"$d\"/*' EXIT; d=$(mktemp -d)",
+  "d=/tmp/a; trap 'rm -rf $d' EXIT; d=/usr/local; d=/tmp/a",
+  "trap 'rm -rf $d' INT; d=/tmp/a",
+  '[ -n "$CI" ] && d=$(mktemp -d); cd "$d"; rm -rf ./*',
+  '[ -n "$CI" ] && d=$(mktemp -d); cd $d && rm -rf ./*',
+  "d=/tmp/a; . ~/.profile; rm -rf $d/x",
+  "PATH=/tmp/a; . .venv/bin/activate; rm -rf $PATH/x",
+])("%j may delete what is kept, so it asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each(["kill 0", "trap 'echo' EXIT; kill 0", "kill $(jobs -l)", "kill $(cat server.pid)", "trap 'kill 1' EXIT"])(
+  "%j stops what may not be its own",
+  async (command) => {
+    expect(await judged(command)).toContain("stops");
+  },
+);
+
+test("a line typed into a terminal does not take an unknown name to be empty", async () => {
+  const place = { cwd: folder, isGlobal: false, made: new Set<string>() };
+  const { findings } = await judgeCommand('[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"', place, { kind: "known", folder });
+  expect(findings.map((finding) => finding.rule)).toContain("deletes");
 });

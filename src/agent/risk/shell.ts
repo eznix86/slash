@@ -1,11 +1,21 @@
-export type Word = { text: string; isDynamic: boolean; isPattern: boolean; isTilde?: boolean; inner: Simple[] };
+export type Word = {
+  text: string;
+  isDynamic: boolean;
+  isPattern: boolean;
+  isTilde?: boolean;
+  isSplit?: boolean;
+  orEmpty?: Word;
+  inner: Simple[];
+};
 
 export type Simple = {
   words: Word[];
   outputs: Word[];
   overwritten: Word[];
   inputs: string[];
+  isVerbatimInput: boolean;
   isFed: boolean;
+  ends: string[];
   upstream: Simple[];
   subshells: number[];
 };
@@ -191,7 +201,9 @@ export function readScript(text: string): Script {
       outputs: [],
       overwritten: [],
       inputs: [],
+      isVerbatimInput: false,
       isFed: false,
+      ends: [],
       upstream,
       subshells: [...subshells],
     });
@@ -203,9 +215,12 @@ export function readScript(text: string): Script {
     };
 
     function redirected(target: Word, operator: string) {
-      if (operator === "<<<") current.inputs.push(target.text);
-      else if (operator.startsWith("<<")) {
+      if (operator === "<<<") {
+        current.inputs.push(target.text);
+        current.isVerbatimInput ||= !target.isDynamic;
+      } else if (operator.startsWith("<<")) {
         const isExpanded = !/["'\\]/.test(text.slice(wordAt, at));
+        current.isVerbatimInput ||= !isExpanded;
         heredocs.push({ delimiter: target.text, isExpanded, owner: current });
       } else if (operator === "<") current.isFed = true;
       else if (operator.includes(">") && !(operator.endsWith("&") && /^\d*-?$/.test(target.text))) {
@@ -237,6 +252,7 @@ export function readScript(text: string): Script {
       const isEmpty = current.words.length === 0 && current.outputs.length === 0;
       if (operator === "\n" && isEmpty && current.upstream.length > 0) return;
       if (!isEmpty) commands.push(current);
+      if (operator) commands.at(-1)?.ends.push(operator);
       const source = isEmpty ? commands.at(-1) : current;
       const carried = operator === "(" ? current.upstream : [];
       current = empty(isPipe && source ? [...source.upstream, source] : carried);
@@ -258,8 +274,11 @@ export function readScript(text: string): Script {
         const into = open();
         at += 2;
         into.text += until("'", "an unclosed quote");
-      } else if (char === "$") dollar(open());
-      else if (char === "`") backticks(open());
+      } else if (char === "$") {
+        const into = open();
+        into.isSplit = true;
+        dollar(into);
+      } else if (char === "`") backticks(open());
       else if ((char === "<" || char === ">") && text[at + 1] === "(") substitution(open(), `${char}(`);
       else if (char === "#" && !word) {
         while (at < text.length && text[at] !== "\n") at++;
