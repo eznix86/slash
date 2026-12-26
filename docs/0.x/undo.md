@@ -70,7 +70,7 @@ Kept files stay for 30 days, then a later run removes them, but not while `r` ca
 
 ## What a run is
 
-A run starts with your message and ends when the answer is done, and the background commands and subagents that it waits for have ended. A message to a working run does not start another. Each scheduled run, and each run that slash starts by itself, is one run. A background run or a separate task is a run of its own, in the folder where it works. A command that does not end by itself is not waited for: what it changes is `changed beside the run` or belongs to no run. So is what a `!` command of yours changes, unless a tool of the agent works at the same time.
+A run starts with your message and ends when the answer is done, and the background commands and subagents that it waits for have ended. A message to a working run does not start another. Each scheduled run, and each run that slash starts by itself, is one run. A separate task or a run sent away with Ctrl+B is a run of its own, in the folder where it works. A [job](./background-runs#a-job-works-alone) that works in a copy is one run for the folder that it delivers to, with all its deliveries. A command that does not end by itself is not waited for: what it changes is `changed beside the run` or belongs to no run. So is what a `!` command of yours changes, unless a tool of the agent works at the same time.
 
 ## What is covered
 

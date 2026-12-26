@@ -44,26 +44,28 @@ export function keepForUndo({ session, folder, isGlobal, warn, env, root, jobs }
   }
 
   return {
-    hook: hook(ToolTask, {
-      async beforeTool(call, api, toolContext) {
-        const { path, machine } = call.arguments as { path?: unknown; machine?: unknown };
-        if (!CHANGING.includes(call.name) || machine !== undefined) return undefined;
-        let file: string | undefined;
-        if (typeof path === "string") {
-          const { cwd } = await api.agent(toolContext);
-          const resolved = await env(cwd).absolutePath(path, toolContext);
-          if (resolved.ok) file = resolved.value;
-        }
-        const changing = recorder.beforeChange(PROGRAM_STARTED, file, `${api.conversationId}:${call.id}`);
-        watch();
-        await changing;
-        return undefined;
-      },
-      async afterTool(call, _result, api) {
-        recorder.afterChange(`${api.conversationId}:${call.id}`);
-        return undefined;
-      },
-    }),
+    hooks: [
+      hook(ToolTask, {
+        async beforeTool(call, api, toolContext) {
+          const { path, machine } = call.arguments as { path?: unknown; machine?: unknown };
+          if (!CHANGING.includes(call.name) || machine !== undefined) return undefined;
+          let file: string | undefined;
+          if (typeof path === "string") {
+            const { cwd } = await api.agent(toolContext);
+            const resolved = await env(cwd).absolutePath(path, toolContext);
+            if (resolved.ok) file = resolved.value;
+          }
+          const changing = recorder.beforeChange(PROGRAM_STARTED, file, `${api.conversationId}:${call.id}`);
+          watch();
+          await changing;
+          return undefined;
+        },
+        async afterTool(call, _result, api) {
+          recorder.afterChange(`${api.conversationId}:${call.id}`);
+          return undefined;
+        },
+      }),
+    ],
     working: (key: string) => recorder.working(key),
     async beforePrompt(title: string) {
       await noteUndone(root(), store, session).catch((error: unknown) => warn(messageOf(error)));
@@ -73,3 +75,12 @@ export function keepForUndo({ session, folder, isGlobal, warn, env, root, jobs }
     end: () => recorder.end(),
   };
 }
+
+export const noUndo = () =>
+  ({
+    hooks: [],
+    working: async () => () => {},
+    beforePrompt: async () => {},
+    afterPrompt: () => {},
+    end: async () => {},
+  }) satisfies ReturnType<typeof keepForUndo>;

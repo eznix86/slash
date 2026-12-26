@@ -19,11 +19,27 @@ import { saveHostAddress } from "~/sessions/host-address.ts";
 import { currentSessionNow, NO_SESSION, saveCurrentSession } from "~/sessions/current-session.ts";
 import { sessionIds } from "~/sessions/session-ids.ts";
 import { within } from "~/support/socket-messages.ts";
-import type { Answers, BecomeTask, Open, Start } from "~/tasks/protocol.ts";
+import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
+import { type HostJob, hostJob } from "~/commands/host/host-job.ts";
+import { type CopyPlan, type JobPlan, planJob } from "~/jobs/plan.ts";
+import { undoStore } from "~/undo/history.ts";
+import { lastExchangeOf } from "~/sessions/session-summary.ts";
+import { oneLine } from "~/console/rendering/one-line.ts";
+import type { Answers, BecomeTask, Open, Start, WorksIn } from "~/tasks/protocol.ts";
 import { titleOfPrompt } from "~/tasks/record.ts";
 import { type OwnedTask, openTaskStore } from "~/tasks/store.ts";
 
 const CLEAN_UP_WAIT_MS = 5000;
+
+function firstReportLine(session: string) {
+  const answer = lastExchangeOf(session).findLast(({ kind }) => kind === "answer")?.text ?? "";
+  return oneLine(
+    answer
+      .trim()
+      .split("\n")[0]
+      ?.replace(/^#+\s*|\*\*/g, "") ?? "",
+  );
+}
 
 type Resident = {
   agent: Conversation;
@@ -52,6 +68,8 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
   const saidAsking = new Set<number>();
   let waiting: AbortController | undefined;
   let unseen: CompactionOutcome | undefined;
+  let plan: JobPlan | undefined;
+  let job: HostJob | undefined;
 
   function compactWhileWaiting() {
     waiting?.abort();
@@ -116,6 +134,7 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
   }
 
   async function becomeTask({ runs }: Resident, { title, startedBy }: Pick<BecomeTask, "title" | "startedBy">) {
+    const copy = plan?.kind === "copy" ? plan.name : undefined;
     const { claim, start } = present(claimed);
     const { sessions, cwd } = claim.place;
     const session = claim.session.path;
@@ -132,8 +151,70 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
       socket: basename(socket),
       fromForeground: start.session.kind !== "aside",
       startedBy,
+      copy,
     });
   }
+
+  async function openResident(model: ModelChoice, announce: boolean): Promise<Answers["open"]> {
+    const { claim, start } = present(claimed);
+    const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
+    const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
+    const { thinking, open } = await prepareAgent(app, claim, model, how);
+    const agent = await open();
+    saveHostAddress(claim.session.path, basename(socket));
+    const { levels, chosen, inEffect } = thinking;
+    const offered = { levels, chosen, inEffect };
+    const runs = hostedConversation(agent, {
+      measures: start.measures,
+      thinking: offered,
+      onIdle() {
+        job?.idle();
+        rest(runs);
+      },
+    });
+    resident = { agent, runs, watches: serveWatches(runs.conversation), model };
+    void followAsked(agent).catch(() => {});
+    const { jobs, isTelling } = await agent.status();
+    if (jobs.length > 0 || isTelling) runs.followJobs();
+    return { hasUnfinishedRun: agent.hasUnfinishedRun, thinking: offered };
+  }
+
+  function rest(runs: HostedConversation) {
+    isWatched = screen.isWatched();
+    sayWaiting(runs);
+    compactWhileWaiting();
+    onIdle();
+  }
+
+  function jobFor(owned: OwnedTask, copy: CopyPlan) {
+    const { claim } = present(claimed);
+    const session = claim.session.path;
+    const { title = "", startedAt = Date.now() } = store.read(owned.id) ?? {};
+    return hostJob({
+      home: app.home.directory,
+      plan: copy,
+      undo: undoStore(claim.place.sessions),
+      run: { id: `job-${copy.name}`, folder: copy.original, session, title, startedAt },
+      branch: `slash/task-${owned.id}`,
+      runs: () => present(resident).runs,
+      save: owned.deliver,
+      tell: (delivery) => {
+        for (const text of deliveryLines(delivery)) screen.tell({ kind: "delivered", text });
+      },
+      onSettled: () => resident && rest(resident.runs),
+    });
+  }
+
+  async function reopenInPlace() {
+    const { model } = present(resident);
+    await closeAgent();
+    plan = { kind: "inPlace" };
+    await openResident(model, false);
+    await present(resident).runs.conversation.startSchedules();
+  }
+
+  const submitPrompt = (runs: HostedConversation, text: string) =>
+    runs.conversation.submit({ text, delivery: runs.isRunning() ? "followUp" : "prompt" });
 
   async function costOf({ watches, runs }: Resident) {
     await watches.stopAll().catch(() => {});
@@ -148,7 +229,7 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
   return {
     task: () => task?.id,
     isRunning: () => resident?.runs.isRunning() === true,
-    isBusy: () => resident?.runs.isBusy() === true,
+    isBusy: () => resident?.runs.isBusy() === true || job?.isBusy() === true,
     isAsking: () => asked.length > 0,
     sayAsking,
     compactWhileWaiting,
@@ -180,32 +261,13 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
       return { kind: "claimed", session: path, becomesCurrent } as const;
     },
 
-    async open({ model, announce }: Open): Promise<Answers["open"]> {
-      const { claim, start } = present(claimed);
+    async open({ model, announce, asJob }: Open): Promise<Answers["open"]> {
+      const { claim } = present(claimed);
       if (task) throw new Error("This task keeps its model");
       await closeAgent();
-      const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
-      const how = { session: start.session, announce, person: start.person, isToldByTheEnd };
-      const { thinking, open } = await prepareAgent(app, claim, model, how);
-      const agent = await open();
-      saveHostAddress(claim.session.path, basename(socket));
-      const { levels, chosen, inEffect } = thinking;
-      const offered = { levels, chosen, inEffect };
-      const runs = hostedConversation(agent, {
-        measures: start.measures,
-        thinking: offered,
-        onIdle() {
-          isWatched = screen.isWatched();
-          sayWaiting(runs);
-          compactWhileWaiting();
-          onIdle();
-        },
-      });
-      resident = { agent, runs, watches: serveWatches(runs.conversation), model };
-      void followAsked(agent).catch(() => {});
-      const { jobs, isTelling } = await agent.status();
-      if (jobs.length > 0 || isTelling) runs.followJobs();
-      return { hasUnfinishedRun: agent.hasUnfinishedRun, thinking: offered };
+      const isGlobal = claim.place.kind === "global";
+      plan = asJob ? await planJob({ folder: claim.place.cwd, home: app.home.directory, isGlobal }) : undefined;
+      return openResident(model, announce);
     },
 
     close: closeAgent,
@@ -215,19 +277,30 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
       const current = present(resident);
       const { runs } = current;
       await runs.conversation.startSchedules();
-      if (pending !== undefined) {
-        await runs.conversation.submit({ text: pending, delivery: runs.isRunning() ? "followUp" : "prompt" });
-      }
+      const copying = plan?.kind === "copy" && !task ? plan : undefined;
+      if (pending !== undefined && !copying) await submitPrompt(runs, pending);
       draft = unsent;
       if (pending === undefined && !runs.isBusy() && runs.isScheduled()) hasSaidWaiting = true;
-      task ??= await becomeTask(current, { title, startedBy });
+      task ??= await becomeTask(current, { title: title ?? pending, startedBy });
+      if (copying) {
+        job = jobFor(task, copying);
+        void job.start(async (failure) => {
+          if (failure !== undefined) await reopenInPlace();
+          if (pending !== undefined) await submitPrompt(present(resident).runs, pending);
+        });
+      }
       sayAsking();
       sayWaiting(runs);
       compactWhileWaiting();
-      return task.id;
+      const worksIn: WorksIn | undefined = plan && (plan.kind === "copy" ? "copy" : "folder");
+      return { task: task.id, worksIn };
     },
 
+    ready: async () => void (await job?.settled()),
+
     async finish(ending: Exclude<HostEnding, "abandoned">) {
+      if (ending === "stopped") job?.abort();
+      await job?.settled();
       const last = resident;
       const owned = task;
       let figures: Awaited<ReturnType<typeof costOf>>;
@@ -243,10 +316,13 @@ export function createHostRun({ options, screen, socket, onIdle }: HostRunOption
       } finally {
         if (owned && last) {
           const outcome = ending === "stopped" ? ({ kind: "stopped" } as const) : last.runs.outcome();
+          await job?.conclude();
           if (isWatched || ending === "stopped") store.markSeen(owned.id);
           owned.end({ ...outcome, at: Date.now(), figures });
           if (!isWatched && outcome.kind !== "stopped") {
-            await app.alert(endedTaskAlert(owned.id, outcome.kind, titleOf(owned.id)));
+            const said =
+              plan && outcome.kind === "finished" ? firstReportLine(present(claimed).claim.session.path) : "";
+            await app.alert(endedTaskAlert(owned.id, outcome.kind, said || titleOf(owned.id)));
           }
           owned[Symbol.dispose]();
         }

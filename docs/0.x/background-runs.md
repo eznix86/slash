@@ -9,6 +9,39 @@ A background run works in its own process and returns your shell at once.
 
 `-b`, `--background` and the word `b` do the same. The run uses a new session and leaves the current one alone. It goes on when you close the terminal. It cannot be used with `-i` or `--session`, and takes no `!` command.
 
+## A job works alone
+
+A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still asks before a [risky action](./questions), and when a wrong choice would cost much.
+
+```text
+Task 4 works in its own copy of the project: fix the login test · / tasks to look
+```
+
+### Its own copy
+
+The job works in a copy of the project, so you can go on with your files. The project is the git repository around your folder, or else the folder. The copy holds everything, also uncommitted changes and ignored files such as `node_modules` and `.env`. It is in `~/.slash/_copies`, and on macOS and many Linux disks it takes little space. The session, memory, todos and the task belong to your folder, not to the copy.
+
+A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, and in a linked worktree or a submodule. It does the same when the copy cannot be made, and names the reason.
+
+### Delivery
+
+When a run of the job has finished, and no background command or subagent of it still works, slash puts its changes into your folder:
+
+```text
+changed  src/auth.ts +3 -1 · test/login.test.ts +8 -2 · in ~/code/app
+```
+
+- A file that you changed too is merged.
+- When the two cannot be merged, your file stays. The agent gets one message to solve it in its copy. When it cannot, you see `conflict` and the path of the copy. A file that is not text, or deleted by one side, is left to you at once.
+- Ignored files and `.git` are never changed.
+- Changes in a repository inside the project, and files over 5 MB, stay in the copy and are named.
+- Commits of the job go to a branch `slash/task-<number>`. Your branch does not move. The changed files are also in your folder.
+- [`/ undo`](./undo) takes back the whole job.
+
+A failed or stopped job delivers nothing. Its task says `changes are in <path>`. A copy with nothing left in it is removed when the task ends. The others are removed with their task.
+
+Ctrl+B and tasks that the agent starts work in your folder, as before. So does a task that you go on with `c`.
+
 ## The list of tasks
 
 `/ tasks` lists the runs of all folders, running ones first.

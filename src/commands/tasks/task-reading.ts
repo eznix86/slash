@@ -1,4 +1,5 @@
 import type { App } from "~/app.ts";
+import { deliveryLines, leftCopy } from "~/commands/tasks/delivery-lines.ts";
 import { noteOn } from "~/commands/tasks/task-words.ts";
 import { sayUnread } from "~/commands/sessions/unread-line.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
@@ -29,6 +30,8 @@ export async function printTask({ terminal }: App, store: TaskStore, { record, s
   }
   terminal.rest();
   sayUnread(terminal, skipped);
+  const delivered = record.delivery ? deliveryLines(record.delivery) : leftCopy(record, state);
+  for (const line of delivered) terminal.note(line);
   const note = noteOn(state);
   if (note) terminal.note(`Task ${record.id} ${note}`);
 }

@@ -84,8 +84,8 @@ export async function agentHost(options: AppOptions, socket: string) {
         held(peer);
         screen.leaving();
         try {
-          const task = await sendAway(request);
-          return { task, title: run.title(task), notifies: await run.notifies() };
+          const became = await sendAway(request);
+          return { ...became, title: run.title(became.task), notifies: await run.notifies() };
         } catch (error) {
           if (!screen.isTaken() && run.task() === undefined) life.end("abandoned");
           throw error;
@@ -115,6 +115,7 @@ export async function agentHost(options: AppOptions, socket: string) {
         const task = run.task();
         if (task === undefined) throw new Error("This task has not started yet");
         if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        await run.ready();
         await screen.take(peer, update, run.opening());
         return {};
       }

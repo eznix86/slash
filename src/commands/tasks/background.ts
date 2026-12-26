@@ -12,16 +12,17 @@ export async function backgroundCommand(app: App, action: Extract<Action, { kind
   const lines: string[] = [];
   const warnings: string[] = [];
   const store = openTaskStore(app.home);
-  const task = await startTask(store, {
+  const { task, worksIn } = await startTask(store, {
     folder: process.cwd(),
     place,
     model,
     prompt,
+    asJob: true,
     intro: (line) => lines.push(line),
     warn: (warning) => warnings.push(warning),
   });
   const notifies = app.notifies && (await app.settings.isOn("notifications"));
-  terminal.note(wentAway({ task, title: store.read(task)?.title, notifies }));
+  terminal.note(wentAway({ task, title: store.read(task)?.title ?? prompt, notifies, worksIn }));
   for (const line of lines) terminal.intro(line);
   for (const warning of warnings) terminal.warn(warning);
 }

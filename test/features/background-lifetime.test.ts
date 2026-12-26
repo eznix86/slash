@@ -1,3 +1,4 @@
+import { writeInEveryFolder } from "~test/support/copies.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { isAlive, until } from "~test/support/background.ts";
@@ -18,7 +19,7 @@ afterEach(async () => {
 
 const gated =
   "echo $$ > pids; echo $$ >> pids; while [ ! -f go ] && [ $SECONDS -lt 40 ]; do sleep 0.05; done; echo went";
-const release = () => Bun.write(`${project.folder}/go`, "");
+const release = () => writeInEveryFolder(project, "go");
 const started = () => until(() => (pidsIn(project).length === 2 ? true : undefined));
 const heard = () => {
   const file = `${project.folder}/heard`;

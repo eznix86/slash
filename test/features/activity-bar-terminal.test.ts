@@ -1,8 +1,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { until } from "~test/support/background.ts";
 import { command, DOWN, ESC, gated, subagent, useBar } from "~test/support/bar.ts";
+import { inAnyFolder } from "~test/support/copies.ts";
 import { pidsIn } from "~test/support/jobs.ts";
 
 setDefaultTimeout(40_000);
@@ -155,7 +155,7 @@ test("the run goes on during a visit, and what it printed is shown after the lis
   const from = run.raw().length;
   await visit(run);
   await open("first");
-  await until(() => existsSync(join(project().folder, "ran-one")) || undefined);
+  await until(() => inAnyFolder(project(), "ran-one"));
   await open("second");
   await echoed(run, "meanwhile");
   expect(run.raw().slice(from)).not.toContain("step-one");
@@ -243,7 +243,7 @@ test("a terminal of another task shows its text and says how to type in it", asy
   ];
   const background = start(["-b", "serve it"], steps, { ...environment(), JOB_CONTROL: "on" });
   expect(await background.child.exited).toBe(0);
-  await until(() => existsSync(join(project().folder, "opened")) || undefined);
+  await until(() => inAnyFolder(project(), "opened"));
   const run = start(["-i"], steps, { ...environment(), JOB_CONTROL: "on" });
   await run.shown(/1 task +↓ open/);
   run.type(DOWN);

@@ -47,7 +47,7 @@ function judge(
   return doubt ? { ...change, doubt } : change;
 }
 
-function withMode(state: FileState, modes: Modes, path: string): FileState {
+export function withMode(state: FileState, modes: Modes, path: string): FileState {
   if (state.kind === "absent" || state.kind === "symlink") return state;
   return { ...state, mode: modes[path] ?? (state.kind === "executable" ? 0o755 : 0o644) };
 }

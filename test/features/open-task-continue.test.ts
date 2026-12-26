@@ -91,7 +91,7 @@ test("/tasks in a chat opens a task and leaves the chat, and /b starts one in th
   const run = startInTerminal(project, ["-i"], { FAUX_SCRIPT: "chat" });
   await run.shows("Ask anything");
   run.type("/b other work\r");
-  await run.shows("Task 2 works in the background");
+  await run.shows("Task 2 works in its own copy of the project: other work · / tasks to look");
   await run.shows("Ask anything", 2);
   expect(await ended(project, 2)).toMatchObject({ kind: "finished" });
   expect(store(project).read(2)).toMatchObject({ folder: project.folder, title: "other work" });

@@ -11,6 +11,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Home } from "~/config/home.ts";
+import { removeCopy, removeUnownedCopies } from "~/jobs/copies.ts";
+import type { Delivery } from "~/jobs/delivery.ts";
 import { hasCode } from "~/support/files.ts";
 import { isHeld, tryLockRemovedOnRelease } from "~/support/lock.ts";
 import { isTaskRecord, type TaskDetails, type TaskEnd, type TaskRecord } from "~/tasks/record.ts";
@@ -58,7 +60,8 @@ export function openTaskStore(home: Pick<Home, "directory">) {
   function remove(id: number) {
     using lock = tryLockRemovedOnRelease(lockFile(id));
     if (!lock) return false;
-    const socket = read(id)?.socket;
+    const { socket, copy } = read(id) ?? {};
+    if (copy) removeCopy(home.directory, copy);
     if (socket) rmSync(socketPath(socket), { force: true });
     rmSync(recordFile(id), { force: true });
     rmSync(seenFile(id), { force: true });
@@ -83,6 +86,12 @@ export function openTaskStore(home: Pick<Home, "directory">) {
       if (!existsSync(record.session) || ++kept > KEPT_ENDED) remove(id);
     }
     clearLeftovers();
+    clearCopies();
+  }
+
+  function clearCopies() {
+    const owned = newestFirst().flatMap((id) => read(id)?.copy ?? []);
+    removeUnownedCopies(home.directory, new Set(owned));
   }
 
   function clearLeftovers() {
@@ -123,11 +132,13 @@ export function openTaskStore(home: Pick<Home, "directory">) {
           else Bun.sleepSync(1);
           continue;
         }
-        const record = { id, announces: true, ...details };
+        let record: TaskRecord = { id, announces: true, ...details };
         write(record);
+        const change = (changed: Partial<TaskRecord>) => write((record = { ...record, ...changed }));
         return {
           id,
-          end: (end: TaskEnd) => write({ ...record, end }),
+          end: (end: TaskEnd) => change({ end }),
+          deliver: (delivery: Delivery) => change({ delivery }),
           [Symbol.dispose]() {
             lock[Symbol.dispose]();
             prune();

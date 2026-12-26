@@ -25,7 +25,9 @@ export type Start = {
   person: boolean;
 };
 
-export type Open = { kind: "open"; model: ModelChoice; announce: boolean };
+export type Open = { kind: "open"; model: ModelChoice; announce: boolean; asJob?: boolean };
+
+export type WorksIn = "copy" | "folder";
 
 export type BecomeTask = {
   kind: "background";
@@ -63,7 +65,7 @@ export type Thinking = {
 
 export type Answers = {
   open: { hasUnfinishedRun: boolean; thinking: Thinking };
-  background: { task: number; title?: string; notifies?: boolean };
+  background: { task: number; title?: string; notifies?: boolean; worksIn?: WorksIn };
   close: Nothing;
   ping: { state?: "running" | "waiting"; asking?: boolean; jobs?: JobInfo[]; schedules?: ScheduleInfo[] };
   partial: { answer?: string };
@@ -89,6 +91,7 @@ export type ScreenUpdate =
       compacted?: CompactionOutcome;
     }
   | { kind: "intro"; text: string }
+  | { kind: "delivered"; text: string }
   | { kind: "warning"; text: string };
 
 const isThinking = (value: unknown): value is Thinking =>
@@ -105,7 +108,8 @@ const ANSWERS = {
     isRecord(value) &&
     typeof value.task === "number" &&
     isOptionalText(value.title) &&
-    (value.notifies === undefined || typeof value.notifies === "boolean"),
+    (value.notifies === undefined || typeof value.notifies === "boolean") &&
+    (value.worksIn === undefined || value.worksIn === "copy" || value.worksIn === "folder"),
   close: isRecord,
   ping: (value: unknown): value is Answers["ping"] =>
     isRecord(value) &&
@@ -164,9 +168,11 @@ const REQUESTS = {
     if (measures !== "process" && measures !== "turns") return undefined;
     return { kind: "start", place, session: pick, offersWaysOut, measures, person };
   },
-  open({ model, announce }) {
+  open({ model, announce, asJob }) {
     const chosen = readModel(model);
-    return chosen && typeof announce === "boolean" ? { kind: "open", model: chosen, announce } : undefined;
+    if (!chosen || typeof announce !== "boolean") return undefined;
+    if (asJob !== undefined && typeof asJob !== "boolean") return undefined;
+    return { kind: "open", model: chosen, announce, asJob };
   },
   background({ draft, pending, title, startedBy }) {
     if (!isText(draft) || !isOptionalText(pending) || !isOptionalText(title)) return undefined;
@@ -207,6 +213,7 @@ export function readScreenUpdate(body: unknown): ScreenUpdate | undefined {
   switch (kind) {
     case "warning":
     case "intro":
+    case "delivered":
       return isText(text) ? { kind, text } : undefined;
     case "claimed": {
       const { session, becomesCurrent } = body;

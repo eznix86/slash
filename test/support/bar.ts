@@ -2,6 +2,7 @@ import { afterEach, beforeEach } from "bun:test";
 import { join } from "node:path";
 import { isAlive, until } from "~test/support/background.ts";
 import { endStarted } from "~test/support/jobs.ts";
+import { writeInEveryFolder } from "~test/support/copies.ts";
 import { createProject } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -54,7 +55,7 @@ export function useBar() {
 
   return {
     project: () => project,
-    open: (gate: string) => Bun.write(join(project.folder, gate), ""),
+    open: (gate: string) => writeInEveryFolder(project, gate),
     isRunning: (pid: number) => isAlive(pid),
     start(args: string[], steps: Step[], env: Record<string, string> = {}) {
       return watched(startInTerminal(project, args, { STEPS: JSON.stringify(steps), JOB_CONTROL: "off", ...env }));

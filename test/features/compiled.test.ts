@@ -65,7 +65,7 @@ test("compiled: a sign-in in the terminal stores the key", async () => {
 
 test("compiled: a background run starts its own process from the binary", async () => {
   const started = await project.run("report", ["-b", "go"]);
-  expect(started.stderr).toStartWith("Task 1 works in the background");
+  expect(started.stderr).toStartWith("Task 1 works in its own copy of the project");
   const answer = async () => (await project.run("report", ["tasks", "read", "1"])).stdout;
   await until(async () => (await answer()) || undefined);
   expect(await answer()).toBe("small has seen 1: go\n");
