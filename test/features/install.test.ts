@@ -16,19 +16,36 @@ beforeEach(async () => {
   home = join(root, "home");
   await mkdir(home);
   await release('#!/bin/sh\nfor word in "$@"; do echo "<$word>"; done\n');
+  await list("v0.1.0");
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
 
-async function release(program: string) {
-  await writeFile(join(root, "slash"), program);
-  await chmod(join(root, "slash"), 0o755);
-  await Bun.$`tar -czf ${ARCHIVE} slash && shasum -a 256 ${ARCHIVE} > ${`${ARCHIVE}.sha256`}`.cwd(root).quiet();
+async function release(program: string, version = "v0.1.0") {
+  const folder = join(root, version);
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, "slash"), program);
+  await chmod(join(folder, "slash"), 0o755);
+  await Bun.$`tar -czf ${ARCHIVE} slash && shasum -a 256 ${ARCHIVE} > ${`${ARCHIVE}.sha256`}`.cwd(folder).quiet();
 }
+
+const list = (...versions: string[]) =>
+  writeFile(
+    join(root, "releases"),
+    JSON.stringify(
+      versions.map((tag_name) => ({ tag_name })),
+      null,
+      2,
+    ),
+  );
 
 const environment = (shell: string) => ({ HOME: home, SHELL: shell, PATH: "/usr/bin:/bin" });
 
 function install(shell: string) {
-  const env = { ...environment(shell), SLASH_DOWNLOAD_URL: `file://${root}` };
+  const env = {
+    ...environment(shell),
+    SLASH_DOWNLOAD_URL: `file://${root}`,
+    SLASH_RELEASES_URL: `file://${root}/releases`,
+  };
   return finished(Bun.spawn(["/bin/sh", script], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" }));
 }
 
@@ -96,10 +113,25 @@ test("a link for AGENTS.md stays, also when its target is missing", async () => 
 });
 
 test("a damaged download and a program that does not start leave everything as it was", async () => {
-  await writeFile(join(root, `${ARCHIVE}.sha256`), `${"0".repeat(64)}  ${ARCHIVE}\n`);
+  await writeFile(join(root, "v0.1.0", `${ARCHIVE}.sha256`), `${"0".repeat(64)}  ${ARCHIVE}\n`);
   expect((await install("/bin/zsh")).stderr).toContain("the download is damaged");
   await release("#!/bin/sh\nexit 1\n");
   expect((await install("/bin/zsh")).stderr).toContain("does not start");
+  expect(await Bun.$`ls -A ${home}`.text()).toBe("");
+});
+
+test.each([
+  [["v0.2.0-rc.1", "v0.1.0", "v0.1.0-rc.1"], "v0.1.0"],
+  [["v0.1.0-rc.2", "v0.1.0-rc.1"], "v0.1.0-rc.2"],
+])("of %p it takes %s: the newest finished one, else the newest candidate", async (versions, taken) => {
+  await list(...versions);
+  await release("#!/bin/sh\nexit 0\n", taken);
+  expect((await install("/bin/zsh")).stdout).toContain(`Downloading slash ${taken}\n`);
+});
+
+test("without any release it says so and changes nothing", async () => {
+  await list();
+  expect((await install("/bin/zsh")).stderr).toContain("there is no release yet");
   expect(await Bun.$`ls -A ${home}`.text()).toBe("");
 });
 

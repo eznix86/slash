@@ -2,6 +2,7 @@
 set -eu
 
 REPOSITORY="https://github.com/eznix86/slash"
+RELEASES="${SLASH_RELEASES_URL:-https://api.github.com/repos/eznix86/slash/releases?per_page=100}"
 BIN="${SLASH_INSTALL_DIR:-$HOME/.local/bin}"
 SETTINGS="${SLASH_HOME:-$HOME/.slash}"
 
@@ -12,14 +13,17 @@ fail() {
   exit 1
 }
 
-release_url() {
-  if [ -n "${SLASH_DOWNLOAD_URL:-}" ]; then
-    say "$SLASH_DOWNLOAD_URL"
-  elif [ -n "${SLASH_VERSION:-}" ]; then
-    say "$REPOSITORY/releases/download/$SLASH_VERSION"
-  else
-    say "$REPOSITORY/releases/latest/download"
-  fi
+newest_version() {
+  download "$RELEASES" "$work/releases"
+  tags="$(tr ',' '\n' <"$work/releases" | sed -n 's/.*"tag_name": *"\(v[^"]*\)".*/\1/p')"
+  version="$(say "$tags" | grep -v -- - | head -n 1 || true)"
+  if [ -z "$version" ]; then version="$(say "$tags" | head -n 1)"; fi
+  if [ -z "$version" ]; then fail "there is no release yet. Build it yourself: $REPOSITORY#build"; fi
+}
+
+find_release() {
+  if [ -n "${SLASH_VERSION:-}" ]; then version="$SLASH_VERSION"; else newest_version; fi
+  url="${SLASH_DOWNLOAD_URL:-$REPOSITORY/releases/download}/$version"
 }
 
 find_archive() {
@@ -54,11 +58,11 @@ checksum() {
 }
 
 install_program() {
-  url="$(release_url)"
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
   trap 'exit 130' INT TERM
-  say "Downloading slash"
+  find_release
+  say "Downloading slash $version"
   download "$url/$ARCHIVE" "$work/$ARCHIVE"
   download "$url/$ARCHIVE.sha256" "$work/$ARCHIVE.sha256"
   (cd "$work" && checksum "$ARCHIVE.sha256" >/dev/null 2>&1) || fail "the download is damaged, nothing was installed"

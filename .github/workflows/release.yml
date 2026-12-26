@@ -43,6 +43,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes slash-*.tar.gz*
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes $PRERELEASE slash-*.tar.gz*
         env:
+          PRERELEASE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
           GH_TOKEN: ${{ github.token }}
