@@ -1293,7 +1293,9 @@ test.each([
 
 test.each([
   `rm -rf a; ${"echo $(".repeat(20000)}ls${")".repeat(20000)}`,
+  `rm -rf a; ${"echo $(".repeat(5000)}ls${")".repeat(5000)}`,
   `${"( ".repeat(20000)}rm -rf /usr/local${" )".repeat(20000)}`,
+  `rm -rf a; ${"echo $((".repeat(20000)}ls${") )".repeat(20000)}`,
   `${"{ ".repeat(20000)}rm -rf /usr/local; ${"}; ".repeat(20000)}`,
   `${"if true; then ".repeat(20000)}rm -rf /usr/local; ${"fi; ".repeat(20000)}`,
   `${"! ".repeat(20000)}rm -rf /usr/local`,

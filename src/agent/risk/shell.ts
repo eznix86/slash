@@ -35,6 +35,7 @@ const UNQUOTED_TILDE = /^([A-Za-z_]\w*\+?=)?~(\/|$|[ \t\r\n;&|()<>])/;
 const META = /[ \t\r\n;&|()<>]/;
 
 const MOST_WORDS = 1000;
+export const MOST_NESTED = 100;
 
 const BRACES: Record<string, string> = { "{": "\uE000", ",": "\uE001", "}": "\uE002" };
 const INNERMOST = /\uE000([^\uE000\uE002]*)\uE002/;
@@ -73,11 +74,16 @@ function expandBraces(text: string) {
   return expanded;
 }
 
+class TooDeep extends Error {
+  override message = "commands nested too deeply";
+}
+
 export function readScript(text: string): Script {
   const heredocs: Heredoc[] = [];
   let at = 0;
   let broken: string | undefined;
   let subshellCount = 0;
+  let nesting = 0;
 
   function until(close: string, cause: string) {
     const end = text.indexOf(close, at);
@@ -123,7 +129,9 @@ export function readScript(text: string): Script {
   function substitution(into: Word, opener: string) {
     at += opener.length;
     const start = at;
+    if (++nesting > MOST_NESTED) throw new TooDeep();
     const commands = script(true);
+    nesting--;
     nested(into, { commands, broken: undefined }, `${opener}${text.slice(start, at)}`);
   }
 
@@ -312,6 +320,7 @@ export function readScript(text: string): Script {
         at += operator.length;
         if (operator === "\n") readBodies();
         if (operator === "(") {
+          if (subshells.length >= MOST_NESTED) throw new TooDeep();
           subshells.push(++subshellCount);
           current = empty(current.upstream);
         } else if (operator === ")" && cases <= 0) {

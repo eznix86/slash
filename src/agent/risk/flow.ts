@@ -1,5 +1,5 @@
 import { fork, forget, isSameState, join, type Scope } from "~/agent/risk/scope.ts";
-import type { Simple } from "~/agent/risk/shell.ts";
+import { MOST_NESTED, type Simple } from "~/agent/risk/shell.ts";
 
 export type Command =
   | { kind: "simple"; simple: Simple }
@@ -41,8 +41,6 @@ function tokensOf(commands: Simple[]) {
   }
   return tokens;
 }
-
-const MOST_NESTED = 100;
 
 export function parse(commands: Simple[]) {
   const tokens = tokensOf(commands);
