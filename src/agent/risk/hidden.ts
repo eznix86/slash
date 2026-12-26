@@ -1,4 +1,5 @@
 import type { Finding } from "~/agent/risk/finding.ts";
+import { brokenReading } from "~/agent/risk/rules.ts";
 import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { START_FOLDER } from "~/agent/risk/place.ts";
 
@@ -34,6 +35,10 @@ function hiddenCause(command: string) {
 }
 
 export function hiddenFindings(command: string): Finding[] {
-  const cause = hiddenCause(command);
-  return cause === undefined ? [] : [{ rule: "unreadable", says: `cannot be read for sure (${cause})` }];
+  try {
+    const cause = hiddenCause(command);
+    return cause === undefined ? [] : [{ rule: "unreadable", says: `cannot be read for sure (${cause})` }];
+  } catch {
+    return [brokenReading()];
+  }
 }

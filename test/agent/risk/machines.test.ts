@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
+import { hiddenFindings } from "~/agent/risk/hidden.ts";
 import { judge } from "~/agent/risk/judge.ts";
 import { isInProduction, productionFindings } from "~/agent/risk/machines.ts";
 import type { Workspace } from "~/agent/risk/finding.ts";
@@ -421,6 +422,11 @@ test("a command that breaks the reader is not taken to stay away from production
   const command = `${"echo $(".repeat(20000)}ls${")".repeat(20000)}`;
   const findings = await productionFindings(command, async () => ({ kind: "elsewhere" }));
   expect(findings.map((finding) => finding.rule)).toEqual(["reachesProduction"]);
+});
+
+test("a command for a server that breaks the reader is asked about", () => {
+  const command = `${"echo $(".repeat(200)}ls${")".repeat(200)}`;
+  expect(hiddenFindings(command).map((finding) => finding.rule)).toEqual(["unreadable"]);
 });
 
 test("a reach that fails counts as production, for a command and for what runs in a terminal", async () => {
