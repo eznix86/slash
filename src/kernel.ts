@@ -30,6 +30,7 @@ import type { Notifier } from "~/support/alert.ts";
 import { Departed, describeFailure, Interrupted } from "~/support/interrupt.ts";
 import { type Clock, systemClock } from "~/support/clock.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
+import { keepRunningProgram, runningProgram } from "~/updates/programs.ts";
 import { version } from "~root/package.json";
 
 export type CliOptions = {
@@ -47,7 +48,9 @@ export async function runCli(options: CliOptions): Promise<number> {
   try {
     const [flag, socket] = argv;
     if (flag === HOST_FLAG && socket !== undefined) {
-      await agentHost({ home: await openHome(), providers, defaultModel, terminal, clock, notifier }, socket);
+      const home = await openHome();
+      if (release !== undefined) keepRunningProgram(runningProgram, home.directory, version);
+      await agentHost({ home, providers, defaultModel, terminal, clock, notifier }, socket);
       return 0;
     }
     const readPiped = () => readPipedText(() => terminal.note("Waiting for the piped text to end"));

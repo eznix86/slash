@@ -52,7 +52,7 @@ Exactly two words after `settings` are read as a name and a value, and one setti
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `details`, `notifications`, `subagent-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `details`, `notifications`, `subagent-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 

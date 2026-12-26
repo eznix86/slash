@@ -6,7 +6,14 @@ export const ARCHIVE = "slash-test";
 
 export const printing = (version: string) => `#!/bin/sh\necho ${version}\n`;
 
-type Release = { program?: string; draft?: boolean; sum?: string; stalls?: boolean; inside?: string };
+type Release = {
+  program?: string;
+  draft?: boolean;
+  sum?: string;
+  stalls?: boolean;
+  inside?: string;
+  owner?: number;
+};
 
 export function servedReleases() {
   const releases = new Map<string, { archive: Uint8Array; sum: string; draft: boolean; stalls: boolean }>();
@@ -36,12 +43,14 @@ export function servedReleases() {
     sources: { releases: `${url}/releases`, download: `${url}/download` },
     env: { SLASH_RELEASES_URL: `${url}/releases`, SLASH_DOWNLOAD_URL: `${url}/download` },
     async publish(version: string, how: Release = {}) {
-      const { program = printing(version), draft = false, stalls = false, inside = "slash", sum } = how;
+      const { program = printing(version), draft = false, stalls = false, inside = "slash", sum, owner } = how;
       const folder = await mkdtemp(join(tmpdir(), "pi-release-"));
       await mkdir(join(folder, "content"));
       await writeFile(join(folder, "content", inside), program);
       await chmod(join(folder, "content", inside), 0o755);
-      await Bun.$`tar -czf ${join(folder, "archive")} -C ${join(folder, "content")} ${inside}`.quiet();
+      const isGnu = (await Bun.$`tar --version`.text()).includes("GNU");
+      const owned = owner === undefined ? [] : isGnu ? [`--owner=${owner}`] : ["--uid", `${owner}`];
+      await Bun.$`tar ${owned} -czf ${join(folder, "archive")} -C ${join(folder, "content")} ${inside}`.quiet();
       const archive = new Uint8Array(await readFile(join(folder, "archive")));
       const actual = new Bun.CryptoHasher("sha256").update(archive).digest("hex");
       releases.set(version, { archive, sum: sum ?? actual, draft, stalls });

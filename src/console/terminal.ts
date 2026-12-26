@@ -11,7 +11,7 @@ import { decoratedReport } from "~/console/decorated-report.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
 import { plainReport } from "~/console/plain-report.ts";
 import { createQuestions } from "~/console/questions.ts";
-import { barLine, type UpdateNotice } from "~/console/work/bar.ts";
+import { barLine } from "~/console/work/bar.ts";
 import type { WorkCounts } from "~/console/work/kinds.ts";
 import { createOverlay } from "~/console/work/overlay.ts";
 import type { Page } from "~/console/work/page.ts";
@@ -31,6 +31,7 @@ import { withShortActivity, withShortPath } from "~/console/tool-paths.ts";
 import { createRunView } from "~/console/work/run-view.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import type { Ran } from "~/support/user-command.ts";
+import type { Notice } from "~/updates/updates.ts";
 
 export type WorkSource = { counts: () => WorkCounts; open: () => void };
 
@@ -48,7 +49,7 @@ export function createTerminal() {
   let isViewing = false;
   const isLive = () => !isViewing && !keyboard.isLent() && isForeground(decorated ? 2 : 1) !== false;
   let work: WorkSource | undefined;
-  let update: UpdateNotice | undefined;
+  let update: Notice | undefined;
   const bar = (columns: number) => work && barLine(work.counts(), columns, update);
   const details = { shown: false };
   const screen = createScreen({
@@ -280,7 +281,7 @@ export function createTerminal() {
         screen.paint();
       });
     },
-    showUpdate(notice: UpdateNotice) {
+    showUpdate(notice: Notice) {
       update = notice;
       if (work) screen.paint();
     },

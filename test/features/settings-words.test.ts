@@ -127,3 +127,13 @@ test("--once without a prompt is misuse, and the help says where options stand",
   }
   expect(HELP).toContain("Options stand before the prompt.");
 });
+
+test("in a chat, a change of updates counts from the next chat", async () => {
+  const run = open(["-i"]);
+  await run.shows("Ask anything");
+  run.type("/settings updates off\r");
+  await run.shows("From the next chat: Updates");
+  await run.shows("Ask anything", 2);
+  run.type("\x04");
+  expect(await run.child.exited).toBe(0);
+});

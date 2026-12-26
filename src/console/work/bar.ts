@@ -2,14 +2,13 @@ import { COMMAND_NAME } from "~/config/name.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { type WorkCounts, type WorkKind, WORK_WORDS } from "~/console/work/kinds.ts";
 import { counted } from "~/support/counted.ts";
+import type { Notice } from "~/updates/updates.ts";
 
 const INDENT = "  ";
 const OPEN = "↓ open";
 const LEAST_GAP = 4;
 
-export type UpdateNotice = { kind: "ready" | "out"; version: string };
-
-function updateWords({ kind, version }: UpdateNotice) {
+function updateWords({ kind, version }: Notice) {
   switch (kind) {
     case "ready":
       return `v${version} ready · next launch`;
@@ -25,7 +24,7 @@ function spread(line: string, right: string, columns: number) {
   return gap >= LEAST_GAP ? `${line}${" ".repeat(gap)}${right}` : undefined;
 }
 
-export function barLine(counts: WorkCounts, columns: number, update?: UpdateNotice) {
+export function barLine(counts: WorkCounts, columns: number, update?: Notice) {
   const note = update && updateWords(update);
   const parts = (Object.keys(WORK_WORDS) as WorkKind[]).flatMap((kind) => {
     const words: { heading: string; noun?: string } = WORK_WORDS[kind];

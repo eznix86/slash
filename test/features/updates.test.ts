@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { until } from "~test/support/background.ts";
@@ -44,6 +44,7 @@ describe("your own build", () => {
     run.type("\x04");
     expect(await run.child.exited).toBe(0);
     expect(github.asked).toEqual([]);
+    expect(await readdir(project.home)).not.toContain("programs");
   });
 });
 
@@ -192,7 +193,32 @@ describe("a released program", () => {
     expect(session.screen()).not.toContain("did not start");
     await close(session);
     expect(await readFile(path, "utf8")).toBe(printing("9.9.9"));
-    expect(await readdir(join(project.home, "programs"))).toEqual([version]);
+    expect((await readdir(join(project.home, "programs"))).sort()).toEqual([version, "locks"].sort());
+  });
+
+  const keptInode = async () => (await stat(join(project.home, "programs", version, "slash"))).ino;
+
+  test("a chat keeps its program, and still starts it after install.sh replaced it", async () => {
+    await save({ updates: "off" });
+    const program = (await stat(path)).ino;
+    const session = chat();
+    await session.shows("Ask anything");
+    expect(await keptInode()).toBe(program);
+    await Bun.write(`${path}.new`, printing("9.9.9"));
+    await chmod(`${path}.new`, 0o755);
+    await rename(`${path}.new`, path);
+    session.type("/new\r");
+    await atPrompt(session, "new sess");
+    session.type("after the install\r");
+    await atPrompt(session, "seen: after the install");
+    expect(session.screen()).not.toContain("did not start");
+    await close(session);
+  });
+
+  test("a background run keeps its program", async () => {
+    const program = (await stat(path)).ino;
+    expect((await run(["-b", "go"])).exitCode).toBe(0);
+    expect(await keptInode()).toBe(program);
   });
 
   test("updates is a setting with three values", async () => {

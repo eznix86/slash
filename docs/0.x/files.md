@@ -8,7 +8,7 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `settings.json`               | the [settings](./settings)                                            |
 | `machines.json`               | the [machines](./machines)                                            |
 | `updates.json`                | when slash last checked for an [update](./installation#update)        |
-| `programs/<version>/slash`    | earlier programs, for chats that were open during an update           |
+| `programs/<version>/slash`    | the programs in use and the two newest, to go on after an update      |
 | `AGENTS.md`                   | your [instructions](./agents-md); the install script writes a starter |
 | `device-id`                   | the ID of this installation                                           |
 | `<folder name>/<session id>/` | one session, as JSONL                                                 |

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { identifyProgram } from "~/updates/programs.ts";
@@ -215,6 +215,68 @@ test("a program that was put back by hand is not said to be ready", async () => 
   await github.publish("0.1.1");
   await update(await installed());
   expect(await daily(await installed())).toBeUndefined();
+});
+
+test("the daily check removes what an earlier download left long ago, with nothing to download", async () => {
+  const updating = await installed();
+  const abandoned = join(bin, ".slash-update-old");
+  const recent = join(bin, ".slash-update-new");
+  await mkdir(abandoned);
+  await mkdir(recent);
+  const longAgo = new Date(Date.now() - 2 * HOUR);
+  await utimes(abandoned, longAgo, longAgo);
+  await daily(updating);
+  expect((await readdir(bin)).sort()).toEqual([".slash-update-new", "slash"]);
+});
+
+test.skipIf(process.getuid?.() !== 0)("root does not keep the owner that the archive names", async () => {
+  const updating = await installed();
+  await github.publish("0.1.1", { owner: 12345 });
+  await update(updating);
+  expect((await stat(path)).uid).toBe(0);
+});
+
+describe("an answer that is larger than any release is refused", () => {
+  const endless = (bytes: number) => {
+    const block = new Uint8Array(64 * 1024);
+    let left = bytes;
+    return new Response(
+      new ReadableStream({
+        pull(stream) {
+          if (left <= 0) return stream.close();
+          left -= block.length;
+          stream.enqueue(block);
+        },
+      }),
+    );
+  };
+
+  const answers = [
+    ["list of releases", "/releases", 5 * 1024 * 1024],
+    ["checksum", ".sha256", 1024],
+    ["download", ".tar.gz", 300 * 1024 * 1024],
+  ] as const;
+
+  test.each(answers)(
+    "the %s",
+    async (_name, ending, most) => {
+      const updating = await installed();
+      await github.publish("0.1.1");
+      using proxy = Bun.serve({
+        port: 0,
+        fetch(request) {
+          const { pathname } = new URL(request.url);
+          if (pathname.endsWith(ending)) return endless(most + 1);
+          return fetch(new URL(pathname, github.sources.releases));
+        },
+      });
+      const base = proxy.url.href.replace(/\/$/, "");
+      const sources = { releases: `${base}/releases`, download: `${base}/download` };
+      await expect(update({ ...updating, sources })).rejects.toThrow("sent more than");
+      await leftAsItWas();
+    },
+    60_000,
+  );
 });
 
 test("the releases and downloads come from GitHub unless the install names others", () => {

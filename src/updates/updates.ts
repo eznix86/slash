@@ -1,7 +1,7 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { underHome } from "~/config/home.ts";
 import { tryLock } from "~/support/lock.ts";
-import { install, type Program, versionOf } from "~/updates/install.ts";
+import { install, type Program, removeAbandoned, versionOf } from "~/updates/install.ts";
 import { type Downloading, releasedVersions, type Sources } from "~/updates/releases.ts";
 import { readState, saveState, type UpdateState } from "~/updates/state.ts";
 import { isNewer, newestFor } from "~/updates/version.ts";
@@ -63,6 +63,7 @@ async function checkIfDue(updating: Updating, installs: boolean, signal: AbortSi
   const { directory, now } = updating;
   using lock = tryLock(lockFile(directory));
   if (!lock || !isDue(await readState(directory), now())) return;
+  await removeAbandoned(dirname(updating.program.path));
   let outcome: Outcome | undefined;
   try {
     outcome = await check(updating, { installs, signal, downloading: () => {} });

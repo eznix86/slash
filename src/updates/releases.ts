@@ -1,12 +1,16 @@
 import { open } from "node:fs/promises";
 import { isRecord } from "~/support/guards.ts";
 import { messageOf } from "~/support/message-of.ts";
+import { parsedJson } from "~/support/parsed-json.ts";
 import { isVersion } from "~/updates/version.ts";
 
 const RELEASES_URL = "https://api.github.com/repos/eznix86/slash/releases?per_page=100";
 const DOWNLOAD_URL = "https://github.com/eznix86/slash/releases/download";
 const ASKING_MS = 30_000;
 const DOWNLOADING_MS = 600_000;
+const LIST_BYTES = 5 * 1024 * 1024;
+const SUM_BYTES = 1024;
+const ARCHIVE_BYTES = 300 * 1024 * 1024;
 
 export type Sources = { releases: string; download: string };
 
@@ -30,8 +34,23 @@ async function get(url: string, signal: AbortSignal, milliseconds: number) {
   throw new Error(`${host} answered ${response.status}`);
 }
 
+async function* bodyOf(response: Response, most: number) {
+  let received = 0;
+  for await (const chunk of response.body ?? []) {
+    received += chunk.length;
+    if (received > most) throw new Error(`${new URL(response.url).host} sent more than ${most} bytes`);
+    yield chunk;
+  }
+}
+
+async function textFrom(url: string, signal: AbortSignal, most: number) {
+  const response = await get(url, signal, ASKING_MS);
+  const chunks = await Array.fromAsync(bodyOf(response, most));
+  return Buffer.concat(chunks).toString();
+}
+
 export async function releasedVersions(sources: Sources, signal: AbortSignal) {
-  const releases: unknown = await (await get(sources.releases, signal, ASKING_MS)).json();
+  const releases = parsedJson(await textFrom(sources.releases, signal, LIST_BYTES));
   if (!Array.isArray(releases)) throw new Error("The list of releases could not be read");
   return releases.flatMap((release: unknown) => {
     if (!isRecord(release) || release.draft !== false || typeof release.tag_name !== "string") return [];
@@ -41,7 +60,7 @@ export async function releasedVersions(sources: Sources, signal: AbortSignal) {
 }
 
 export async function publishedSum(url: string, signal: AbortSignal) {
-  const [sum = ""] = (await (await get(url, signal, ASKING_MS)).text()).trim().split(/\s+/);
+  const [sum = ""] = (await textFrom(url, signal, SUM_BYTES)).trim().split(/\s+/);
   if (!/^[0-9a-f]{64}$/i.test(sum)) throw new Error("The checksum of the download could not be read");
   return sum.toLowerCase();
 }
@@ -52,7 +71,7 @@ export async function saveDownload(url: string, path: string, signal: AbortSigna
   const sum = new Bun.CryptoHasher("sha256");
   await using file = await open(path, "w", 0o600);
   let received = 0;
-  for await (const chunk of response.body ?? []) {
+  for await (const chunk of bodyOf(response, ARCHIVE_BYTES)) {
     sum.update(chunk);
     await file.writeFile(chunk);
     received += chunk.length;

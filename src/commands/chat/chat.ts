@@ -12,6 +12,7 @@ import type { Terminal } from "~/console/terminal.ts";
 import { describeFailure, Interrupted } from "~/support/interrupt.ts";
 import type { Draft } from "~/tasks/protocol.ts";
 import { converse, type Opening } from "~/commands/chat/converse.ts";
+import { keepRunningProgram } from "~/updates/programs.ts";
 
 export async function chatCommand(app: App, action: Extract<Action, { kind: "chat" }>) {
   if (!app.terminal.isInteractive) {
@@ -31,6 +32,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
   let stay: Stay | undefined;
   let held: Claim | undefined;
   let keyboard: Disposable | undefined;
+  if (app.program) keepRunningProgram(app.program, app.home.directory, app.program.version);
   await using _updates = checkInBackground(app);
 
   async function leave(left: Stay | undefined, { isLastOne = false, keepsSchedules = false } = {}) {

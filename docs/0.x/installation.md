@@ -63,8 +63,8 @@ slash updates itself. When a chat opens, at most once a day, it asks GitHub for 
 
 - A finished version moves to finished versions only. A release candidate also moves to a newer candidate. slash never goes back to an older version.
 - A failed update is silent and is tried again the next day. `/ update` says why it failed.
-- slash must be able to write in the folder of the program. In a folder that it cannot write, run the install script again.
-- The previous program stays in `~/.slash/programs`, so that open chats can go on. The two newest are kept.
+- slash must be able to write in the folder of the program. In a folder that it cannot write, run the install script again as a user who can write there, with `SLASH_INSTALL_DIR` set to that folder.
+- A chat or a background run keeps its program in `~/.slash/programs`, so that it can go on after an update. The two newest versions stay there, and each version that is still in use.
 - A program that you build yourself does not update itself.
 
 The install script also updates: run it again.
@@ -76,6 +76,8 @@ The install script also updates: run it again.
 | `PRERELEASE=true`   | take the newest version, release candidates included |
 | `SLASH_VERSION`     | install this release tag instead of the latest one   |
 | `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin`   |
+
+To stay on a version that you installed with `SLASH_VERSION`, run `/ settings updates off`.
 
 Set a variable for the `sh` that runs the script:
 

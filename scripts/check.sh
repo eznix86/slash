@@ -6,7 +6,11 @@ bun install --frozen-lockfile
 bun check
 bun lint
 bun fmt --check src test package.json README.md tsconfig.json bunfig.toml
-bun run build
+if [ -n "${RELEASED_AS:-}" ]; then
+  bun run build --define "SLASH_PROGRAM='$RELEASED_AS'"
+else
+  bun run build
+fi
 
 failed="$(mktemp)"
 find test -name '*.test.ts' | sort | xargs -P "${TEST_JOBS:-3}" -I{} sh -c '
@@ -21,7 +25,13 @@ while read -r file; do
   fi
 done <"$failed"
 if [ "$result" -eq 0 ] && [ -n "${RELEASED_AS:-}" ]; then
-  bun run build --define "SLASH_PROGRAM='$RELEASED_AS'"
-  dist/slash --version
+  answer="$(SLASH_HOME="$(mktemp -d)" SLASH_RELEASES_URL=http://127.0.0.1:1 dist/slash update 2>&1 || true)"
+  echo "$answer"
+  case "$answer" in
+    *"your own build"*)
+      echo "FAIL dist/slash is not a released program"
+      result=1
+      ;;
+  esac
 fi
 exit "$result"

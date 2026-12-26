@@ -102,15 +102,20 @@ export async function noteWhatCounts(
 ) {
   if (changed.length === 0) return;
   const isOfThisChat = modelKey(await defaultModelOf(app)) === modelKey(chatModel);
-  const waits = (name: SettingName) =>
-    name === "chat" || name === "model" || name === "updates" || (name === "thinking" && !isOfThisChat);
-  const texts = (later: boolean) =>
+  const waitsForRun = (name: SettingName) =>
+    name === "chat" || name === "model" || (name === "thinking" && !isOfThisChat);
+  const countsFrom = (name: SettingName) => (name === "updates" ? "chat" : waitsForRun(name) ? "run" : "now");
+  const texts = (from: ReturnType<typeof countsFrom>) =>
     changed
-      .filter(({ name }) => waits(name) === later)
+      .filter(({ name }) => countsFrom(name) === from)
       .map(({ text }) => text)
       .join(", ");
-  const [now, later] = [texts(false), texts(true)];
-  const parts = [now && `Counts now: ${now}`, later && `From the next run: ${later}`];
+  const [now, run, chat] = [texts("now"), texts("run"), texts("chat")];
+  const parts = [
+    now && `Counts now: ${now}`,
+    run && `From the next run: ${run}`,
+    chat && `From the next chat: ${chat}`,
+  ];
   app.terminal.note(parts.filter(Boolean).join(" · "));
 }
 

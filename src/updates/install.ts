@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { chmod, lstat, mkdtemp, readdir, rename, rm, stat } from "node:fs/promises";
+import { chmod, lstat, mkdtemp, open, readdir, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { underHome } from "~/config/home.ts";
 import { hasCode } from "~/support/files.ts";
@@ -50,7 +50,7 @@ export async function versionOf(path: string, signal: AbortSignal) {
   return isVersion(printed) ? printed : undefined;
 }
 
-async function removeAbandoned(folder: string) {
+export async function removeAbandoned(folder: string) {
   for (const name of await readdir(folder).catch(() => [])) {
     if (!name.startsWith(STAGING)) continue;
     const path = join(folder, name);
@@ -73,6 +73,11 @@ async function stagingBeside(path: string) {
   return { folder: staging, [Symbol.dispose]: () => removal[Symbol.dispose]() };
 }
 
+async function flush(path: string) {
+  await using opened = await open(path, "r");
+  await opened.sync();
+}
+
 export async function install(installation: Installation) {
   const { program, directory, sources, version, replaced, signal, downloading } = installation;
   using staging = await stagingBeside(program.path);
@@ -84,7 +89,7 @@ export async function install(installation: Installation) {
   if (actual !== expected) throw new Error("The download is damaged, so nothing was installed.");
 
   const unpacking = { cwd: staging.folder, signal, milliseconds: UNPACKING_MS };
-  const unpacked = await printedBy(["tar", "-xzf", archive, "-C", staging.folder, "slash"], unpacking);
+  const unpacked = await printedBy(["tar", "-xzof", archive, "-C", staging.folder, "slash"], unpacking);
   const staged = join(staging.folder, "slash");
   const isProgram = unpacked !== undefined && (await lstat(staged)).isFile();
   if (!isProgram) throw new Error("The download holds no program, so nothing was installed.");
@@ -95,6 +100,8 @@ export async function install(installation: Installation) {
     throw new Error(`The download is version ${printed}, not ${version}, so nothing was installed.`);
   }
   await keepProgram(directory, program.path, replaced);
+  await flush(staged);
   signal.throwIfAborted();
   await rename(staged, program.path);
+  await flush(dirname(program.path)).catch(() => {});
 }
