@@ -1,10 +1,11 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitepress";
+import { writeRedirects } from "~root/docs/.vitepress/redirects.ts";
+import { CURRENT, docsPath, VERSIONS } from "~root/docs/.vitepress/versions.ts";
 
 const BASE = "/slash/";
+const SITE = "https://eznix86.github.io/slash";
 const REPOSITORY = "https://github.com/eznix86/slash";
-
-const page = (text: string, link: string) => ({ text, link });
 
 export default defineConfig({
   title: "slash",
@@ -13,82 +14,46 @@ export default defineConfig({
   base: BASE,
   cleanUrls: true,
   vite: { resolve: { alias: { "~root": fileURLToPath(new URL("../..", import.meta.url)) } } },
-  sitemap: { hostname: `https://eznix86.github.io${BASE}` },
+  sitemap: { hostname: `${SITE}/` },
+  rewrites: Object.fromEntries(VERSIONS.map(({ name }) => [`${name}/:page`, `${name}/docs/:page`])),
+  buildEnd: ({ outDir }) => writeRedirects({ outDir, base: BASE, site: SITE }),
+  transformHead({ pageData, title, description }) {
+    const address = `${SITE}/${pageData.relativePath.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "")}`;
+    const card = {
+      "og:type": "website",
+      "og:site_name": "slash",
+      "og:title": title,
+      "og:description": description,
+      "og:url": address,
+      "og:image": `${SITE}/card.png`,
+      "og:image:width": "1200",
+      "og:image:height": "630",
+      "og:image:alt": "The slash logo and the words: a coding agent behind one key",
+      "twitter:card": "summary_large_image",
+    };
+    return Object.entries(card).map(([property, content]) => ["meta", { property, content }]);
+  },
   head: [["link", { rel: "icon", type: "image/svg+xml", href: `${BASE}logo.svg` }]],
   markdown: { theme: { light: "github-light-high-contrast", dark: "github-dark" } },
   themeConfig: {
     logo: { src: "/logo.svg", alt: "" },
-    nav: [{ text: "docs", link: "/", activeMatch: "^/" }],
+    nav: [
+      { text: "docs", link: docsPath(CURRENT), activeMatch: "/docs/" },
+      { component: "VersionLabel", props: { versions: VERSIONS.map(({ name }) => name) } },
+    ],
     socialLinks: [{ icon: "github", link: REPOSITORY }],
     search: { provider: "local" },
     outline: { level: [2, 3], label: "on this page" },
     editLink: { pattern: `${REPOSITORY}/edit/main/docs/:path`, text: "edit on GitHub" },
     docFooter: { prev: "previous", next: "next" },
-    sidebar: [
-      {
-        text: "getting started",
-        items: [
-          page("Quick start", "/"),
-          page("Installation", "/installation"),
-          page("Providers and login", "/providers"),
-        ],
-      },
-      {
-        text: "using slash",
-        items: [
-          page("Working with slash", "/working"),
-          page("Chat", "/chat"),
-          page("Sessions", "/sessions"),
-          page("Background runs", "/background-runs"),
-          page("Your own commands (!)", "/your-commands"),
-          page("Undo", "/undo"),
-          page("Todos", "/todos"),
-          page("Memory", "/memory"),
-        ],
-      },
-      {
-        text: "machines",
-        items: [
-          page("Machines", "/machines"),
-          page("Current machine", "/current-machine"),
-          page("Production and auto", "/production"),
-        ],
-      },
-      {
-        text: "more",
-        items: [
-          page("Background work", "/background-work"),
-          page("Terminals", "/terminals"),
-          page("Schedules", "/schedules"),
-          page("Subagents", "/subagents"),
-          page("Web", "/web"),
-          page("Compaction", "/compaction"),
-        ],
-      },
-      {
-        text: "configure",
-        items: [page("Settings", "/settings"), page("Models and thinking", "/models"), page("AGENTS.md", "/agents-md")],
-      },
-      {
-        text: "reference",
-        items: [
-          page("Command line", "/command-line"),
-          page("Words and keys", "/words-and-keys"),
-          page("Tools of the agent", "/tools"),
-          page("Files", "/files"),
-          page("Questions and risky actions", "/questions"),
-        ],
-      },
-      {
-        text: "help",
-        items: [
-          page("Troubleshooting", "/troubleshooting"),
-          page("Usage and costs", "/costs"),
-          page("Data and privacy", "/privacy"),
-          page("Known limits", "/limits"),
-          page("Develop", "/develop"),
-        ],
-      },
-    ],
+    sidebar: Object.fromEntries(
+      VERSIONS.map(({ name, groups }) => [
+        docsPath(name),
+        groups.map(({ text, items }) => ({
+          text,
+          items: items.map((page) => ({ text: page.text, link: docsPath(name, page.slug) })),
+        })),
+      ]),
+    ),
   },
 });

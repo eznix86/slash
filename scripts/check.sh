@@ -8,13 +8,16 @@ bun lint
 bun fmt --check src test package.json README.md tsconfig.json bunfig.toml
 bun run build
 
+failed="$(mktemp)"
 find test -name '*.test.ts' | sort | xargs -P "${TEST_JOBS:-3}" -I{} sh -c '
-  log="$(mktemp)"
-  if bun test "$1" >"$log" 2>&1 || bun test "$1" >"$log" 2>&1; then
-    echo "pass $1"
-  else
-    cat "$log"
-    echo "FAIL $1"
-    exit 1
+  if bun test "$1" >/dev/null 2>&1; then echo "pass $1"; else echo "$1" >>"$2"; echo "again later $1"; fi
+' sh {} "$failed"
+
+result=0
+while read -r file; do
+  if bun test --max-concurrency 1 "$file" </dev/null; then echo "pass alone $file"; else
+    echo "FAIL $file"
+    result=1
   fi
-' sh {}
+done <"$failed"
+exit "$result"
