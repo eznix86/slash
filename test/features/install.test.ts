@@ -96,7 +96,7 @@ test("a second install changes no shell file", async () => {
 
 test("AGENTS.md is written once, and a changed one stays", async () => {
   await install("/bin/zsh");
-  expect(await read(".slash", "AGENTS.md")).toContain("# Work on your own");
+  expect(await read(".slash", "AGENTS.md")).toContain("# Autonomy");
   await writeFile(inHome(".slash", "AGENTS.md"), "mine");
   await install("/bin/zsh");
   expect(await read(".slash", "AGENTS.md")).toBe("mine");
