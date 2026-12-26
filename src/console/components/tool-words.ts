@@ -14,6 +14,7 @@ export const WEB_SEARCH_TOOL = "web_search";
 export const WEB_READ_TOOL = "web_read";
 export const REMEMBER_TOOL = "remember";
 export const NAME_SESSION_TOOL = "name_session";
+export const MODELS_TOOL = "available_models";
 
 const withoutScheme = (address: string) => address.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
 
@@ -36,6 +37,12 @@ const TOOLS: Record<string, Tool> = {
     argument: "name",
     work: ["naming", "named"],
     noun: "session",
+  },
+  [MODELS_TOOL]: {
+    verbs: ["Looking up models ·", "Looked up models ·", "look up models ·"],
+    argument: "search",
+    work: ["running", "ran"],
+    noun: "model lookup",
   },
   ask_user: { verbs: ["Asking:", "Asked:", "ask:"], argument: "question", work: ["asking", "asked"], noun: "question" },
   add_machine: {
@@ -120,6 +127,8 @@ const TERMINAL_VERBS = {
   close: ["Closing", "Closed", "close"],
 } satisfies Record<string, Verbs>;
 
+const MODELS_VERBS: Verbs = ["Looking up models", "Looked up models", "look up models"];
+
 const MEMORY_VERBS = {
   add: ["Remembering:", "Remembered:", "remember:"],
   change: ["Changing a note:", "Changed a note:", "change a note:"],
@@ -142,6 +151,7 @@ export function wordsOf({ name, args, subject }: Call): { verbs: Verbs; target: 
   if (name === TASK_TOOL) return taskWords(args, subject);
   if (name === TERMINAL_TOOL) return terminalWords(args, subject);
   if (name === REMEMBER_TOOL) return memoryWords(args);
+  if (name === MODELS_TOOL) return modelsWords(args);
   if (MACHINE_TOOLS.includes(name)) return machineToolWords(name, args, subject);
   if ((name === ASK_TOOL || name === NAME_SESSION_TOOL) && subject !== undefined) {
     return { verbs: toolNamed(name).verbs, target: subject };
@@ -181,6 +191,12 @@ function terminalWords({ action, id, command, text, keys }: Record<string, unkno
   const typed = String(text ?? "").trim();
   const pressed = Array.isArray(keys) ? keys.map(String).filter((key) => !typed || key !== "enter") : [];
   return { verbs: TERMINAL_VERBS.type, target: `${id} · ${[flatten(typed), ...pressed].filter(Boolean).join(" ")}` };
+}
+
+function modelsWords({ search }: Record<string, unknown>) {
+  const words = typeof search === "string" ? flatten(clean(search)).trim() : "";
+  if (words) return { verbs: toolNamed(MODELS_TOOL).verbs, target: words };
+  return { verbs: MODELS_VERBS, target: "" };
 }
 
 const NOT_DONE: Record<string, string> = {

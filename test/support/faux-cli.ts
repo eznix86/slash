@@ -142,7 +142,15 @@ const naming: FauxResponseFactory = ({ messages }) => {
   return fauxAssistantMessage(known.length > 0 ? `named before: ${JSON.stringify(known)}` : "no name yet");
 };
 
+const saying = (text: string, command: string) =>
+  fauxAssistantMessage([fauxText(text), fauxToolCall("bash", { command })], { stopReason: "toolUse" });
+
 const scripts: Record<string, FauxResponseStep[]> = {
+  talking: [
+    saying("first line\n", "until [ -e closed ]; do sleep 0.02; done"),
+    saying("second line\n", "sleep 20; touch worked"),
+    fauxAssistantMessage("Done with it."),
+  ],
   naming: Array.from({ length: 6 }, () => naming),
   agents: Array.from({ length: 30 }, () => agentsScript()),
   survivor: [bash(survivor), results],

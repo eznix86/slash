@@ -32,6 +32,12 @@ These four can work on a [machine](./machines). `bash`, `write` and `edit` can b
 | `remember`     | save, change or remove a [note](./memory) |
 | `name_session` | [name the session](./sessions#names)      |
 
+## Models
+
+| Tool               | What it does                                                              |
+| ------------------ | ------------------------------------------------------------------------- |
+| `available_models` | [look up your connected models](./models#models-the-agent-knows) by words |
+
 ## Web
 
 | Tool         | What it does                |

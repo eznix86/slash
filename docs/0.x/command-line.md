@@ -82,8 +82,11 @@ Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so 
 
 ## Exit codes
 
-| Code | Meaning             |
-| ---- | ------------------- |
-| 0    | success             |
-| 1    | the run failed      |
-| 130  | stopped with Ctrl+C |
+| Code | Meaning                                                   |
+| ---- | --------------------------------------------------------- |
+| 0    | success                                                   |
+| 1    | the run failed                                            |
+| 130  | stopped with Ctrl+C                                       |
+| 141  | the reader closed the pipe, as in `/ sessions \| head -1` |
+
+When the reader closes the pipe, a command ends without an error. A run stops as if you pressed Ctrl+C, and its session stays.

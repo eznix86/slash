@@ -28,6 +28,7 @@ import { machineManagement } from "~/agent/machines/managing.ts";
 import { machineInstructions, machineTools } from "~/agent/machines/tools.ts";
 import { keptMemoryNote } from "~/agent/memory-note.ts";
 import { memoryTools } from "~/agent/memory-tool.ts";
+import { type ModelList, modelTools } from "~/agent/model-tool.ts";
 import { nameTools, type SessionName } from "~/agent/name-tool.ts";
 import { watchRequests } from "~/agent/model-requests.ts";
 import { createAsking, type Guard } from "~/agent/questions/asking.ts";
@@ -101,6 +102,7 @@ export type AgentOptions = {
   memory?: Memory;
   sessionName?: SessionName;
   requestedModel?: ModelRequest;
+  modelList?: ModelList;
   subagentModel?: SubagentDefault;
   scheduleRan?: (run: ScheduleRun) => void;
   clock: Clock;
@@ -191,7 +193,9 @@ export async function openAgent(options: AgentOptions, context: Context) {
   });
   const terminals = createTerminals({ harness: () => harness, root: () => root, changed: jobs.changed, warn });
   const web = webTools({ network: options.network ?? systemNetwork, clock });
+  const lookup = options.modelList && modelTools(options.modelList);
   const { offered, ownToSubagents } = subagents({
+    lookup,
     web,
     guards: asking.everywhere,
     workspace: shared,
@@ -218,6 +222,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     reach,
   ];
   if (tasks) toolSets.push(tasks);
+  if (lookup) toolSets.push(lookup);
   if (options.machineStore) {
     const isOffered = machines.saved.length > 0;
     const { desk } = asking;

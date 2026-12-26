@@ -38,8 +38,8 @@ const parameters = obj({
   model: opt(
     str({
       description:
-        "For start, and only when the user asks for another model: a connected model as provider/id, id or name, " +
-        "as / models lists it. Omit to use the model of this conversation",
+        "For start, and only when the user asks for another model: a connected model as provider/id, found with " +
+        "available_models. Omit to use the model of this conversation",
     }),
   ),
   id: opt(num({ description: "For read and stop: the number of the task" })),
