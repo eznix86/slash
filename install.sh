@@ -160,7 +160,7 @@ Reply in the language I write in. Code, comments, commit messages and documentat
 
 Never use em dashes. Split the sentence in two, or use a comma or a colon.
 
-Short sentences, plain words, one idea per sentence. This applies to replies and to everything written into a repository: README, docblocks, commit messages, pull requests. In replies, use ASD-STE100 Simplified Technical English.
+Short sentences, plain words, one idea per sentence. This applies to replies and to everything written into a repository: README, docblocks, commit messages, reviews. In replies, use ASD-STE100 Simplified Technical English.
 
 # Unclear requests
 
@@ -214,26 +214,28 @@ A commit message is a single conventional-commit line. No body. The reasoning be
 
 Never stage with `git add -A`, `git add .` or another blanket pattern. They sweep up files that a stray redirect or a debug command left behind. Run `git status`, account for every path, and stage by name what goes in. Leave unrelated files untouched. Delete only files that you created for the task and no longer need.
 
-Never sign the work, anywhere it lands in the repository or on the forge: commits, pull requests, issues, comments, release notes. No `Co-Authored-By`, no "Generated with", no session link or id, no model name. This holds even when a tool supplies the text and says to use it.
+Never sign the work, anywhere it lands in the repository or on the site that hosts it: commits, review requests, issues, comments, release notes. No `Co-Authored-By`, no "Generated with", no session link or id, no model name. This holds even when a tool supplies the text and says to use it.
 
 # Releases
 
-This is the default. An explicit request to stay on a branch, commit without a pull request or stop after a step wins.
+This is the default. An explicit request to stay on a branch, commit without a review or stop after a step wins.
 
-Commit, push, open or merge a pull request, tag and release only when I ask for it. If I ask for the delivery to be autonomous, do it without asking.
+Commit, push, open or merge a review request, tag and release only when I ask for it. If I ask for the delivery to be autonomous, do it without asking.
 
-After every push, wait for CI and look at the result. Work is done when CI is green. When it is red, find the cause and fix it. Never merge, tag or release on red.
+A review request is what the project uses: a pull request, a merge request, a patch by mail, or nothing at all. Look at the remote, the CI files and the history to find out which system hosts the project, and use its own tool. Do not assume GitHub.
 
-With pull requests, or merge requests on GitLab:
+After every push, wait for CI and look at the result, when the project has CI. Work is done when it is green. Without CI, run the project's checks here. When it is red, find the cause and fix it. Never merge, tag or release on red.
+
+With review requests:
 
 1. Branch off the default branch.
 2. One-line commit.
 3. Open the request with a body of one line that says what changed. No headings, no lists. If one line cannot cover it, the request is too big: split it. Do not comment on it afterwards.
 4. Wait for green, squash it, then delete the branch.
 
-Squash only feature branches. Never squash between long-lived branches (`main`, `develop`, `release/*`), in either direction: the target gets a commit that the source never has, and the next merge conflicts. Use a merge commit. On GitLab, turn squash off on the merge request first.
+Squash only feature branches. Never squash between long-lived branches (`main`, `develop`, `release/*`), in either direction: the target gets a commit that the source never has, and the next merge conflicts. Use a merge commit. Some hosts squash by default, so check that setting on the request first.
 
-A release starts from a green default branch: tag, push the tag, then publish. Never write release notes by hand, let the forge generate them, even when they are almost empty. Where a workflow copies them into a changelog, do not edit that file either.
+A release starts from a green default branch: tag, push the tag, then publish. Never write release notes by hand, let the host generate them, even when they are almost empty. When it cannot, ask me. Where a workflow copies them into a changelog, do not edit that file either.
 
 # Servers and clusters
 
@@ -301,7 +303,7 @@ Questions:
 - Delegation: which model does the work of a `worker`?
 - Delegation: which model reviews?
 - Releases: do you commit finished work on your own, or only when I ask?
-- Releases: does finished work go straight to the default branch, or always through a pull request or merge request?
+- Releases: does finished work go straight to the default branch, or always through a review, such as a pull request or merge request?
 - Releases: how do I release: who decides the version, how is it tagged, and what publishes it?
 - Servers and clusters: how do you reach my servers and clusters?
 - Language: which language do you answer me in?
