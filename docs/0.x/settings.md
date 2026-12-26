@@ -1,0 +1,61 @@
+# Settings
+
+```bash
+/ settings
+```
+
+There is one set of settings for every folder and the global conversation.
+
+| Key          | Effect                                  |
+| ------------ | --------------------------------------- |
+| ↑ ↓          | move                                    |
+| Enter, Space | turn a switch on or off, or open a list |
+| Esc          | close                                   |
+
+| Name             | What it sets                                                            | Without a choice |
+| ---------------- | ----------------------------------------------------------------------- | ---------------- |
+| `chat`           | a `/ <prompt>` answers and then stays open as a chat                    | off              |
+| `model`          | the default model, as in `/ models`                                     | the built-in one |
+| `thinking`       | the thinking level of the default model                                 | the model's own  |
+| `details`        | the [details](./working#details), as Ctrl+O                             | off              |
+| `notifications`  | a system notification about background work                             | off              |
+| `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
+| `risky-actions`  | ask before [risky actions](./questions)                                 | on               |
+| `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
+| `compact-at`     | the tokens of context at which [compaction](./compaction) starts        | `default`        |
+| `compact-idle`   | compaction while idle above this many tokens                            | `150K`           |
+
+## From the command line
+
+```bash
+/ settings                        # one name<TAB>value line each, without a terminal
+/ settings cost-limit             # one setting
+/ settings chat on
+/ settings cost-limit 2
+/ settings compact-at 300K
+```
+
+| Setting                   | Values                                                        |
+| ------------------------- | ------------------------------------------------------------- |
+| switches                  | `on`, `off`                                                   |
+| `model`, `subagent-model` | a connected model. `subagent-model` also takes `conversation` |
+| `thinking`                | a thinking level of the model                                 |
+| `cost-limit`              | an amount, or `off`                                           |
+| `compact-at`              | tokens such as `300K`, or `default`                           |
+| `compact-idle`            | tokens, or `off`                                              |
+
+Tokens are 20K or more. An amount over what the model allows changes nothing.
+
+Exactly two words after `settings` are read as a name and a value, and one setting name alone as a question. In a chat, `/settings <name>` and `/settings <name> <value>` do the same. Quote a prompt of this shape that starts with `settings` or `config`.
+
+## When a change holds
+
+A change holds from the next run. In a chat, `details`, `notifications`, `subagent-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. The chat keeps its model, so use `/models` to change it there.
+
+With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
+
+## Notifications
+
+With `notifications` on, you are told when a background task or a scheduled run finishes or fails, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, is not told.
+
+On macOS it is a system notification. On Linux it is sent with `notify-send`, and nothing is shown when that program is missing.

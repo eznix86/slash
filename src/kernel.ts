@@ -29,6 +29,7 @@ import type { Notifier } from "~/support/alert.ts";
 import { Departed, describeFailure, Interrupted } from "~/support/interrupt.ts";
 import { type Clock, systemClock } from "~/support/clock.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
+import { version } from "~root/package.json";
 
 export type CliOptions = {
   argv: string[];
@@ -54,10 +55,14 @@ export async function runCli(options: CliOptions): Promise<number> {
       else process.stderr.write(HELP);
       return 1;
     }
+    if (action.kind === "version") {
+      process.stdout.write(`${version}\n`);
+      return 0;
+    }
     const home = await openHome();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
     if (action.kind === "help") {
-      process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\n${HELP}` : HELP);
+      process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n${HELP}` : HELP);
       return 0;
     }
 
@@ -74,7 +79,7 @@ export async function runCli(options: CliOptions): Promise<number> {
   }
 }
 
-function runCommand(app: App, action: Exclude<Action, { kind: "help" | "misused" }>): Promise<void> {
+function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version" | "misused" }>): Promise<void> {
   switch (action.kind) {
     case "prompt":
       return promptOrChat(app, action);

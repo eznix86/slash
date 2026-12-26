@@ -10,6 +10,7 @@ export type Flags = {
   model?: string;
   once?: boolean;
   help?: boolean;
+  version?: boolean;
 };
 
 export function readFlags(argv: string[]): Flags {
@@ -37,6 +38,7 @@ export function optionsParser() {
     .option("--model <id>", "use this model once, as id or provider/id")
     .option("--once", "run once, even when chat by default is on")
     .option("-h, --help", "show this help")
+    .option("-v, --version", "show the version")
     .passThroughOptions()
     .action(() => {});
 }

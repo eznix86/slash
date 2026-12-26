@@ -7,6 +7,7 @@ export type RunOptions = { place: PlaceKind; session: SessionPick; requestedMode
 
 export type Action =
   | { kind: "help" }
+  | { kind: "version" }
   | { kind: "providers" }
   | { kind: "models" }
   | { kind: "compact"; place: PlaceKind }

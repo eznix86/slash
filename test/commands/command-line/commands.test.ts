@@ -36,6 +36,7 @@ test("options count before the prompt, and are text after its first word", async
   );
   expect(await read(["explain", "the", "--new", "flag"])).toEqual(prompt("explain the --new flag"));
   expect(await read(["what", "does", "--help", "do"])).toEqual(prompt("what does --help do"));
+  expect(await read(["what", "does", "--version", "do"])).toEqual(prompt("what does --version do"));
   expect(await read(["--new", "models"])).toEqual(prompt("models", { session: { kind: "new" } }));
 });
 

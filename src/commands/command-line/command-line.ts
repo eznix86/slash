@@ -34,6 +34,7 @@ export async function readAction(argv: string[], { readPiped, stdinIsTerminal }:
     return { kind: "misused", reason: error.message.replace(/^error: /, "") };
   }
   if (flags.help) return { kind: "help" };
+  if (flags.version) return { kind: "version" };
   if (flags.background || first.has("b")) {
     const isWordAlone = argv.length === 1 && first.has("b");
     return backgroundAction(flags, { first, place, isWordAlone, readPiped });

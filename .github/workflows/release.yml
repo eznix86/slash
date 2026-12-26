@@ -29,6 +29,11 @@ jobs:
         uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
+      - if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
+      - name: Stop Spotlight, which indexes every test folder
+        if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off
       - if: runner.os == 'Linux' && !matrix.image
         run: |
           sudo apt-get update
@@ -67,6 +72,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes slash-*.tar.gz*
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes $PRERELEASE slash-*.tar.gz*
         env:
+          PRERELEASE: ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}
           GH_TOKEN: ${{ github.token }}
