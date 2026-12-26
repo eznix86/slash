@@ -41,7 +41,7 @@ test("two new sessions held in the same millisecond are two, and their locks lea
     using one = await choose("new");
     using two = await choose("new");
     expect([one, two].map(({ path }) => basename(path))).toEqual([NOON, "2030-05-05T10-00-00-001Z"]);
-    expect(await readdir(sessions)).toEqual([`${NOON}.lock`, "2030-05-05T10-00-00-001Z.lock"]);
+    expect((await readdir(sessions)).sort()).toEqual([`${NOON}.lock`, "2030-05-05T10-00-00-001Z.lock"]);
     expect(sessionIds(sessions)).toEqual([]);
   }
   expect(await readdir(sessions)).toEqual([]);

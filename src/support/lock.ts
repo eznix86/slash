@@ -1,5 +1,5 @@
-import { Database } from "bun:sqlite";
-import { existsSync, rmSync, statSync } from "node:fs";
+import { constants, Database } from "bun:sqlite";
+import { existsSync, rmSync } from "node:fs";
 import { hasCode } from "~/support/files.ts";
 
 const UNLINKED_WHILE_OPEN = ["SQLITE_IOERR_VNODE", "SQLITE_IOERR_FSTAT"];
@@ -29,8 +29,7 @@ export function isHeld(path: string) {
 
 export function tryLockRemovedOnRelease(path: string): Disposable | undefined {
   for (let attempt = 1; ; attempt++) {
-    const before = inodeOf(path);
-    let lock: Disposable | undefined;
+    let lock: Lock | undefined;
     try {
       lock = tryLockWithoutJournal(path);
     } catch (error) {
@@ -38,7 +37,7 @@ export function tryLockRemovedOnRelease(path: string): Disposable | undefined {
       throw error;
     }
     if (!lock) return undefined;
-    if (before !== undefined && inodeOf(path) === before) {
+    if (lock.isAtItsPath()) {
       return {
         [Symbol.dispose]() {
           using _lock = lock;
@@ -65,7 +64,9 @@ export async function waitForLock(path: string): Promise<Disposable> {
   }
 }
 
-function tryHold(path: string, take: (database: Database) => void): Disposable | undefined {
+type Lock = Disposable & { isAtItsPath: () => boolean };
+
+function tryHold(path: string, take: (database: Database) => void): Lock | undefined {
   const database = new Database(path);
   try {
     take(database);
@@ -75,13 +76,14 @@ function tryHold(path: string, take: (database: Database) => void): Disposable |
     throw error;
   }
   return {
+    isAtItsPath() {
+      const hasMoved = new Int32Array(2);
+      const failure = database.fileControl(constants.SQLITE_FCNTL_HAS_MOVED, hasMoved);
+      return failure === 0 && hasMoved[0] === 0;
+    },
     [Symbol.dispose]() {
       database.run("ROLLBACK");
       database.close();
     },
   };
-}
-
-function inodeOf(path: string) {
-  return statSync(path, { bigint: true, throwIfNoEntry: false })?.ino;
 }
