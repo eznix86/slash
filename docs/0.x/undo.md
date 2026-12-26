@@ -46,13 +46,14 @@ Repeat `--older` to go further. While a run works in the folder, `/ undo` does n
 
 slash writes or deletes a file only when it is certain that the run made the change and that nobody changed the file since. It leaves any other file alone and says why.
 
-| The list says                         | When                                                                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `changed since`                       | the file changed after the run                                                                                             |
-| `changed beside the run`              | the file was saved while no tool of the agent worked                                                                       |
-| `may be older than the run`           | a file that looks new existed before: it was renamed, moved over another file, ignored until now or in a nested repository |
-| `may hold what a file left alone had` | a file that the run deleted or moved is not restored, or an ignored file or one too big to keep is gone after the run      |
-| `the run was cut off`                 | the run did not end, for example when its terminal closed, so you may have worked since                                    |
+| The list says                          | When                                                                                                                       |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `changed since`                        | the file changed after the run                                                                                             |
+| `changed beside the run`               | the file was saved while no tool of the agent worked                                                                       |
+| `may be older than the run`            | a file that looks new existed before: it was renamed, moved over another file, ignored until now or in a nested repository |
+| `may hold what a file left alone had`  | a file that the run deleted or moved is not restored, or an ignored file or one too big to keep is gone after the run      |
+| `holds an edit made while the job ran` | you changed the file between two deliveries of a job, and undo would remove your change too                                |
+| `the run was cut off`                  | the run did not end, for example when its terminal closed, so you may have worked since                                    |
 
 A file that you save while a command of the agent works counts as the change of the command. A file that you delete beside the tools is left deleted. The same can happen to a file that the run deleted, when you save another file in its folder afterwards. A file unpacked from an archive with an old time can show as `may be older than the run`.
 
@@ -79,7 +80,7 @@ slash takes snapshots of the folder before and after each run, with `git`, in a 
 Not covered:
 
 - files that `.gitignore`, `.git/info/exclude` or your own `core.excludesFile` ignores, `node_modules` and `.git`
-- a rename that changes only upper and lower case, on a disk that takes both for the same name, as on macOS by default
+- a rename that changes only upper and lower case, on a disk that takes both for the same name, as on macOS by default. A [job](./background-runs#a-job-works-alone) that works in a copy does deliver it, and undo takes it back
 - nested repositories and submodules
 - files outside the folder, and files on other [machines](./machines)
 - effects outside the folder, such as a push, a database or a message

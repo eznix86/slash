@@ -22,7 +22,7 @@ export async function backgroundCommand(app: App, action: Extract<Action, { kind
     warn: (warning) => warnings.push(warning),
   });
   const notifies = app.notifies && (await app.settings.isOn("notifications"));
-  terminal.note(wentAway({ task, title: store.read(task)?.title ?? prompt, notifies, worksIn }));
+  terminal.note(wentAway({ task, title: store.read(task)?.title ?? prompt, notifies }, worksIn));
   for (const line of lines) terminal.intro(line);
   for (const warning of warnings) terminal.warn(warning);
 }

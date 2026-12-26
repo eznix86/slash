@@ -7,7 +7,7 @@ export type Delivery = {
   changed: Delivered[];
   conflicts: string[];
   left: string[];
-  branch?: string;
+  branches?: string[];
   copy?: string;
   note?: string;
 };
@@ -27,7 +27,7 @@ export function isDelivery(value: unknown): value is Delivery {
     value.changed.every(isDelivered) &&
     areTexts(value.conflicts) &&
     areTexts(value.left) &&
-    isOptionalText(value.branch) &&
+    (value.branches === undefined || areTexts(value.branches)) &&
     isOptionalText(value.copy) &&
     isOptionalText(value.note)
   );

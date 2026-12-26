@@ -1,61 +1,93 @@
 import { mkdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { keepCommits } from "~/jobs/commits.ts";
+import { keepCommit, type Tip, tipsOf } from "~/jobs/commits.ts";
 import { cloneProject } from "~/jobs/clone.ts";
 import { copiesDirectory, makeCopyDirectory, removeCopy } from "~/jobs/copies.ts";
-import { type CopyState, copyState, headOf } from "~/jobs/copy-state.ts";
+import { type CopyState, copyState } from "~/jobs/copy-state.ts";
 import type { Delivery } from "~/jobs/delivery.ts";
 import type { CopyPlan } from "~/jobs/plan.ts";
 import { hasMarkers, judgeThreeWay } from "~/jobs/three-way.ts";
-import { waitForLock } from "~/support/lock.ts";
+import { hasCode } from "~/support/files.ts";
+import { waitForLockRemovedOnRelease } from "~/support/lock.ts";
+import { messageOf } from "~/support/message-of.ts";
+import { finishMoves } from "~/undo/aside.ts";
 import { type Change, changesBetween } from "~/undo/changes.ts";
-import { type Delivering, recordDelivered } from "~/undo/delivered.ts";
-import { ABSENT, type FileState, isStorable, linkedAbove, readState, replaceFile, writing } from "~/undo/file-state.ts";
+import { type Delivering, openDelivered } from "~/undo/delivered.ts";
+import {
+  ABSENT,
+  caseTwins,
+  type FileState,
+  isSameState,
+  isStorable,
+  isThereByName,
+  linkedAbove,
+  readState,
+  replaceFile,
+  writing,
+} from "~/undo/file-state.ts";
 import { openHistory, type UndoHistory } from "~/undo/history.ts";
 import { keptFolder, newKeptFolder } from "~/undo/kept.ts";
 import { withMode } from "~/undo/measure.ts";
 import { openRepository } from "~/undo/repository.ts";
 
 const STORE = "_job";
+const JOB_SETTINGS = ["core.ignorecase=false"];
 const ATTEMPTS = 3;
+const IN_THE_WAY = ["ENOTEMPTY", "EEXIST", "ENOTDIR", "EISDIR"];
 
 const removalsFirst = (changes: Change[]) =>
   changes.toSorted((one, other) => Number(other.after.kind === "absent") - Number(one.after.kind === "absent"));
 
 export type CopyRequest = { home: string; plan: CopyPlan; signal: AbortSignal };
 
-export type DeliveryRequest = { undo: string; run: Delivering; branch: string; mayAsk: boolean };
+export type DeliveryRequest = {
+  undo: string;
+  run: Delivering;
+  branch: string;
+  mayAsk: boolean;
+  starting?: () => void;
+};
 
 export type Outcome = { delivery: Delivery; unsolved: string[] };
 
-type Bringing =
-  | { kind: "written"; change: Change }
-  | { kind: "same" }
-  | { kind: "conflict"; merged?: Uint8Array; current: FileState };
+type Planned = { kind: "write"; change: Change; content?: Uint8Array };
+
+type Judged = Planned | { kind: "same" } | { kind: "conflict"; merged?: Uint8Array; current: FileState };
+
+type Names = { removed: ReadonlySet<string>; twins: ReadonlySet<string> };
+
+type Brought = { held: Map<string, FileState>; conflicts: string[]; unsolved: string[]; failure?: string };
+
+const namesIn = (changes: Change[]): Names => ({
+  removed: new Set(changes.filter(({ after }) => after.kind === "absent").map(({ path }) => path)),
+  twins: caseTwins(changes.map(({ path }) => path)),
+});
+
+const nothingBrought = (): Brought => ({ held: new Map(), conflicts: [], unsolved: [] });
 
 export async function openJobCopy({ home, plan, signal }: CopyRequest) {
   const directory = makeCopyDirectory(home, plan.name);
   const store = join(directory, basename(plan.copy) === STORE ? `${STORE}-store` : STORE);
-  const repository = openRepository(store);
+  const repository = openRepository(store, JOB_SETTINGS);
   const snapshotting = { repository, store, copy: plan.copy };
   try {
     await cloneProject(plan.original, plan.copy, signal);
     await repository.create();
-    const head = await headOf(plan.copy);
-    return jobCopy(home, plan, store, { base: await copyState(snapshotting), head });
+    const tips = await tipsOf(plan.copy);
+    return jobCopy(home, plan, store, { base: await copyState(snapshotting), tips });
   } catch (error) {
     removeCopy(home, plan.name);
     throw error;
   }
 }
 
-function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: CopyState; head?: string }) {
-  const repository = openRepository(store);
+function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: CopyState; tips: Tip[] }) {
+  const repository = openRepository(store, JOB_SETTINGS);
   const snapshotting = { repository, store, copy: plan.copy };
   const marked = new Set<string>();
   let base = start.base;
-  let head = start.head;
-  let branch: string | undefined;
+  const seen = new Set(start.tips.map(({ commit }) => commit));
+  const branchOf = new Map<string, string>();
   let changed: Delivery["changed"] = [];
 
   const read = (now: CopyState) => ({
@@ -71,14 +103,23 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
         }));
     },
     left() {
-      const skipped = new Set([...Object.keys(base.skipped), ...Object.keys(now.skipped)]);
-      const nested = new Set([...Object.keys(base.nested), ...Object.keys(now.nested)]);
-      return [
-        ...[...skipped].filter((path) => base.skipped[path] !== now.skipped[path]),
-        ...[...nested].filter((path) => base.nested[path] !== now.nested[path]),
-      ];
+      const changedIn = (side: "skipped" | "nested") => {
+        const paths = new Set([...Object.keys(base[side]), ...Object.keys(now[side])]);
+        return [...paths].filter((path) => base[side][path] !== now[side][path]);
+      };
+      const ignored = Object.keys(now.ignored).filter(
+        (path) => base.ignored[path] !== now.ignored[path] && !isAlreadyThere(path),
+      );
+      return [...changedIn("skipped"), ...changedIn("nested"), ...ignored.toSorted()];
     },
   });
+
+  function isAlreadyThere(path: string) {
+    const [mine, theirs] = [plan.original, plan.copy].map((folder) => readState(join(folder, path)).state);
+    return (
+      mine !== undefined && theirs !== undefined && "blob" in mine && isStorable(theirs) && isSameState(mine, theirs)
+    );
+  }
 
   async function contentOf(blob: string, path: string) {
     const here = readState(join(plan.original, path));
@@ -91,33 +132,43 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     return hasMarkers((await repository.contentsOf([theirs.blob])).get(theirs.blob)!);
   }
 
-  async function bring(history: UndoHistory, change: Change, kept: string): Promise<Bringing> {
+  function currentOf(path: string, { removed, twins }: Names) {
+    const linked = linkedAbove(plan.original, path);
+    if (linked !== undefined) return removed.has(linked) ? ABSENT : undefined;
+    if (twins.has(path) && !isThereByName(plan.original, path)) return ABSENT;
+    return readState(join(plan.original, path)).state;
+  }
+
+  async function judge(history: UndoHistory, change: Change, names: Names): Promise<Judged> {
     const { path } = change;
     const content = (blob: string) => contentOf(blob, path);
     const refused = { kind: "conflict", current: change.before } as const;
-    if (await isStillMarked(path, change.after)) return refused;
-    for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      const isLinked = linkedAbove(plan.original, path) !== undefined;
-      const { state: current } = isLinked ? { state: ABSENT } : readState(join(plan.original, path));
-      if (!isStorable(current)) return refused;
-      const sides = { base: change.before, current, theirs: change.after };
-      const verdict = await judgeThreeWay({ repository, scratch: store, contentOf: content }, sides);
-      if (verdict.kind === "same") return { kind: "same" };
-      if (verdict.kind === "conflict") {
-        if (current.kind !== "absent") await repository.save(await content(current.blob));
-        return { kind: "conflict", merged: verdict.merged, current };
-      }
-      if (isLinked) return refused;
-      const { state } = verdict;
-      const written = state.kind === "absent" ? undefined : (verdict.content ?? (await content(state.blob)));
-      if (current.kind !== "absent") await history.repository.save(await content(current.blob));
-      if (written) await history.repository.save(written);
-      const make = state.kind === "absent" ? undefined : writing(state, written!, { keepsMode: false });
-      const aside = { to: join(kept, path), moving: history.moving };
-      const isDone = await replaceFile(plan.original, path, { expected: current, aside, make }).catch(() => false);
-      if (isDone) return { kind: "written", change: { path, before: current, after: state } };
+    const current = currentOf(path, names);
+    if (!current || !isStorable(current) || (await isStillMarked(path, change.after))) return refused;
+    const sides = { base: change.before, current, theirs: change.after };
+    const verdict = await judgeThreeWay({ repository, scratch: store, contentOf: content }, sides);
+    if (verdict.kind === "same") return { kind: "same" };
+    if (verdict.kind === "conflict") {
+      if (current.kind !== "absent") await repository.save(await content(current.blob));
+      return { kind: "conflict", merged: verdict.merged, current };
     }
-    return refused;
+    const { state } = verdict;
+    const written = state.kind === "absent" ? undefined : (verdict.content ?? (await content(state.blob)));
+    if (current.kind !== "absent") await history.repository.save(await content(current.blob));
+    if (written) await history.repository.save(written);
+    return { kind: "write", change: { path, before: current, after: state }, content: written };
+  }
+
+  async function replace(history: UndoHistory, { change, content }: Planned, kept: string) {
+    const { path, before, after } = change;
+    const make = after.kind === "absent" ? undefined : writing(after, content!, { keepsMode: false });
+    const aside = { to: join(kept, path), moving: history.moving };
+    try {
+      return await replaceFile(plan.original, path, { expected: before, aside, make });
+    } catch (error) {
+      if (IN_THE_WAY.some((code) => hasCode(error, code))) return false;
+      throw error;
+    }
   }
 
   async function markInCopy(path: string, content: Uint8Array) {
@@ -145,75 +196,131 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     await repository.git(["update-index", "-z", "--index-info"], { ...at, input: lines.join("") });
     const tree = (await repository.git(["write-tree"], at).then((bytes) => new TextDecoder().decode(bytes))).trim();
     await repository.keepTree("base", tree);
-    return { ...now, tree, modes, skipped: base.skipped, nested: base.nested };
+    return { ...now, tree, modes, skipped: base.skipped, nested: base.nested, ignored: base.ignored };
   }
 
   async function commits(wanted: string) {
-    const now = await headOf(plan.copy);
-    if (now === undefined || now === head) return;
-    branch = await keepCommits({ original: plan.original, copy: plan.copy, head: now, wanted, branch });
-    head = now;
-  }
-
-  async function bringAll(history: UndoHistory, changes: Change[], kept: string, mayAsk: boolean) {
-    const written: Change[] = [];
-    const held = new Map<string, FileState>();
-    const conflicts: string[] = [];
-    const unsolved: string[] = [];
-    for (const change of removalsFirst(changes)) {
-      const brought = await bring(history, change, kept);
-      switch (brought.kind) {
-        case "written":
-          written.push(brought.change);
-          marked.delete(change.path);
-          break;
-        case "same":
-          marked.delete(change.path);
-          break;
-        case "conflict": {
-          conflicts.push(change.path);
-          const isAsked = mayAsk && brought.merged !== undefined && (await markInCopy(change.path, brought.merged));
-          held.set(change.path, isAsked ? brought.current : change.before);
-          if (!isAsked) break;
-          marked.add(change.path);
-          unsolved.push(change.path);
-          break;
-        }
-        default:
-          brought satisfies never;
-      }
+    for (const tip of await tipsOf(plan.copy)) {
+      if (seen.has(tip.commit)) continue;
+      const bringing = { original: plan.original, copy: plan.copy, wanted, tip, earlier: branchOf.get(tip.name) };
+      const branch = await keepCommit(bringing);
+      if (branch !== undefined) branchOf.set(tip.name, branch);
+      seen.add(tip.commit);
     }
-    return { written, held, conflicts, unsolved };
   }
 
-  async function bringOver(changes: Change[], { undo, run, mayAsk }: DeliveryRequest) {
-    if (changes.length === 0) return { written: [], held: new Map<string, FileState>(), conflicts: [], unsolved: [] };
-    await mkdir(dirname(undo), { recursive: true, mode: 0o700 });
-    const history = openHistory(undo);
-    using _project = await waitForLock(join(copiesDirectory(home), `project-${Bun.hash(plan.original)}.lock`));
-    using _history = await history.lock();
-    const kept = keptFolder(undo, await newKeptFolder(undo));
-    const brought = await bringAll(history, changes, kept, mayAsk);
-    if (brought.written.length > 0) {
-      const whole = await recordDelivered(history, { ...run, folder: plan.original }, brought.written);
+  async function bringAll(history: UndoHistory, changes: Change[], kept: string, request: DeliveryRequest) {
+    const brought: Brought = {
+      held: new Map(changes.map((change) => [change.path, change.before])),
+      conflicts: [],
+      unsolved: [],
+    };
+    const names = namesIn(changes);
+    const record = await openDelivered(history, { ...request.run, folder: plan.original });
+    const written: Change[] = [];
+    let isRecorded = false;
+
+    function settled(path: string) {
+      brought.held.delete(path);
+      marked.delete(path);
+    }
+
+    async function refuse(path: string, { merged, current }: Extract<Judged, { kind: "conflict" }>) {
+      brought.conflicts.push(path);
+      if (!request.mayAsk || merged === undefined || !(await markInCopy(path, merged))) return;
+      brought.held.set(path, current);
+      marked.add(path);
+      brought.unsolved.push(path);
+    }
+
+    async function round(pending: Change[]) {
+      const planned: [Change, Planned][] = [];
+      for (const change of pending) {
+        const judged = await judge(history, change, names);
+        switch (judged.kind) {
+          case "write":
+            planned.push([change, judged]);
+            break;
+          case "same":
+            settled(change.path);
+            break;
+          case "conflict":
+            await refuse(change.path, judged);
+            break;
+          default:
+            judged satisfies never;
+        }
+      }
+      if (planned.length === 0) return [];
+      request.starting?.();
+      await record([...written, ...planned.map(([, write]) => write.change)]);
+      isRecorded = true;
+      const again: Change[] = [];
+      for (const [change, write] of planned) {
+        if (!(await replace(history, write, kept))) again.push(change);
+        else {
+          written.push(write.change);
+          settled(change.path);
+        }
+      }
+      return again;
+    }
+
+    try {
+      let pending = removalsFirst(changes);
+      for (let attempt = 1; attempt <= ATTEMPTS && pending.length > 0; attempt++) pending = await round(pending);
+      brought.conflicts.push(...pending.map(({ path }) => path));
+    } catch (error) {
+      brought.failure = messageOf(error);
+      brought.unsolved = [];
+    }
+    if (!isRecorded) return brought;
+    try {
+      const whole = await record(written);
       changed = whole.map(({ path, lines }) => ({ path, ...lines }));
+    } catch (error) {
+      brought.failure ??= messageOf(error);
+      changed = written.map(({ path }) => ({ path }));
     }
     return brought;
   }
 
+  async function bringOver(changes: Change[], request: DeliveryRequest) {
+    if (changes.length === 0) return nothingBrought();
+    await mkdir(dirname(request.undo), { recursive: true, mode: 0o700 });
+    const history = openHistory(request.undo);
+    const lock = join(copiesDirectory(home), `project-${Bun.hash(plan.original)}.lock`);
+    using _project = await waitForLockRemovedOnRelease(lock);
+    using _history = await history.lock();
+    finishMoves(history.moving);
+    const kept = keptFolder(request.undo, await newKeptFolder(request.undo));
+    return bringAll(history, changes, kept, request);
+  }
+
   async function deliver(request: DeliveryRequest): Promise<Outcome> {
     const now = await copyState(snapshotting);
-    const { held, conflicts, unsolved } = await bringOver(await read(now).changes(), request);
-    await commits(request.branch);
+    const { held, conflicts, unsolved, failure } = await bringOver(await read(now).changes(), request);
+    const notes = failure === undefined ? [] : [`The delivery is not complete: ${failure}`];
+    try {
+      await commits(request.branch);
+    } catch (error) {
+      notes.push(messageOf(error));
+    }
     const left = read(now).left();
-    base = await newBase(now, held);
-    const hasRest = conflicts.length > 0 || left.length > 0;
+    try {
+      base = await newBase(now, held);
+    } catch (error) {
+      notes.push(messageOf(error));
+    }
+    const branches = [...new Set(branchOf.values())];
+    const hasRest = conflicts.length > 0 || left.length > 0 || notes.length > 0;
     const delivery = {
       folder: plan.original,
       changed,
       conflicts,
       left,
-      ...(branch !== undefined && { branch }),
+      ...(branches.length > 0 && { branches }),
+      ...(notes.length > 0 && { note: notes.join(" · ") }),
       ...(hasRest && { copy: plan.copy }),
     };
     return { delivery, unsolved };
@@ -222,16 +329,19 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
   async function holdsMore() {
     const now = await copyState(snapshotting);
     const { changes, left } = read(now);
-    const differs = (await changes()).some(({ path, after }) => {
-      const { state } = readState(join(plan.original, path));
+    const found = await changes();
+    const names = namesIn(found);
+    const differs = found.some(({ path, after }) => {
+      const state = currentOf(path, names);
       return (
+        !state ||
         !isStorable(state) ||
         state.kind !== after.kind ||
         ("blob" in state && "blob" in after && state.blob !== after.blob)
       );
     });
-    const committed = await headOf(plan.copy);
-    return differs || left().length > 0 || (committed !== undefined && committed !== head);
+    const committed = (await tipsOf(plan.copy)).some(({ commit }) => !seen.has(commit));
+    return differs || left().length > 0 || committed;
   }
 
   return { plan, deliver, holdsMore, remove: () => removeCopy(home, plan.name) };

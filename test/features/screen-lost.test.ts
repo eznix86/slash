@@ -5,6 +5,7 @@ import { isAlive, until } from "~test/support/background.ts";
 import { commandPid, start } from "~test/support/hosted.ts";
 import {
   ended,
+  hostPids,
   hostsOver,
   openFirst,
   type Project,
@@ -58,13 +59,24 @@ test("a run that went on by itself leaves the next prompt a new session", async 
   await ended(project);
 });
 
-test("SIGTERM to the program of a task that went on by itself does not stop the task, stop does", async () => {
+test("a task that went on by itself is stopped by tasks stop, and its command ends", async () => {
   const project = await newProject();
   const run = start(project, "survivor");
   const command = await commandPid(project);
   await lose(run, "closed");
   await until(() => store(project).read(1));
   expect((await project.run("report", ["tasks", "stop", "1"])).stderr).toBe("Task 1 stopped\n");
+  expect(await ended(project)).toMatchObject({ kind: "stopped" });
+  await until(() => !isAlive(command) || undefined);
+});
+
+test("SIGTERM to the host of a task that went on by itself stops the task and its command", async () => {
+  const project = await newProject();
+  const run = start(project, "survivor");
+  const command = await commandPid(project);
+  await lose(run, "closed");
+  await until(() => store(project).read(1));
+  process.kill(hostPids(project)[0]!, "SIGTERM");
   expect(await ended(project)).toMatchObject({ kind: "stopped" });
   await until(() => !isAlive(command) || undefined);
 });

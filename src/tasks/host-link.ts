@@ -71,7 +71,10 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
     if (update?.kind === "warning") warn(update.text);
     else if (update?.kind === "intro") intro(update.text);
     else if (update?.kind === "delivered") delivered(update.text);
-    else if (update) joined.resolve(update as Joined<Request["kind"]>);
+    else if (update?.kind === "preparing") {
+      clearTimeout(late);
+      intro(update.text);
+    } else if (update) joined.resolve(update as Joined<Request["kind"]>);
   });
   function ended() {
     if (!leaving && !gone.signal.aborted) gone.abort(lost());

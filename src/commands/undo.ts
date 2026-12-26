@@ -37,6 +37,7 @@ const WHY = {
   cutOff: "the run was cut off",
   mayBeOlder: "may be older than the run",
   onlyCopy: "may hold what a file left alone had",
+  editedBetween: "holds an edit made while the job ran",
 } satisfies Record<DoubtKind, string>;
 
 const LONGEST_NAME = 60;

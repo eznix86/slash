@@ -1,8 +1,8 @@
-import { constants, lstatSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
+import { constants, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import { chmod, copyFile, mkdir, rm, rmdir, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { hasCode } from "~/support/files.ts";
-import { type Aside, place, takeAside, TEMPORARY_PREFIX } from "~/undo/aside.ts";
+import { type Aside, noteSwap, place, takeAside, TEMPORARY_PREFIX } from "~/undo/aside.ts";
 
 export const MOST_BYTES = 5 * 1024 * 1024;
 
@@ -62,6 +62,24 @@ export function realPathOf(path: string): string {
   }
 }
 
+export function isThereByName(folder: string, path: string) {
+  let parent = folder;
+  for (const name of path.split("/")) {
+    try {
+      if (!readdirSync(parent).includes(name)) return false;
+    } catch {
+      return false;
+    }
+    parent = join(parent, name);
+  }
+  return true;
+}
+
+export function caseTwins(paths: readonly string[]) {
+  const byFolded = Map.groupBy(new Set(paths), (path) => path.toLowerCase());
+  return new Set([...byFolded.values()].filter((names) => names.length > 1).flat());
+}
+
 export function linkedAbove(folder: string, path: string) {
   const parts = path.split("/");
   for (let length = 1; length < parts.length; length++) {
@@ -110,10 +128,9 @@ export async function replaceFile(folder: string, path: string, { expected, asid
       await make(temporary, before?.isFile() ? before.mode & 0o777 : undefined);
     }
     const isTaken = expected.kind !== "absent";
-    if (isTaken) {
-      await mkdir(dirname(aside.to), { recursive: true, mode: 0o700 });
-      if (!takeAside(target, aside, isExpected)) return false;
-    }
+    if (isTaken) await mkdir(dirname(aside.to), { recursive: true, mode: 0o700 });
+    using _swap = isTaken && make ? noteSwap(aside, { target, temporary }) : undefined;
+    if (isTaken && !takeAside(target, aside, isExpected)) return false;
     if (!make) await removeEmptyParents(folder, path);
     else placeOrReturn(temporary, target, isTaken ? aside.to : undefined);
     return true;

@@ -1,27 +1,55 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { userGit } from "~/jobs/user-git.ts";
 
-export type Committed = { original: string; copy: string; head: string; wanted: string; branch?: string };
+export type Tip = { name: string; commit: string };
 
-async function isThere(original: string, head: string) {
-  const held = await userGit(original, ["for-each-ref", "--count=1", "--contains", head]);
+const lines = (output: string) => output.split("\n").filter(Boolean);
+
+export async function tipsOf(folder: string): Promise<Tip[]> {
+  if (!existsSync(join(folder, ".git"))) return [];
+  const branches = await userGit(folder, ["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads"]);
+  const stashes = await userGit(folder, ["stash", "list", "--format=%H"]);
+  const head = await userGit(folder, ["rev-parse", "--verify", "--quiet", "HEAD"]);
+  return [
+    ...lines(branches.output).map((line) => ({ commit: line.slice(0, 40), name: line.slice(41) })),
+    ...lines(stashes.output).map((commit) => ({ commit, name: `stash ${commit}` })),
+    ...(head.code === 0 ? [{ commit: head.output, name: "HEAD" }] : []),
+  ];
+}
+
+export type Bringing = { original: string; copy: string; wanted: string; tip: Tip; earlier?: string };
+
+async function isThere(original: string, commit: string) {
+  const held = await userGit(original, ["for-each-ref", "--count=1", "--contains", commit]);
   return held.code === 0 && held.output !== "";
 }
 
-async function freeBranch(original: string, wanted: string) {
-  for (let count = 1; ; count++) {
-    const branch = count === 1 ? wanted : `${wanted}-${count}`;
-    const found = await userGit(original, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
-    if (found.code !== 0) return branch;
-  }
+async function fetch({ original, copy, tip }: Bringing, branch: string) {
+  const what = `${tip.commit}:refs/heads/${branch}`;
+  return userGit(original, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy, what]);
 }
 
-export async function keepCommits({ original, copy, head, wanted, branch }: Committed) {
-  if (await isThere(original, head)) return branch;
-  const into = async (name: string) =>
-    userGit(original, ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy, `${head}:refs/heads/${name}`]);
-  if (branch !== undefined && (await into(branch)).code === 0) return branch;
-  const fresh = await freeBranch(original, wanted);
-  const fetched = await into(fresh);
-  if (fetched.code !== 0) throw new Error(`The commits could not be brought over: ${fetched.complaint}`);
-  return fresh;
+async function fetchFresh(bringing: Bringing) {
+  const { original, wanted } = bringing;
+  let complaint = "";
+  for (const stem of [wanted, wanted.replaceAll("/", "-")]) {
+    for (let count = 1; count <= 100; count++) {
+      const branch = count === 1 ? stem : `${stem}-${count}`;
+      const taken = await userGit(original, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
+      if (taken.code === 0) continue;
+      const fetched = await fetch(bringing, branch);
+      if (fetched.code === 0) return branch;
+      complaint = fetched.complaint;
+      break;
+    }
+  }
+  throw new Error(`The commits could not be brought over: ${complaint}`);
+}
+
+export async function keepCommit(bringing: Bringing) {
+  const { original, tip, earlier } = bringing;
+  if (await isThere(original, tip.commit)) return undefined;
+  if (earlier !== undefined && (await fetch(bringing, earlier)).code === 0) return earlier;
+  return fetchFresh(bringing);
 }

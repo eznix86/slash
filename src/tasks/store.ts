@@ -11,11 +11,11 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { Home } from "~/config/home.ts";
-import { removeCopy, removeUnownedCopies } from "~/jobs/copies.ts";
+import { copyDirectory, removeCopy, removeUnownedCopies } from "~/jobs/copies.ts";
 import type { Delivery } from "~/jobs/delivery.ts";
 import { hasCode } from "~/support/files.ts";
 import { isHeld, tryLockRemovedOnRelease } from "~/support/lock.ts";
-import { isTaskRecord, type TaskDetails, type TaskEnd, type TaskRecord } from "~/tasks/record.ts";
+import { isTaskRecord, mayHoldChanges, type TaskDetails, type TaskEnd, type TaskRecord } from "~/tasks/record.ts";
 
 const DIRECTORY = "_tasks";
 const RECORD_NAME = /^([1-9]\d*)\.json$/;
@@ -78,11 +78,14 @@ export function openTaskStore(home: Pick<Home, "directory">) {
     }
   }
 
+  const holdsChanges = (record: TaskRecord) =>
+    mayHoldChanges(record) && existsSync(copyDirectory(home.directory, record.copy!));
+
   function prune() {
     let kept = 0;
     for (const id of newestFirst()) {
       const record = read(id);
-      if (!record || isAlive(id)) continue;
+      if (!record || isAlive(id) || holdsChanges(record)) continue;
       if (!existsSync(record.session) || ++kept > KEPT_ENDED) remove(id);
     }
     clearLeftovers();
@@ -90,7 +93,9 @@ export function openTaskStore(home: Pick<Home, "directory">) {
   }
 
   function clearCopies() {
-    const owned = newestFirst().flatMap((id) => read(id)?.copy ?? []);
+    const records = newestFirst().map(read);
+    if (records.includes(undefined)) return;
+    const owned = records.flatMap((record) => record?.copy ?? []);
     removeUnownedCopies(home.directory, new Set(owned));
   }
 
@@ -122,7 +127,7 @@ export function openTaskStore(home: Pick<Home, "directory">) {
     list: () =>
       newestFirst()
         .flatMap((id) => read(id) ?? [])
-        .filter((record) => existsSync(record.session)),
+        .filter((record) => existsSync(record.session) || holdsChanges(record)),
     create(details: TaskDetails) {
       for (let id = (newestFirst()[0] ?? 0) + 1; ;) {
         const lock = tryLockRemovedOnRelease(lockFile(id));

@@ -26,6 +26,9 @@ export function createHostScreen(onLeave: (isExpected: boolean) => void) {
     leaving() {
       if (attached) attached.isLeaving = true;
     },
+    stayed() {
+      if (attached) attached.isLeaving = false;
+    },
     holds: (peer: Peer) => attached?.peer === peer,
     tell: (update: ScreenUpdate) => void attached?.send(update),
     warn(text: string) {

@@ -1,0 +1,27 @@
+const REGENERATED = new Set([
+  "node_modules",
+  "dist",
+  "build",
+  "out",
+  "target",
+  "coverage",
+  "tmp",
+  "__pycache__",
+  ".venv",
+  "venv",
+  ".tox",
+  ".cache",
+  ".parcel-cache",
+  ".svelte-kit",
+  ".next",
+  ".nuxt",
+  ".turbo",
+  ".pytest_cache",
+  ".mypy_cache",
+  ".ruff_cache",
+  ".DS_Store",
+  "test-results",
+  "playwright-report",
+]);
+
+export const isRegeneratedName = (name: string) => REGENERATED.has(name) || name.endsWith(".tsbuildinfo");

@@ -33,12 +33,16 @@ changed  src/auth.ts +3 -1 · test/login.test.ts +8 -2 · in ~/code/app
 
 - A file that you changed too is merged.
 - When the two cannot be merged, your file stays. The agent gets one message to solve it in its copy. When it cannot, you see `conflict` and the path of the copy. A file that is not text, or deleted by one side, is left to you at once.
-- Ignored files and `.git` are never changed.
+- Ignored files and `.git` are never changed. Ignored files that the job made or changed stay in the copy and are named. Files in `node_modules` and in usual build and cache folders are not.
 - Changes in a repository inside the project, and files over 5 MB, stay in the copy and are named.
-- Commits of the job go to a branch `slash/task-<number>`. Your branch does not move. The changed files are also in your folder.
+- Commits and stashes of the job go to a branch `slash/task-<number>`, then `-2`, `-3`. With a branch named `slash` of your own, the name is `slash-task-<number>`. Your branches do not move. The changed files are also in your folder.
+- A linked worktree or submodule inside the project that points outside of the copy gets an empty repository of its own in the copy. A job cannot commit to your repository through it.
+- When the delivery stops in the middle, for example on a full disk, the task says that it is not complete. What was written can be undone, and the rest is in the copy.
 - [`/ undo`](./undo) takes back the whole job.
 
-A failed or stopped job delivers nothing. Its task says `changes are in <path>`. A copy with nothing left in it is removed when the task ends. The others are removed with their task.
+A failed or stopped job delivers nothing. Its task says `changes are in <path>`. A copy with nothing left in it is removed when the task ends. A task whose copy still holds something is kept until you remove it.
+
+While a job copies or delivers, you can open it. It says that it is preparing, then opens.
 
 Ctrl+B and tasks that the agent starts work in your folder, as before. So does a task that you go on with `c`.
 
@@ -54,7 +58,7 @@ Ctrl+B and tasks that the agent starts work in your folder, as before. So does a
 | `x`, Backspace, Delete, twice | stop a running task, or remove an ended one       |
 | Esc                           | close                                             |
 
-Removing a task keeps its session. The newest 50 ended tasks are kept. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it.
+Removing a task keeps its session, and deletes its copy. When the copy holds changes that were not delivered, the list says so before the second press. The newest 50 ended tasks are kept, and all that have such a copy. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it.
 
 In a script:
 

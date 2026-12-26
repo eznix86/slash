@@ -22,7 +22,7 @@ function repositoryRootOf(folder: string) {
   return folder;
 }
 
-async function projectOf(folder: string) {
+export async function projectOf(folder: string) {
   const root = repositoryRootOf(folder);
   if (root === folder) return root;
   const ignored = await userGit(root, ["check-ignore", "--quiet", "--no-index", relative(root, folder)]);

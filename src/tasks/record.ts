@@ -20,6 +20,9 @@ export type TaskDetails = {
 
 export type TaskRecord = TaskDetails & { id: number; announces?: boolean; end?: TaskEnd; delivery?: Delivery };
 
+export const mayHoldChanges = ({ copy, delivery, end }: TaskRecord) =>
+  copy !== undefined && (delivery?.copy !== undefined || end === undefined);
+
 const SOCKET_NAME = /^[0-9a-f-]+\.sock$/;
 const LONGEST_TITLE = 200;
 

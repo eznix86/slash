@@ -34,7 +34,7 @@ export function noteOn(state: TaskState) {
 const LONGEST_TITLE = 60;
 const WHERE = { copy: "in its own copy of the project", folder: "in this folder" } satisfies Record<WorksIn, string>;
 
-export function wentAway({ task, title, notifies, worksIn }: Answers["background"]) {
+export function wentAway({ task, title, notifies }: Answers["background"], worksIn?: WorksIn) {
   const where = worksIn ? WHERE[worksIn] : "in the background";
   const named = title ? `: ${cut(oneLine(clean(title)), LONGEST_TITLE)}` : "";
   const line = `Task ${task} works ${where}${named} · ${COMMAND_NAME} tasks to look`;

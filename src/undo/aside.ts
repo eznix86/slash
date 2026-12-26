@@ -18,10 +18,31 @@ import { dirname, join } from "node:path";
 import { hasCode } from "~/support/files.ts";
 
 export const TEMPORARY_PREFIX = ".slash-undo-";
+const SWAP = ".swap";
 
 export type Aside = { to: string; moving: string };
 
 type Move = { beside: string; to: string };
+
+type Swap = { target: string; temporary: string; taken: string };
+
+export function noteSwap({ to, moving }: Aside, { target, temporary }: Omit<Swap, "taken">): Disposable {
+  const note = join(moving, `${crypto.randomUUID()}${SWAP}`);
+  mkdirSync(moving, { recursive: true, mode: 0o700 });
+  writeFileSync(note, JSON.stringify({ target, temporary, taken: to } satisfies Swap), { mode: 0o600 });
+  return { [Symbol.dispose]: () => rmSync(note, { force: true }) };
+}
+
+function finishSwap(note: string) {
+  const swap = noteIn<Swap>(note);
+  if (swap) {
+    const { target, temporary, taken } = swap;
+    if (!exists(dirname(target))) return;
+    if (!exists(target) && exists(temporary) && exists(taken)) copiedUnchanged(taken, target);
+    rmSync(temporary, { force: true });
+  }
+  rmSync(note);
+}
 
 const exists = (path: string) => lstatSync(path, { throwIfNoEntry: false }) !== undefined;
 
@@ -85,18 +106,22 @@ function copiedUnchanged(from: string, to: string) {
 
 export function finishMoves(moving: string) {
   if (!exists(moving)) return;
-  for (const name of readdirSync(moving)) {
+  const movesFirst = readdirSync(moving).toSorted(
+    (one, other) => Number(one.endsWith(SWAP)) - Number(other.endsWith(SWAP)),
+  );
+  for (const name of movesFirst) {
     try {
-      finishMove(join(moving, name));
+      const finish = name.endsWith(SWAP) ? finishSwap : finishMove;
+      finish(join(moving, name));
     } catch {
       continue;
     }
   }
 }
 
-function moveIn(note: string): Move | undefined {
+function noteIn<Note>(note: string): Note | undefined {
   try {
-    return JSON.parse(readFileSync(note, "utf8")) as Move;
+    return JSON.parse(readFileSync(note, "utf8")) as Note;
   } catch (error) {
     if (error instanceof SyntaxError) return undefined;
     throw error;
@@ -104,7 +129,7 @@ function moveIn(note: string): Move | undefined {
 }
 
 function finishMove(note: string) {
-  const move = moveIn(note);
+  const move = noteIn<Move>(note);
   if (move) {
     const { beside, to } = move;
     if (!exists(dirname(beside))) return;

@@ -223,7 +223,7 @@ test("commits of a job go to a branch of their own, and the user's branch stays"
     git(copy, "add", "a.txt");
     git(copy, "commit", "--quiet", "-m", "from the job");
   });
-  expect(delivery.branch).toBe("slash/task-1");
+  expect(delivery.branches).toEqual(["slash/task-1"]);
   expect(git(folder(), "log", "-1", "--format=%s", "slash/task-1")).toBe("from the job");
   expect(git(folder(), "rev-parse", "HEAD")).toBe(start);
   expect(await read("a.txt")).toBe("committed\n");

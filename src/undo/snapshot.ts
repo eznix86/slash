@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { TEMPORARY_PREFIX } from "~/undo/aside.ts";
-import { MOST_BYTES } from "~/undo/file-state.ts";
+import { caseTwins, isThereByName, MOST_BYTES } from "~/undo/file-state.ts";
 import { type GitOptions, type Repository, repositoryExcludes, userExcludes } from "~/undo/repository.ts";
 
 export type Limits = { files: number; milliseconds: number };
@@ -26,6 +26,7 @@ export type SnapshotRequest = {
   limits: Limits;
   startedAt?: Place;
   tracked?: readonly string[];
+  exactNames?: boolean;
 };
 
 const inside = (folder: string, path: string) => path === folder || path.startsWith(`${folder}${sep}`);
@@ -64,7 +65,8 @@ type Sorted = { added: string[]; removed: string[]; skipped: Skipped; modes: Mod
 const FILES_BETWEEN_PAUSES = 500;
 const USUAL_MODES = [0o644, 0o755];
 
-async function sortOut(workTree: string, paths: Iterable<string>, changed: ReadonlySet<string>) {
+async function sortOut(workTree: string, paths: Set<string>, changed: ReadonlySet<string>, exactNames: boolean) {
+  const twins = exactNames ? caseTwins([...paths]) : new Set<string>();
   const sorted: Sorted = { added: [], removed: [], skipped: {}, modes: {} };
   const folders = new Map<string, boolean>();
   function isFolder(path: string): boolean {
@@ -81,7 +83,8 @@ async function sortOut(workTree: string, paths: Iterable<string>, changed: Reado
   for (const path of paths) {
     if (++seen % FILES_BETWEEN_PAUSES === 0) await Bun.sleep(0);
     const full = join(workTree, path);
-    const stats = isFolder(dirname(path)) ? lstatSync(full, { throwIfNoEntry: false }) : undefined;
+    const isRenamed = twins.has(path) && !isThereByName(workTree, path);
+    const stats = !isRenamed && isFolder(dirname(path)) ? lstatSync(full, { throwIfNoEntry: false }) : undefined;
     if (stats?.isFile() && !USUAL_MODES.includes(stats.mode & 0o777)) sorted.modes[path] = stats.mode & 0o777;
     if (!changed.has(path)) continue;
     if (!stats || (!stats.isFile() && !stats.isSymbolicLink())) sorted.removed.push(path);
@@ -173,7 +176,7 @@ export async function takeSnapshot(repository: Repository, request: SnapshotRequ
 }
 
 async function snapshotWithin(repository: Repository, request: SnapshotRequest): Promise<Taken> {
-  const { folder, hidden, limits, startedAt, tracked = [] } = request;
+  const { folder, hidden, limits, startedAt, tracked = [], exactNames = false } = request;
   const { workTree, prefix } = startedAt ?? (await workTreeOf(repository, folder));
   const index = await indexFor(repository, workTree);
   const git = timed(repository, limits.milliseconds);
@@ -202,8 +205,11 @@ async function snapshotWithin(repository: Repository, request: SnapshotRequest):
     paths.add(path);
     changed.add(path);
   }
+  if (exactNames) {
+    for (const path of caseTwins([...paths])) if (!isThereByName(workTree, path)) changed.add(path);
+  }
   if (paths.size > limits.files) return { kind: "tooMany" };
-  const { added, removed, skipped, modes } = await sortOut(workTree, paths, changed);
+  const { added, removed, skipped, modes } = await sortOut(workTree, paths, changed, exactNames);
   async function update(flags: string[], files: string[]) {
     if (files.length === 0) return;
     const input = files.map((path) => `${path}\0`).join("");
