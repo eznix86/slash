@@ -1037,6 +1037,10 @@ const EVERYDAY = [
   'd=$(mktemp -d); trap \'rm -rf "$d"\' EXIT; . .venv/bin/activate; pytest "$d"',
   'cd web && d=$(mktemp -d); rm -rf "$d"',
   'if [ -z "$RUNNING" ]; then sleep 9 & pid=$!; fi; kill $pid',
+  'cleanup() { rm -rf "$d"; }; d=$(mktemp -d); trap cleanup EXIT',
+  '[ -z "$name" ] && read -r name; mkdir "$name"',
+  "out=$(cd web && ls)",
+  'f=out.txt; [ -n "$CI" ] && f=ci.txt; echo x > "$f"',
 ];
 
 test.each(EVERYDAY)("the everyday command %j is free", async (command) => {
@@ -1059,12 +1063,12 @@ test.each([
   '[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"/*',
   'true || d=/tmp/a; rm -rf "$d"/*',
   'if [ -n "$CI" ]; then d=/tmp/a; fi; rm -rf "$d"/*',
-  "if true; then d=/tmp/a; else d=/etc; fi; rm -rf $d/x",
-  "d=/etc; if true; then echo; elif d=/tmp/a; then echo; fi; rm -rf $d/x",
+  "if true; then d=/tmp/a; else d=/usr; fi; rm -rf $d/local",
+  "d=/usr; if true; then echo; elif d=/tmp/a; then echo; fi; rm -rf $d/local",
   'case "$1" in a) d=/tmp/a ;; b) d=/tmp/b ;; esac; rm -rf "$d"/*',
   'for i in; do d=/tmp/a; done; rm -rf "$d"/*',
   'while false; do d=/tmp/a; done; rm -rf "$d"/*',
-  "d=/tmp/a; for i in 1 2; do rm -rf $d/x; d=/etc; done",
+  "d=/tmp/a; for i in 1 2; do rm -rf $d/local; d=/usr; done",
   'true | d=/tmp/a; rm -rf "$d"/*',
   'd=/tmp/a & rm -rf "$d"/*',
   '( d=/tmp/a ); rm -rf "$d"/*',
@@ -1134,7 +1138,7 @@ test.each([
 });
 
 test.each([
-  "d=/tmp/a; eval 'd=/etc'; rm -rf $d/x",
+  "d=/tmp/a; eval 'd=/usr'; rm -rf $d/local",
   'd=/tmp/a; eval "$(cat env)"; rm -rf $d/x',
   "d=/tmp/a; source ./env; rm -rf $d/x",
   "d=/tmp/a; . ./env; rm -rf $d/x",
@@ -1228,3 +1232,74 @@ test("a line typed into a terminal does not take an unknown name to be empty", a
   const { findings } = await judgeCommand('[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"', place, { kind: "known", folder });
   expect(findings.map((finding) => finding.rule)).toContain("deletes");
 });
+
+test.each([
+  'f=out; [ -n "$CI" ] && f=/usr/local/bin/x; cp src/a.ts "$f"',
+  "if true; then f=out; else f=~/.zshrc; fi; echo x > $f",
+  "f=/usr/local/bin/x; . ./env; cp src/a.ts $f",
+  'f=/usr/local/bin/x; [ -n "$CI" ] && read f; echo x > $f',
+  'f=out; [ -n "$CI" ] && f=/usr/local/x; echo x > $f',
+  "f=a; [ x ] && f=b; [ x ] && f=c; [ x ] && f=d; [ x ] && f=e; echo x > $f",
+  'x=/usr/local/bin/x; [ -n "$CI" ] && f=$x; x=/tmp/a; echo x > "$f"',
+])("%j may write outside, so it asks", async (command) => {
+  expect(await judged(command)).toContain("outside");
+});
+
+test.each([
+  'x=/usr/local; [ -n "$CI" ] && d=$x; x=/tmp/a; rm -rf "$d"',
+  'x=/usr/local; d="$x"; x=/tmp/a; rm -rf "$d"',
+  '[ -n "$CI" ] && d=$(pwd); cd /tmp/a; rm -rf "$d"',
+  '[ -z "$name" ] && read -r name; rm -rf "$name"',
+  '[ -n "$CI" ] && d+=x; rm -rf "$d"',
+  "a=$b; [ x ] && b=$a; [ x ] && a=$b; rm -rf $a",
+  'ssh box \'[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"\'',
+  'docker exec c sh -c \'[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"\'',
+  'sudo sh -c \'[ -n "$CI" ] && d=/tmp/a; rm -rf "$d"\'',
+  "d=/tmp/a; export d; env -i sh -c 'rm -rf $d/x'",
+  "d=/tmp/a; export d; env -u d sh -c 'rm -rf $d/x'",
+  "export d=/tmp/a; env --unset=d sh -c 'rm -rf $d/x'",
+  "out=$(cd /usr && rm -rf local)",
+  "echo $(d=/usr; rm -rf $d/local)",
+  "IFS=:; d=/tmp/a:/usr/local; rm -rf $d",
+  "d=/tmp/a; f() { local d; d=/tmp/b; }; d=/usr; f; rm -rf $d/local",
+  "d=/usr; f() { declare d; d=/tmp/b; }; f; rm -rf $d/local",
+  "d=/usr; (( CI )) && d=/tmp/a; rm -rf $d/local",
+  'd=/usr; case "$1" in a) d=/tmp/a; echo * ;; esac; rm -rf $d/local',
+  'cleanup() { rm -rf "$d"; }; d=/usr/local; trap cleanup EXIT',
+  'never() { rm -rf "$d"; }; d=/tmp/a',
+  "f() { rm -rf /usr/local; }; echo f | xargs echo",
+  '[ -n "$CI" ] && d=/tmp/a; find $d -delete',
+])("%j may delete what is kept, so it still asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  'd=$(mktemp -d); trap cleanup EXIT; cleanup() { rm -rf "$d"; }; cleanup',
+  'd=""; [ -n "$CI" ] && d=/tmp/a; rm -rf "$d"',
+  'd=; rm -rf "$d"',
+  "d=''; [ x ] && d=$(mktemp -d); rm -rf $d",
+  "pid=; trap 'kill $pid' EXIT; sleep 9 & pid=$!",
+  'd=$(umask 077; mktemp -d); rm -rf "$d"',
+  'd=/usr; case "$1" in a) d=/tmp/a ;; *) d=/tmp/b ;; esac; rm -rf $d/local',
+  'x=/tmp/a; d=$x/sub; x=/usr; rm -rf "$d"',
+  'if true; then d=/tmp/a; else d=/tmp/b; fi; rm -rf "$d"',
+  'f=out.txt; [ -n "$CI" ] && f=/tmp/a; echo x > "$f"',
+  "set -euo pipefail; IFS=$'\\n\\t'; d=$(mktemp -d); rm -rf \"$d\"",
+])("%j keeps to what is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
+test.each([
+  `rm -rf a; ${"echo $(".repeat(20000)}ls${")".repeat(20000)}`,
+  `${"( ".repeat(20000)}rm -rf /usr/local${" )".repeat(20000)}`,
+  `${"{ ".repeat(20000)}rm -rf /usr/local; ${"}; ".repeat(20000)}`,
+  `${"if true; then ".repeat(20000)}rm -rf /usr/local; ${"fi; ".repeat(20000)}`,
+  `${"! ".repeat(20000)}rm -rf /usr/local`,
+  `${"find . -exec ".repeat(25)}rm -rf /usr/local ;`,
+])(
+  "a script nested past reading asks, and soon",
+  async (command) => {
+    expect(await judged(command)).not.toEqual([]);
+  },
+  1000,
+);

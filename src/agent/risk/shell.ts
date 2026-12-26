@@ -4,9 +4,11 @@ export type Word = {
   isPattern: boolean;
   isTilde?: boolean;
   isSplit?: boolean;
-  orEmpty?: Word;
+  could?: Could;
   inner: Simple[];
 };
+
+export type Could = { values: Word[]; mayBeEmpty: boolean; isComplete: boolean; isTooMany: boolean };
 
 export type Simple = {
   words: Word[];
@@ -18,6 +20,7 @@ export type Simple = {
   ends: string[];
   upstream: Simple[];
   subshells: number[];
+  isOpening?: boolean;
 };
 
 export type Script = { commands: Simple[]; broken: string | undefined };
@@ -102,6 +105,7 @@ export function readScript(text: string): Script {
 
   function nested(into: Word, inner: Script, shown: string) {
     broken ??= inner.broken;
+    if (inner.commands[0]) inner.commands[0].isOpening = true;
     into.inner.push(...inner.commands);
     into.text += shown;
     into.isDynamic = true;
@@ -285,8 +289,10 @@ export function readScript(text: string): Script {
       } else if (BLANK.test(char)) {
         endWord();
         at++;
-      } else if (!word && current.words.length === 0 && text.startsWith("((", at)) arithmetic();
-      else if (redirection) {
+      } else if (!word && current.words.length === 0 && text.startsWith("((", at)) {
+        arithmetic();
+        current.words.push({ text: ":", isDynamic: false, isPattern: false, inner: [] });
+      } else if (redirection) {
         if (word && /^\d+$/.test(word.text)) word = undefined;
         endWord();
         redirect = redirection;

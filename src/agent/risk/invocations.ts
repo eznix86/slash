@@ -1,7 +1,7 @@
 import { basename } from "node:path";
-import { type Command, parse, walk, walkCommand } from "~/agent/risk/flow.ts";
+import { type Command, parse, type Reader, walk, walkCommand } from "~/agent/risk/flow.ts";
 import { executed, inContainer, onEachRoot, scriptIn, setBySourcing, trapped } from "~/agent/risk/inner-scripts.ts";
-import { targetOf } from "~/agent/risk/place.ts";
+import { placesOf, targetOf } from "~/agent/risk/place.ts";
 import {
   agreed,
   assign,
@@ -16,7 +16,9 @@ import {
   fork,
   join,
   keepsAssignments,
+  lost,
   markExports,
+  mayStillBe,
   mayChangeTmpdir,
   mayChangeUnseen,
   moved,
@@ -30,7 +32,7 @@ import {
 import { readScript, type Simple, type Word } from "~/agent/risk/shell.ts";
 import { logsIn } from "~/agent/risk/ssh.ts";
 import { type Peeled, peel } from "~/agent/risk/unwrap.ts";
-import { findRoots, operands, programOf, splitWord, texts } from "~/agent/risk/words.ts";
+import { findRoots, literal, operands, programOf, splitWord, texts } from "~/agent/risk/words.ts";
 import { copyOf, downloadedBy, writtenTo } from "~/agent/risk/written.ts";
 
 export type Invocation = {
@@ -63,6 +65,15 @@ export type Read = { invocations: Invocation[]; unreadable: string | undefined }
 
 export const fromEveryFolder = (invocation: Invocation) => foldersOf(invocation).map((cwd) => ({ ...invocation, cwd }));
 
+type Definition = { body: Command; scope: Scope; depth: number };
+
+const substitutionsOf = (commands: Simple[]) =>
+  commands.reduce<Simple[][]>((found, command) => {
+    if (command.isOpening || found.length === 0) found.push([command]);
+    else found.at(-1)!.push(command);
+    return found;
+  }, []);
+
 type Evaluating = { args: Word[]; child: Scope; scope: Scope; depth: number };
 
 type Running = { command: Simple; peeled: Peeled; scope: Scope; depth: number };
@@ -72,6 +83,8 @@ type Trap = { script: string; isFilled: boolean; isOnExit: boolean; since: numbe
 const ASSIGNED_BY_EXPANSION = /\$\{([A-Za-z_]\w*):?=/g;
 
 const DEEPEST = 5;
+const DEEPEST_RUN = 8;
+const MOST_RUNS = 2000;
 const MOST_CALLS = 200;
 
 const namesIn = (commands: Simple[]): string[] =>
@@ -109,34 +122,56 @@ function readOnce(
   const traps: Trap[] = [];
   const calling = new Set<Command>();
   let calls = 0;
+  let runs = 0;
+  const defined: Definition[] = [];
+  const called = new Set<Command>();
+
+  const reader = (depth: number): Reader => ({
+    run: (command, scope) => run(command, scope, depth),
+    define: (body, scope) => void defined.push({ body, scope, depth }),
+  });
+
+  function runCommands(commands: Simple[], scope: Scope, depth: number) {
+    const { list, isTooDeep } = parse(commands);
+    if (isTooDeep) unreadable ??= "commands nested too deeply";
+    walk(list, scope, reader(depth));
+  }
 
   function runScript(script: string, scope: Scope, depth: number) {
     if (depth > DEEPEST) return void (unreadable ??= "commands nested too deeply");
     const { commands, broken } = readScript(script);
     unreadable ??= broken;
-    walk(parse(commands), scope, (command, at) => run(command, at, depth));
+    runCommands(commands, scope, depth);
   }
 
   function call(body: Command, scope: Scope, depth: number) {
     if (calling.has(body) || depth > DEEPEST) return;
     if (++calls > MOST_CALLS) return void (unreadable ??= "too many function calls");
     calling.add(body);
+    called.add(body);
     const outer = new Map(scope.variables);
     const locals = scope.locals;
     scope.locals = new Set();
-    walkCommand(body, scope, (command, at) => run(command, at, depth + 1));
-    for (const name of scope.locals) assign(scope, name, outer.get(name) ?? unsure(name));
+    walkCommand(body, scope, reader(depth + 1));
+    for (const name of scope.locals) {
+      const before = outer.get(name);
+      if (before) scope.variables.set(name, before);
+      else scope.variables.delete(name);
+    }
     scope.locals = locals;
     calling.delete(body);
   }
 
   function assignLater(scope: Scope, later: Change[], { isOnExit }: { isOnExit: boolean }) {
-    if (later.some((change) => change.kind === "all")) forgetAll(scope);
+    const isAllLost = later.some((change) => change.kind === "all");
     const assigned = later.flatMap((change) => (change.kind === "name" ? [change] : []));
     for (const [name, changes] of Map.groupBy(assigned, (change) => change.name)) {
       const values = [scope.variables.get(name), ...changes.map((change) => change.value)];
-      scope.variables.set(name, isOnExit ? agreed(name, values, scope) : unsure(name));
+      const either = agreed(name, values, scope);
+      const isKept = isOnExit || either === values[0];
+      scope.variables.set(name, isKept ? either : lost(name, either));
     }
+    if (isAllLost) forgetAll(scope);
   }
 
   function runTrap({ script, isFilled, isOnExit, since, scope, depth }: Trap, end: Scope) {
@@ -156,7 +191,7 @@ function readOnce(
         if (target.kind === "path") into.add(target.path);
       }
     };
-    note(fetched, downloadedBy(invocation));
+    for (const target of placesOf(downloadedBy(invocation), invocation)) fetched.add(target.path);
     isLinked ||= program === "ln";
     if (program === "mkdir") note(folders, operands(args));
     if (program === "git" && args[0]?.text === "clone") note(folders, writtenTo(invocation));
@@ -164,15 +199,19 @@ function readOnce(
     if (copy) note(renamed, [copy.into]);
   }
 
-  function forChild(scope: Scope, { passed }: Peeled) {
+  function forChild(scope: Scope, { passed, cleared }: Peeled) {
     const child = fork(scope);
-    for (const name of passed) child.variables.set(name, unsure(name));
+    const removed = cleared === "all" ? [...child.variables.keys(), "HOME"] : cleared;
+    for (const name of removed) child.exports.delete(name);
+    for (const name of [...passed, ...removed]) child.variables.set(name, unsure(name));
+    child.hasUnseen ||= cleared === "all" || cleared.length > 0;
     return child;
   }
 
   function run(command: Simple, scope: Scope, depth: number) {
+    if (depth > DEEPEST_RUN || ++runs > MOST_RUNS) return void (unreadable ??= "commands nested too deeply");
     for (const word of [...command.words, ...command.outputs]) {
-      for (const inner of word.inner) run(inner, fork(scope), depth + 1);
+      for (const inner of substitutionsOf(word.inner)) runCommands(inner, fork(scope), depth + 1);
     }
     const peeled = peel(command, scope, onMachine ? undefined : folders);
     if (onMachine || peeled.isNested || peeled.isSudo) distrustTmpdir(scope.variables);
@@ -214,8 +253,8 @@ function readOnce(
     const here = { variables: scope.variables, cwd: invocation.cwd, isThere: invocation.isRemote };
     const values = new Map(exported(program, args, here));
     for (const name of reassigned(program, args)) assign(scope, name, values.get(name) ?? unsure(name));
+    if (calling.size > 0) declareLocals(program, args, scope);
     for (const name of keepsAssignments(program) ? peeled.passed : []) forget(scope, name);
-    for (const name of program === "local" ? reassigned(program, args) : []) scope.locals.add(name);
     markExports(scope, program, args);
     forgetUnseen(invocation, command, scope);
     if (program === "cd" || program === "pushd" || program === "popd")
@@ -243,6 +282,17 @@ function readOnce(
     if (body) call(body, scope, depth);
   }
 
+  function declareLocals(program: string, args: Word[], scope: Scope) {
+    const isGlobal = args.some((word) => /^-\w*g/.test(word.text));
+    if (program !== "local" && ((program !== "declare" && program !== "typeset") || isGlobal)) return;
+    for (const word of args) {
+      const [, name, operator] = /^([A-Za-z_]\w*)(\+?=|$)/.exec(word.text) ?? [];
+      if (name === undefined) continue;
+      scope.locals.add(name);
+      if (operator === "") assign(scope, name, literal(""));
+    }
+  }
+
   function forgetUnseen({ program, args }: Invocation, command: Simple, scope: Scope) {
     if (program === "source" || program === ".") {
       const names = setBySourcing(args[0], scope.variables.keys());
@@ -252,7 +302,7 @@ function readOnce(
     if (program === "printf" && args[0]?.text === "-v" && args[1]) forget(scope, args[1].text);
     for (const word of command.words) {
       if (!word.isDynamic) continue;
-      for (const [, name] of word.text.matchAll(ASSIGNED_BY_EXPANSION)) forget(scope, name!);
+      for (const [, name] of word.text.matchAll(ASSIGNED_BY_EXPANSION)) mayStillBe(scope, name!);
     }
   }
 
@@ -280,9 +330,11 @@ function readOnce(
     const around = [...peeled.around, ...texts(carrier)];
     const prefix = [...peeled.prefix, ...carrier];
     const isNested = inside.isNested || logsIn(program);
+    const isAway = isNested || peeled.isSudo;
     const child = { ...inside, around, prefix, isNested };
     if (program === "eval") return runEval(script, { args, child, scope, depth });
-    if (!isFilled) forgetUnexported(child, { isAway: isNested || peeled.isSudo });
+    child.hasUnseen ||= isAway;
+    if (!isFilled) forgetUnexported(child, { isAway });
     child.functions = new Map();
     runScript(script, child, depth + 1);
   }
@@ -305,7 +357,7 @@ function readOnce(
     functions: new Map(),
     history: [],
     isGone: false,
-    hasUnseen: isUsedShell,
+    hasUnseen: isUsedShell || onMachine || isElsewhere,
     isInTrap: false,
     loops: 0,
     prefix: [],
@@ -316,6 +368,12 @@ function readOnce(
   };
   if (isKeptShell || mayChangeTmpdir(text)) distrustTmpdir(start.variables);
   runScript(text, start, 0);
-  for (const trap of traps) runTrap(trap, start);
+  for (let trapAt = 0, definedAt = 0; trapAt < traps.length || definedAt < defined.length;) {
+    if (trapAt < traps.length) runTrap(traps[trapAt++]!, start);
+    else {
+      const { body, scope, depth } = defined[definedAt++]!;
+      if (!called.has(body)) walkCommand(body, scope, reader(depth));
+    }
+  }
   return { invocations, unreadable };
 }

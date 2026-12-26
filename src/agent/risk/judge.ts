@@ -11,13 +11,14 @@ import {
   areBroughtBack,
   followed,
   type Folders,
+  isEitherWay,
   isInside,
   isSink,
   placesOf,
   toolPath,
 } from "~/agent/risk/place.ts";
 import { foldersOutside } from "~/agent/risk/outside.ts";
-import { RISKY_WORD, type Rule, RULES, unreadableSays } from "~/agent/risk/rules.ts";
+import { brokenReading, RISKY_WORD, type Rule, RULES, unreadableSays } from "~/agent/risk/rules.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { operands } from "~/agent/risk/words.ts";
 import { copyOf, replacedBy } from "~/agent/risk/written.ts";
@@ -55,8 +56,12 @@ function createdBy(invocation: Invocation) {
   const copy = program === "cp" ? copyOf(invocation) : undefined;
   const touched = program === "touch" ? operands(args) : [];
   const words = [...outputs, ...replacedBy(invocation), ...touched, ...(copy ? [copy.into] : [])];
-  const pathsOf = (named: Word[]) => placesOf(named, invocation).map((target) => followed(target.path));
-  const replaced = program === "mv" ? pathsOf(replacedBy(invocation)) : replacedPaths(invocation);
+  const pathsOf = (named: Word[]) => {
+    const certain = named.filter((word) => !isEitherWay(word, invocation.variables));
+    return placesOf(certain, invocation).map((target) => followed(target.path));
+  };
+  const isOpen = replacedBy(invocation).some((word) => isEitherWay(word, invocation.variables));
+  const replaced = isOpen ? [] : program === "mv" ? pathsOf(replacedBy(invocation)) : replacedPaths(invocation);
   return [
     ...containersStartedBy(invocation),
     ...pathsOf(words).filter((path) => !existsSync(path) && !isSink(path)),
@@ -65,6 +70,14 @@ function createdBy(invocation: Invocation) {
 }
 
 export async function judgeCommand(command: string, folders: Place, at?: At): Promise<Judged> {
+  try {
+    return await judgeRead(command, folders, at);
+  } catch {
+    return { findings: [brokenReading()], creates: [] };
+  }
+}
+
+async function judgeRead(command: string, folders: Place, at?: At): Promise<Judged> {
   const from = !at ? folders.cwd : at.kind === "known" ? at.folder : undefined;
   const isElsewhere = at?.kind === "elsewhere";
   const { invocations, unreadable } = readInvocations(command, from, { isElsewhere, isKeptShell: at !== undefined });

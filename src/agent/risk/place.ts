@@ -133,11 +133,19 @@ function afterSubstitution(text: string) {
 }
 
 const PRINTS_NOTHING = new Set(["cd", "true", "false", ":", "exit", "return"]);
+const SILENT_WITH_AN_ARGUMENT = new Set(["umask"]);
 const BEFORE_A_PROGRAM = /^([A-Za-z_]\w*=.*|if|then|else|fi|\{|\}|!)$/s;
 
 function makesFresh({ inner }: Word) {
-  const programs = inner.flatMap(({ words }) => words.find((word) => !BEFORE_A_PROGRAM.test(word.text))?.text ?? []);
-  return programs.includes("mktemp") && programs.every((name) => name === "mktemp" || PRINTS_NOTHING.has(name));
+  const programs = inner.flatMap(({ words }) => {
+    const at = words.findIndex((word) => !BEFORE_A_PROGRAM.test(word.text));
+    return at < 0 ? [] : [{ name: words[at]!.text, hasArgument: words.length > at + 1 }];
+  });
+  const isSilent = ({ name, hasArgument }: (typeof programs)[number]) =>
+    PRINTS_NOTHING.has(name) || (hasArgument && SILENT_WITH_AN_ARGUMENT.has(name));
+  return (
+    programs.some(({ name }) => name === "mktemp") && programs.every((one) => one.name === "mktemp" || isSilent(one))
+  );
 }
 
 function isFresh(word: Word) {
@@ -166,14 +174,41 @@ export function startsAtLostFolder(word: Word, variables: ReadonlyMap<string, Wo
 
 const isAlone = (text: string) => /^\$([A-Za-z_]\w*|\{[A-Za-z_]\w*(:?\?[^}]*|:?-)?\})$/.test(text);
 
+const leading = (word: Word, variables: ReadonlyMap<string, Word>) => {
+  const name = /^\$\{?([A-Za-z_]\w*)/.exec(word.text)?.[1];
+  const value = name === undefined ? undefined : variables.get(name);
+  return value && { name: name!, value };
+};
+
+export const isEitherWay = (word: Word, variables: ReadonlyMap<string, Word>) =>
+  Boolean(leading(word, variables)?.value.could);
+
+export function mayVanish(word: Word, variables: ReadonlyMap<string, Word>) {
+  const value = leading(word, variables)?.value;
+  const isEmptyOnSomeWay = value?.could?.mayBeEmpty || (value && !value.isDynamic && value.text === "");
+  return Boolean(word.isSplit && isAlone(word.text) && isEmptyOnSomeWay);
+}
+
+export function targetsOf(word: Word, cwd: string | undefined, variables: ReadonlyMap<string, Word>): Target[] {
+  const found = leading(word, variables);
+  const could = found?.value.could;
+  const isNothing = found && !found.value.isDynamic && found.value.text === "" && isAlone(word.text);
+  if (isNothing) return [];
+  if (!could) return [targetOf(word, cwd, variables)];
+  const unknown: Target = { kind: "unknown", word };
+  if (word.isSplit && variables.has("IFS")) return [unknown];
+  const targets = could.values.map((value) => {
+    const isBroken = word.isSplit && !value.isDynamic && /\s/.test(value.text);
+    return isBroken ? unknown : targetOf(word, cwd, new Map(variables).set(found!.name, value));
+  });
+  const isOpen = !could.isComplete || could.isTooMany || (could.mayBeEmpty && !isAlone(word.text));
+  return isOpen ? [...targets, unknown] : targets;
+}
+
 export function targetOf(word: Word, cwd: string | undefined, variables: ReadonlyMap<string, Word>): Target {
   const name = /^\$\{?([A-Za-z_]\w*)/.exec(word.text)?.[1];
   const whole = /^\$(\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)/.exec(word.text)?.[0];
   const value = name === undefined ? undefined : variables.get(name);
-  const safe = value?.orEmpty;
-  if (safe && isAlone(word.text) && !(word.isSplit && !safe.isDynamic && /\s/.test(safe.text))) {
-    return targetOf(safe, cwd, variables);
-  }
   if (value && isBelowFresh(word.text, name!, value)) return { kind: "scratch" };
   if (name === "TMPDIR") {
     return !value && isInTmpdir(word.text) ? { kind: "scratch" } : { kind: "unknown", word };
@@ -214,16 +249,17 @@ function withOwnTmpdir(word: Word, variables: ReadonlyMap<string, Word>) {
 
 export const placesOf = (words: Word[], { cwd, variables }: Cwd) =>
   words
-    .map((one) => {
+    .flatMap((one) => {
       const written = withOwnTmpdir(one, variables);
-      return targetOf(written.word, cwd, written.variables);
+      return targetsOf(written.word, cwd, written.variables);
     })
     .filter((target) => target.kind === "path");
 
 export function isFreeRemotely(word: Word, { cwd, variables, onMachine }: Cwd & { onMachine: boolean }) {
-  const target = targetOf(word, cwd?.startsWith(START_FOLDER) ? undefined : cwd, variables);
-  if (target.kind === "scratch") return true;
-  return target.kind === "path" && isScratchThere(resolve(target.written), { onMachine });
+  return targetsOf(word, cwd?.startsWith(START_FOLDER) ? undefined : cwd, variables).every(
+    (target) =>
+      target.kind === "scratch" || (target.kind === "path" && isScratchThere(resolve(target.written), { onMachine })),
+  );
 }
 
 const linkAt = (path: string) => {

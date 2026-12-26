@@ -59,9 +59,10 @@ export function splitWord(word: Word, variables: ReadonlyMap<string, Word>): Wor
     return value && !value.isDynamic ? value.text : undefined;
   };
   const names = [...word.text.matchAll(/\$\{?([A-Za-z_]\w*)/g)].map((found) => found[1]!);
+  if (variables.has("IFS") && names.some((name) => variables.has(name))) return [UNSPLITTABLE];
   if (!names.some((name) => /\s/.test(plain(name) ?? ""))) return [word];
   const filled = word.text.replace(EXPANSION, (written, braced, bare) => plain(braced ?? bare) ?? written);
-  if (variables.has("IFS") || filled.includes("$")) return [UNSPLITTABLE];
+  if (filled.includes("$")) return [UNSPLITTABLE];
   return filled
     .split(/\s+/)
     .filter(Boolean)

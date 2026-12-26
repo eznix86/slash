@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { judge } from "~/agent/risk/judge.ts";
+import { productionFindings } from "~/agent/risk/machines.ts";
 import type { Workspace } from "~/agent/risk/finding.ts";
 import { addressBook, isProduction, productionReach } from "~/machines/production.ts";
 import { found, lookBody } from "~/machines/scripts.ts";
@@ -414,4 +415,10 @@ test("a lookup that failed or came too late is asked again", async () => {
   expect(await addressesOf("flaky")).toEqual([]);
   expect(await addressesOf("flaky")).toEqual(["192.0.2.1"]);
   expect(await addressesOf("flaky")).toEqual(["192.0.2.1"]);
+});
+
+test("a command that breaks the reader is not taken to stay away from production", async () => {
+  const command = `${"echo $(".repeat(20000)}ls${")".repeat(20000)}`;
+  const findings = await productionFindings(command, async () => ({ kind: "elsewhere" }));
+  expect(findings.map((finding) => finding.rule)).toEqual(["unreadable"]);
 });

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { resolve } from "node:path";
 import { FRESH_FOLDER, plainIn, startsAtLostFolder, targetOf } from "~/agent/risk/place.ts";
 import type { Command } from "~/agent/risk/flow.ts";
-import type { Word } from "~/agent/risk/shell.ts";
+import type { Could, Word } from "~/agent/risk/shell.ts";
 import { has, literal } from "~/agent/risk/words.ts";
 
 export type Change =
@@ -63,16 +63,37 @@ export const keepsAssignments = (program: string) =>
 
 type Here = { variables: ReadonlyMap<string, Word>; cwd: string | undefined; isThere: boolean };
 
+const REFERENCE = /\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g;
+const PRINTED_FOLDER = /^\$\(pwd\)(?=\/|$)/;
+
 export function assignedValue(word: Word, { variables, cwd, isThere }: Here): Word {
   const value = { ...word, text: word.text.slice(word.text.indexOf("=") + 1) };
-  if (isThere || value.inner.length > 0) return value;
-  const text = value.text.replace(OWN_FOLDER, (written, tilde, pwd) => {
+  if (isThere) return value;
+  const [, braced, bare, suffix = ""] = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))(\/[^$]*)?$/.exec(value.text) ?? [];
+  const could = value.isDynamic ? variables.get(braced ?? bare ?? "")?.could : undefined;
+  if (could) return withSuffix(value.text, could, suffix);
+  const printed = cwd === undefined ? value.text : value.text.replace(PRINTED_FOLDER, () => cwd);
+  if (value.inner.length > 0 && (printed === value.text || value.inner.length > 1)) return value;
+  const owned = printed.replace(OWN_FOLDER, (written, tilde, pwd) => {
     if (tilde ? !word.isTilde : !value.isDynamic) return written;
     const name = pwd ? "PWD" : "HOME";
     const own = variables.has(name) ? plainIn(variables, name) : pwd ? cwd : homedir();
     return own ?? written;
   });
-  return text === value.text || text.includes("$") ? value : { ...value, text, isDynamic: false };
+  const text = value.isDynamic
+    ? owned.replace(REFERENCE, (written, one, other) => plainIn(variables, one ?? other) ?? written)
+    : owned;
+  return text === value.text || text.includes("$") ? value : { ...value, text, isDynamic: false, inner: [] };
+}
+
+function withSuffix(text: string, could: Could, suffix: string): Word {
+  const unknown = { ...literal(text), isDynamic: true };
+  if (suffix === "") return { ...unknown, could };
+  const values = could.values.map((value) =>
+    value.isDynamic ? unknown : { ...value, text: `${value.text}${suffix}` },
+  );
+  const bare = could.mayBeEmpty ? [literal(suffix)] : [];
+  return { ...unknown, could: { ...could, values: [...values, ...bare], mayBeEmpty: false } };
 }
 
 export function exported(program: string, args: Word[], here: Here): [string, Word][] {
@@ -106,8 +127,43 @@ export function assign(scope: Scope, name: string, value: Word) {
 
 export const forget = (scope: Scope, name: string) => assign(scope, name, unsure(name));
 
+const MOST_VALUES = 4;
+
+function possible(name: string, value: Word | undefined, { hasUnseen }: { hasUnseen: boolean }): Could {
+  const could = { values: [], mayBeEmpty: false, isComplete: true, isTooMany: false };
+  if (!value) {
+    const isNever = !hasUnseen && process.env[name] === undefined;
+    return { ...could, mayBeEmpty: isNever, isComplete: isNever };
+  }
+  if (value.could) return value.could;
+  if (!value.isDynamic && value.text === "") return { ...could, mayBeEmpty: true };
+  if (value.isDynamic && value.text === `$${name}`) return { ...could, isComplete: false };
+  return { ...could, values: [value] };
+}
+
+function oneOf(name: string, ways: Could[]): Word {
+  const values: Word[] = [];
+  for (const value of ways.flatMap((way) => way.values)) {
+    if (!values.some((other) => isSameValue(other, value))) values.push(value);
+  }
+  const could = {
+    values: values.slice(0, MOST_VALUES),
+    mayBeEmpty: ways.some((way) => way.mayBeEmpty),
+    isComplete: ways.every((way) => way.isComplete),
+    isTooMany: values.length > MOST_VALUES || ways.some((way) => way.isTooMany),
+  };
+  return { ...unsure(name), could };
+}
+
+export function lost(name: string, value: Word | undefined) {
+  const before = value && possible(name, value, { hasUnseen: true });
+  return before?.values.length ? oneOf(name, [{ ...before, isComplete: false }]) : unsure(name);
+}
+
+export const mayStillBe = (scope: Scope, name: string) => assign(scope, name, lost(name, scope.variables.get(name)));
+
 export function forgetAll(scope: Scope) {
-  for (const name of scope.variables.keys()) scope.variables.set(name, unsure(name));
+  for (const [name, value] of scope.variables) scope.variables.set(name, lost(name, value));
   scope.hasUnseen = true;
   scope.history.push({ kind: "all" });
 }
@@ -155,16 +211,26 @@ const isSameValue = (one: Word | undefined, other: Word | undefined): boolean =>
     one.text === other.text &&
     one.isDynamic === other.isDynamic &&
     one.isPattern === other.isPattern &&
-    isSameValue(one.orEmpty, other.orEmpty));
+    isSameCould(one.could, other.could));
 
-export function agreed(name: string, values: (Word | undefined)[], { hasUnseen }: { hasUnseen: boolean }) {
+function isSameCould(one: Could | undefined, other: Could | undefined) {
+  if (!one || !other) return one === other;
+  return (
+    one.mayBeEmpty === other.mayBeEmpty &&
+    one.isComplete === other.isComplete &&
+    one.isTooMany === other.isTooMany &&
+    one.values.length === other.values.length &&
+    one.values.every((value, at) => isSameValue(value, other.values[at]))
+  );
+}
+
+export function agreed(name: string, values: (Word | undefined)[], seen: { hasUnseen: boolean }) {
   const [first] = values;
   if (values.every((value) => isSameValue(value, first))) return first!;
-  const isEmptyElsewhere = !hasUnseen && process.env[name] === undefined;
-  const set = values.flatMap((value) => (value ? [value.orEmpty ?? value] : []));
-  const mayBeEmpty = values.some((value) => !value || value.orEmpty);
-  const isOneValue = set.every((value) => isSameValue(value, set[0]));
-  return isEmptyElsewhere && mayBeEmpty && isOneValue ? { ...unsure(name), orEmpty: set[0]! } : unsure(name);
+  return oneOf(
+    name,
+    values.map((value) => possible(name, value, seen)),
+  );
 }
 
 export function join(into: Scope, ways: Scope[]) {
@@ -225,6 +291,33 @@ export function moved(scope: Scope, target: Word | undefined, { folders, isLogic
 }
 
 export function changeFolder(scope: Scope, program: string, args: Word[], folders: ReadonlySet<string> | undefined) {
+  const target = args.find((word) => !word.text.startsWith("-"));
+  const could = program === "popd" || !target ? undefined : expanded(target, scope.variables).could;
+  if (could) toOneOf(scope, { program, args, folders, could, target: target! });
+  else fromEvery(scope, program, args, folders);
+  for (const folder of foldersOf(scope)) scope.history.push({ kind: "folder", folder });
+}
+
+type Choice = { program: string; args: Word[]; folders: ReadonlySet<string> | undefined; could: Could; target: Word };
+
+function toOneOf(scope: Scope, { program, args, folders, could, target }: Choice) {
+  const name = /[A-Za-z_]\w*/.exec(target.text)![0];
+  const home = plainIn(scope.variables, "HOME") ?? homedir();
+  const ways = foldersOf(scope).flatMap((cwd) => {
+    const reached = could.values.map((value) => {
+      const way = { ...scope, cwd, variables: new Map(scope.variables).set(name, value) };
+      changeOne(way, program, args, folders);
+      return way.cwd ?? (value.isDynamic ? undefined : cwd);
+    });
+    if (could.mayBeEmpty) reached.push(cwd, ...(target.isSplit ? [home] : []));
+    if (!could.isComplete || could.isTooMany) reached.push(undefined);
+    return reached;
+  });
+  scope.previous = scope.cwd;
+  setFolders(scope, ways);
+}
+
+function fromEvery(scope: Scope, program: string, args: Word[], folders: ReadonlySet<string> | undefined) {
   const elsewhere = scope.alsoIn.map((cwd) => {
     const way = { ...scope, cwd };
     changeOne(way, program, args, folders);
@@ -232,23 +325,13 @@ export function changeFolder(scope: Scope, program: string, args: Word[], folder
   });
   const from = scope.cwd;
   changeOne(scope, program, args, folders);
-  const stayed = whenEmpty(scope, program, args, from);
-  if (elsewhere.length > 0 || stayed.length > 0) {
-    const ways = [{ from, to: scope.cwd }, ...elsewhere, ...stayed];
-    const isAnyThere = ways.some((way) => way.to !== undefined);
-    setFolders(
-      scope,
-      ways.map((way) => way.to ?? (isAnyThere ? way.from : undefined)),
-    );
-  }
-  for (const folder of foldersOf(scope)) scope.history.push({ kind: "folder", folder });
-}
-
-function whenEmpty(scope: Scope, program: string, args: Word[], from: string | undefined) {
-  const target = args.find((word) => !word.text.startsWith("-"));
-  if (program === "popd" || !target || !expanded(target, scope.variables).orEmpty) return [];
-  const home = target.isSplit ? [{ from, to: plainIn(scope.variables, "HOME") ?? homedir() }] : [];
-  return [{ from, to: from }, ...home];
+  if (elsewhere.length === 0) return;
+  const ways = [{ from, to: scope.cwd }, ...elsewhere];
+  const isAnyThere = ways.some((way) => way.to !== undefined);
+  setFolders(
+    scope,
+    ways.map((way) => way.to ?? (isAnyThere ? way.from : undefined)),
+  );
 }
 
 function changeOne(scope: Scope, program: string, args: Word[], folders: ReadonlySet<string> | undefined) {

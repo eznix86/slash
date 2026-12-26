@@ -42,9 +42,13 @@ function tokensOf(commands: Simple[]) {
   return tokens;
 }
 
-export function parse(commands: Simple[]): List {
+const MOST_NESTED = 100;
+
+export function parse(commands: Simple[]) {
   const tokens = tokensOf(commands);
   let at = 0;
+  let nesting = 0;
+  let isTooDeep = false;
 
   const isNext = (...texts: string[]) => {
     const token = tokens[at];
@@ -85,6 +89,18 @@ export function parse(commands: Simple[]): List {
   }
 
   function command(): Command {
+    if (nesting >= MOST_NESTED) {
+      isTooDeep = true;
+      const token = tokens[at++];
+      return token?.kind === "simple" ? { kind: "simple", simple: token.simple } : { kind: "group", body: [] };
+    }
+    nesting++;
+    const found = nested();
+    nesting--;
+    return found;
+  }
+
+  function nested(): Command {
     const token = tokens[at];
     if (!token) return { kind: "group", body: [] };
     if (token.kind === "simple") {
@@ -101,6 +117,7 @@ export function parse(commands: Simple[]): List {
     at++;
     switch (token.text) {
       case "!":
+        while (take("!"));
         return command();
       case "{":
         return redirected({ kind: "group", body: closed("}") });
@@ -166,46 +183,61 @@ export function parse(commands: Simple[]): List {
     return redirected({ kind: "loop", condition, body });
   }
 
+  function isCatchAll(from: number) {
+    let isStar = false;
+    for (let ahead = from; ahead < tokens.length; ahead++) {
+      const token = tokens[ahead]!;
+      if (token.kind === "simple") {
+        const [word] = token.simple.words;
+        isStar ||= word?.text === "*" && word.isPattern;
+      } else if (token.kind !== "operator" || !["(", "|", "\n"].includes(token.text)) {
+        return isStar && token.kind === "operator" && token.text === ")";
+      }
+    }
+    return false;
+  }
+
   function chosen(head: Simple): Command {
     const branches: List[] = [];
-    let hasDefault = false;
+    const first = head.words.length > 3 ? head.words.at(-1) : undefined;
+    let hasDefault = first?.text === "*" && first.isPattern;
     while (at < tokens.length && !take("esac")) {
       if (take(";", "\n", ";;")) continue;
-      const branch = list(";;", "esac");
-      hasDefault ||= branch.some(({ pipeline }) =>
-        pipeline.some((one) => one.kind === "simple" && one.simple.words.at(-1)?.text === "*"),
-      );
-      branches.push(branch);
+      hasDefault ||= isCatchAll(at);
+      branches.push(list(";;", "esac"));
     }
     return redirected({ kind: "case", head: { kind: "simple", simple: head }, branches, hasDefault });
   }
 
-  return list();
+  return { list: list(), isTooDeep };
 }
 
-export type Run = (simple: Simple, scope: Scope) => void;
+export type Reader = {
+  run: (simple: Simple, scope: Scope) => void;
+  define: (body: Command, scope: Scope) => void;
+};
 
 const DEEPEST_REPEATED_LOOP = 3;
 
-export function walk(list: List, scope: Scope, run: Run) {
+export function walk(list: List, scope: Scope, reader: Reader) {
   for (let from = 0; from < list.length;) {
     let to = from;
     while (to < list.length - 1 && (list[to]!.then === "&&" || list[to]!.then === "||")) to++;
     const chain = list.slice(from, to + 1);
-    walkChain(chain, chain.at(-1)!.then === "&" ? fork(scope) : scope, run);
+    walkChain(chain, chain.at(-1)!.then === "&" ? fork(scope) : scope, reader);
     from = to + 1;
   }
 }
 
-function walkChain([first, ...others]: List, scope: Scope, run: Run) {
-  walkPipeline(first!.pipeline, scope, run);
+function walkChain([first, ...others]: List, scope: Scope, reader: Reader) {
+  walkPipeline(first!.pipeline, scope, reader);
   if (others.length === 0) return;
   let succeeded = fork(scope);
   let failed = fork(scope);
   let joint = first!.then;
   for (const { pipeline, then } of others) {
     const next = fork(joint === "&&" ? succeeded : failed);
-    walkPipeline(pipeline, next, run);
+    walkPipeline(pipeline, next, reader);
     if (joint === "&&") {
       succeeded = next;
       join(failed, [failed, next]);
@@ -218,57 +250,57 @@ function walkChain([first, ...others]: List, scope: Scope, run: Run) {
   join(scope, [succeeded, failed]);
 }
 
-function walkPipeline(pipeline: Command[], scope: Scope, run: Run) {
-  if (pipeline.length === 1) return walkCommand(pipeline[0]!, scope, run);
-  for (const command of pipeline) walkCommand(command, fork(scope), run);
+function walkPipeline(pipeline: Command[], scope: Scope, reader: Reader) {
+  if (pipeline.length === 1) return walkCommand(pipeline[0]!, scope, reader);
+  for (const command of pipeline) walkCommand(command, fork(scope), reader);
 }
 
-export function walkCommand(command: Command, scope: Scope, run: Run): void {
+export function walkCommand(command: Command, scope: Scope, reader: Reader): void {
   switch (command.kind) {
     case "simple":
-      return run(command.simple, scope);
+      return reader.run(command.simple, scope);
     case "group":
-      return walk(command.body, scope, run);
+      return walk(command.body, scope, reader);
     case "subshell":
-      return walk(command.body, fork(scope), run);
+      return walk(command.body, fork(scope), reader);
     case "function":
       scope.functions.set(command.name, command.body);
-      return walkCommand(command.body, fork(scope), run);
+      return reader.define(command.body, fork(scope));
     case "array":
       return forget(scope, command.name);
     case "if": {
       const ends = command.branches.map(({ condition, body }) => {
-        walk(condition, scope, run);
+        walk(condition, scope, reader);
         const taken = fork(scope);
-        walk(body, taken, run);
+        walk(body, taken, reader);
         return taken;
       });
-      walk(command.otherwise, scope, run);
+      walk(command.otherwise, scope, reader);
       return join(scope, [...ends, scope]);
     }
     case "case": {
-      walkCommand(command.head, scope, run);
+      walkCommand(command.head, scope, reader);
       const ends = command.branches.map((branch) => {
         const taken = fork(scope);
-        walk(branch, taken, run);
+        walk(branch, taken, reader);
         return taken;
       });
       return join(scope, command.hasDefault ? ends : [...ends, scope]);
     }
     case "loop":
-      return walkLoop(command, scope, run);
+      return walkLoop(command, scope, reader);
     default:
       return command satisfies never;
   }
 }
 
-function walkLoop({ condition, body }: { condition: List; body: List }, scope: Scope, run: Run) {
-  walk(condition, scope, run);
+function walkLoop({ condition, body }: { condition: List; body: List }, scope: Scope, reader: Reader) {
+  walk(condition, scope, reader);
   const before = fork(scope);
   const once = () => {
     const pass = fork(scope);
     pass.loops++;
-    walk(body, pass, run);
+    walk(body, pass, reader);
     join(scope, [pass, scope]);
   };
   once();

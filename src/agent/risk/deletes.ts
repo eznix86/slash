@@ -8,7 +8,8 @@ import {
   isInside,
   isRegeneratedName,
   loses,
-  targetOf,
+  mayVanish,
+  targetsOf,
 } from "~/agent/risk/place.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import {
@@ -26,7 +27,7 @@ import {
 async function anyLost(words: Word[], invocation: Invocation, folders: Folders) {
   const { cwd, variables, isRemote, moved } = invocation;
   if (isRemote) return words.some((word) => !isFreeRemotely(word, invocation));
-  const targets = words.map((word) => targetOf(word, cwd, variables));
+  const targets = words.flatMap((word) => targetsOf(word, cwd, variables));
   const isMovedHere = targets.some((target) => target.kind === "path" && moved.has(target.path));
   return isMovedHere || loses(targets, folders);
 }
@@ -48,10 +49,12 @@ async function findDeletes(invocation: Invocation, folders: Folders) {
     names.length > 0 &&
     !has(args, "-o", "-or", "!", "-not") &&
     names.every((name) => JUNK_PATTERN.test(name) || isRegeneratedName(name));
-  const isHere = roots.every((root) => {
-    const target = targetOf(root, cwd, variables);
-    return target.kind === "scratch" || (target.kind === "path" && isInside(followed(target.path), folders));
-  });
+  if (roots.some((root) => mayVanish(root, variables))) return true;
+  const isHere = roots
+    .flatMap((root) => targetsOf(root, cwd, variables))
+    .every(
+      (target) => target.kind === "scratch" || (target.kind === "path" && isInside(followed(target.path), folders)),
+    );
   if (isJunk && isHere && !isRemote) return false;
   return anyLost(roots, invocation, folders);
 }
@@ -90,7 +93,7 @@ export async function deletions(invocation: Invocation, folders: Folders) {
     const into = operands(args).at(-1);
     if (!into) return false;
     if (isRemote || /^[\w.@-]+:/.test(into.text)) return true;
-    return loses([targetOf(into, cwd, variables)], folders);
+    return mayVanish(into, variables) || loses(targetsOf(into, cwd, variables), folders);
   }
   return DELETING_CODE.test(codeOf(invocation));
 }

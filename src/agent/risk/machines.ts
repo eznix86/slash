@@ -4,7 +4,7 @@ import { grantFor } from "~/agent/risk/grant.ts";
 import { fromEveryFolder, type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { globally } from "~/agent/risk/outside.ts";
 import { isFreeRemotely, isScratchThere, isUnder, START_FOLDER, targetOf } from "~/agent/risk/place.ts";
-import { type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
+import { brokenReading, type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { hostNamesIn, logsIn, operandsOf, portIn, sshCall } from "~/agent/risk/ssh.ts";
 import { has, hasLetter, literal, valueOf } from "~/agent/risk/words.ts";
@@ -79,7 +79,15 @@ export async function reachingProduction(invocation: Invocation, reach: Producti
   return found;
 }
 
-export async function productionFindings(command: string, reach: ProductionReach) {
+export async function productionFindings(command: string, reach: ProductionReach): Promise<Finding[]> {
+  try {
+    return await reachedBy(command, reach);
+  } catch {
+    return [brokenReading()];
+  }
+}
+
+async function reachedBy(command: string, reach: ProductionReach) {
   const found: Finding[] = [];
   for (const invocation of readInvocations(command, START_FOLDER).invocations) {
     found.push(...(await reachingProduction(invocation, reach)));
@@ -176,7 +184,15 @@ const onThatMachine = ({ host, folder = "" }: Machine, ...what: string[]) =>
 
 type OnMachine = Place & { machine: Machine };
 
-async function ofCommand(command: string, { machine, reach, workspace }: OnMachine): Promise<Judged> {
+async function ofCommand(command: string, place: OnMachine): Promise<Judged> {
+  try {
+    return await ofReadCommand(command, place);
+  } catch {
+    return { findings: [brokenReading()], creates: [] };
+  }
+}
+
+async function ofReadCommand(command: string, { machine, reach, workspace }: OnMachine): Promise<Judged> {
   const cwd = workspace?.folder ?? START_FOLDER;
   const { invocations, unreadable } = readInvocations(command, cwd, { onMachine: true });
   const found = new Map<string, Finding>();

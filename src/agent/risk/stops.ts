@@ -21,7 +21,10 @@ export function stops(invocation: Invocation, { made }: Folders) {
       const name = /^\$\{?([A-Za-z_]\w*)\}?$/.exec(text)?.[1];
       const value = name === undefined ? undefined : variables.get(name);
       if (/^%|^\$[!$]$|^\$\(jobs -pr?\)$/.test(text) || (isInTrap && text === "0")) return true;
-      return (value?.orEmpty ?? value)?.text === "$!";
+      const could = value?.could;
+      if (!could) return value?.text === "$!";
+      const isKnown = could.isComplete && !could.isTooMany && could.values.length > 0;
+      return isKnown && could.values.every((one) => one.text === "$!");
     };
     const targets = words[0]?.startsWith("-") ? words.slice(words[0] === "-s" ? 2 : 1) : words;
     return targets.some((target) => !own(target));

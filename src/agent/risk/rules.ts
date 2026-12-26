@@ -32,5 +32,10 @@ export const RULES = {
 
 export const unreadableSays = (cause: string) => `cannot be read for sure (${cause}), and looks risky`;
 
+export const brokenReading = () => ({
+  rule: "unreadable" as const,
+  says: unreadableSays("it broke the reader"),
+});
+
 export const RISKY_WORD =
   /\b(rm|rmdir|push|sudo|kill|pkill|reset|clean|deploy|publish|release|delete|destroy|apply|drop|shred)\b/i;

@@ -15,6 +15,7 @@ import { afterFlags, literal, programOf, texts } from "~/agent/risk/words.ts";
 export type Peeled = Scope & {
   words: Word[];
   passed: string[];
+  cleared: "all" | string[];
   scripts: string[];
   folders: ReadonlySet<string> | undefined;
 };
@@ -71,7 +72,7 @@ const PREFIXES = [
 ];
 
 export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string> | undefined): Peeled {
-  const peeled: Peeled = { ...scope, words: [...command.words], passed: [], scripts: [], folders };
+  const peeled: Peeled = { ...scope, words: [...command.words], passed: [], cleared: [], scripts: [], folders };
   const assigned = new Map<string, Word>();
   const { words } = peeled;
   while (words[0]) {
@@ -90,7 +91,7 @@ export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string>
       const [, name] = ASSIGNMENT.exec(first.text)!;
       const here = {
         variables: new Map([...scope.variables, ...assigned]),
-        cwd: peeled.cwd,
+        cwd: peeled.alsoIn.length > 0 ? undefined : peeled.cwd,
         isThere: folders === undefined || peeled.isNested,
       };
       assigned.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : assignedValue(first, here));
@@ -144,7 +145,11 @@ function unwrap(peeled: Peeled) {
     }
     if (program === "env" && /^(-|-[A-Za-z]*i[A-Za-z]*|--ignore-environment)$/.test(text)) {
       distrustTmpdir(peeled.variables);
+      peeled.cleared = "all";
     }
+    const unset = program === "env" ? /^(?:-u|--unset=?)(.*)$/.exec(text) : null;
+    const removed = unset && (unset[1] || words[0]?.text);
+    if (removed && peeled.cleared !== "all") peeled.cleared = [...peeled.cleared, removed];
     if (program === "env" && text === "-S") peeled.scripts.push(words[0]?.text ?? "");
     if ((program === "env" && text === "-S") || valued.includes(text)) strip(peeled, 1);
   }
