@@ -169,6 +169,7 @@ Unclear means a word, a target or a method that can be read in more than one way
 - Ask before you act: one short question, the options you see, your recommendation first. Wait for my answer.
 - Do what I named. If another way is better, say so and ask. Do not switch on your own.
 - Do not resolve the doubt by searching and then treating what you found as my answer.
+- When my answer will hold for later work in every project, offer to add it as a rule to this file, the global AGENTS.md. Show the exact line, and write it after my yes. A new rule replaces the one it changes.
 
 # Answers
 
@@ -279,6 +280,23 @@ Plan the whole list of open work, not only the next task. For each part, name th
 - A new job gets a new worker.
 
 When a worker returns, read the diff and check one result yourself before you report it. One worker then fixes what the review found. If a subagent fails twice, do the task yourself and say why in one line.
+
+# Open questions
+
+These rules are not settled yet. They make this file complete over time.
+
+- When a task needs one of them, ask me that question once, with the options you see and your recommendation first.
+- Then update this file, the global AGENTS.md, at once: write my answer as a short rule in the section where it belongs, and delete the question here. After the last question, delete this whole section.
+- Offer only models that I have connected. `slash models` lists them. The list can be long, so filter it, such as `slash models | grep -iE 'haiku|mini|flash'`.
+- Ask only what the task needs now. In a background job or a subagent, use your recommendation, leave the question here and name it in the report.
+
+Questions:
+
+- Delegation: which small model reads web pages, searches and summarizes?
+- Delegation: which model does the work of a `worker`?
+- Delegation: which model reviews?
+- Releases: do you commit finished work on your own, or only when I ask?
+- Servers and clusters: which command reaches my clusters, plain `kubectl` or a wrapper?
 TEXT
   say "Wrote $file. It goes with every request, so change it to fit you."
 }
