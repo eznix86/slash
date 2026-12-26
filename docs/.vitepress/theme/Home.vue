@@ -26,6 +26,9 @@ const docs = (page = "index") => {
       <p class="note">
         Status: release candidate, see <a :href="`${REPOSITORY}/releases`">releases</a>. For macOS and Linux.
       </p>
+      <p class="note">
+        Uses your own subscription or API key, or Ollama. See <a :href="docs('providers')">providers</a>.
+      </p>
       <p class="note">To include release candidates, end the line with <code>| PRERELEASE=true sh</code>.</p>
       <p class="note">
         <a :href="docs()">Quick start</a> · <a :href="docs('installation#install-script')">What the script changes</a>
