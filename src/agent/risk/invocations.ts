@@ -1,7 +1,19 @@
 import { basename } from "node:path";
 import { executed, inContainer, onEachRoot, scriptIn } from "~/agent/risk/inner-scripts.ts";
 import { targetOf } from "~/agent/risk/place.ts";
-import { changeFolder, expanded, fork, moved, reassigned, type Scope, unsure } from "~/agent/risk/scope.ts";
+import {
+  changeFolder,
+  distrustTmpdir,
+  expanded,
+  fork,
+  keepsAssignments,
+  mayChangeTmpdir,
+  mayChangeUnseen,
+  moved,
+  reassigned,
+  type Scope,
+  unsure,
+} from "~/agent/risk/scope.ts";
 import { readScript, type Simple, type Word } from "~/agent/risk/shell.ts";
 import { logsIn } from "~/agent/risk/ssh.ts";
 import { type Peeled, peel } from "~/agent/risk/unwrap.ts";
@@ -53,7 +65,7 @@ const isSetting = (program: string, args: Word[]) => {
 export function readInvocations(
   text: string,
   cwd: string | undefined,
-  { onMachine = false, isElsewhere = false } = {},
+  { onMachine = false, isElsewhere = false, isKeptShell = false } = {},
 ): Read {
   const invocations: Invocation[] = [];
   const folders = new Set<string>();
@@ -92,12 +104,19 @@ export function readInvocations(
     if (copy) note(renamed, [copy.into]);
   }
 
+  function forChild(scope: Scope, { passed }: Peeled) {
+    const child = fork(scope);
+    for (const name of passed) child.variables.set(name, unsure(name));
+    return child;
+  }
+
   function run(command: Simple, scope: Scope, depth: number) {
     for (const word of [...command.words, ...command.outputs]) {
       for (const inner of word.inner) run(inner, fork(scope), depth + 1);
     }
     const peeled = peel(command, scope, onMachine ? undefined : folders);
-    for (const script of peeled.scripts) runScript(script, fork(scope), depth + 1);
+    if (onMachine || peeled.isNested || peeled.isSudo) distrustTmpdir(scope.variables);
+    for (const script of peeled.scripts) runScript(script, forChild(scope, peeled), depth + 1);
     const [head, ...args] = peeled.words;
     if (!head && command.outputs.length === 0) return;
     const named = head && expanded(head, scope.variables);
@@ -128,16 +147,18 @@ export function readInvocations(
     invocations.push(invocation);
     track(invocation);
 
-    for (const name of reassigned(program, args)) scope.variables.set(name, unsure(name));
+    const kept = keepsAssignments(program) ? peeled.passed : [];
+    for (const name of [...reassigned(program, args), ...kept]) scope.variables.set(name, unsure(name));
     if (program === "cd" || program === "pushd" || program === "popd")
       changeFolder(scope, program, args, onMachine ? undefined : folders);
+    if (mayChangeUnseen(program, args)) distrustTmpdir(scope.variables);
     if (isSetting(program, args)) scope.after = [...scope.after, invocation.line];
 
     runInside(invocation, { command, peeled, scope, depth });
   }
 
   function runInside({ program, args }: Invocation, { command, peeled, scope, depth }: Running) {
-    const inside = { ...fork(scope), cwd: peeled.cwd, around: peeled.around, prefix: peeled.prefix };
+    const inside = { ...forChild(scope, peeled), cwd: peeled.cwd, around: peeled.around, prefix: peeled.prefix };
     for (const found of program === "find" ? executed(args) : []) {
       for (const { words, folder } of onEachRoot(found, findRoots(args))) {
         const cwd = folder ? moved(inside, folder, { folders: undefined }) : inside.cwd;
@@ -172,6 +193,7 @@ export function readInvocations(
     isNested: isElsewhere,
     isSudo: false,
   };
+  if (isKeptShell || mayChangeTmpdir(text)) distrustTmpdir(start.variables);
   runScript(text, start, 0);
   return { invocations, unreadable };
 }

@@ -27,6 +27,10 @@ find_release() {
   url="${SLASH_DOWNLOAD_URL:-$REPOSITORY/releases/download}/$version"
 }
 
+is_musl() {
+  if command -v ldd >/dev/null 2>&1; then ldd --version 2>&1 | grep -qi musl; else [ -e /etc/alpine-release ]; fi
+}
+
 find_archive() {
   case "$(uname -s)" in
     Darwin) system="darwin" ;;
@@ -40,7 +44,7 @@ find_archive() {
   esac
   if [ "$system $chip" = "darwin x64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then chip="arm64"; fi
   library=""
-  if [ "$system" = linux ] && ls /lib/ld-musl-* >/dev/null 2>&1; then library="-musl"; fi
+  if [ "$system" = linux ] && is_musl; then library="-musl"; fi
   ARCHIVE="slash-$system-$chip$library.tar.gz"
 }
 
@@ -49,7 +53,9 @@ require_alpine_packages() {
   packages=""
   command -v bash >/dev/null 2>&1 || packages="$packages bash"
   ls /usr/lib/libstdc++.so.6* >/dev/null 2>&1 || packages="$packages libstdc++"
-  [ -z "$packages" ] || fail "slash needs more packages here. Run: apk add$packages"
+  if [ -z "$packages" ]; then return; fi
+  if command -v apk >/dev/null 2>&1; then fail "slash needs more packages here. Run: apk add$packages"; fi
+  fail "slash needs more packages here. Install:$packages"
 }
 
 download() {

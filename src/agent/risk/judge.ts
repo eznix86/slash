@@ -60,7 +60,7 @@ function createdBy(invocation: Invocation) {
 export async function judgeCommand(command: string, folders: Place, at?: At): Promise<Judged> {
   const from = !at ? folders.cwd : at.kind === "known" ? at.folder : undefined;
   const isElsewhere = at?.kind === "elsewhere";
-  const { invocations, unreadable } = readInvocations(command, from, { isElsewhere });
+  const { invocations, unreadable } = readInvocations(command, from, { isElsewhere, isKeptShell: at !== undefined });
   const found = new Map<string, Finding>();
   for (const invocation of invocations) {
     for (const finding of await ofInvocation(invocation, folders)) {

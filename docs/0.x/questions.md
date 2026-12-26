@@ -25,7 +25,7 @@ With `Ask before risky actions` on (the default), slash asks before the agent:
 - drops or empties a database
 - changes infrastructure or touches production
 
-It also asks when it cannot tell what a command deletes. The `write` tool is asked like a command that writes over the same file.
+It also asks when it cannot tell what a command deletes. The `write` tool is asked like a command that writes over the same file. On this computer, a write to a path that slash cannot work out, such as `> $NAME/x`, is not asked.
 
 It asks before `ssh`, `ssh-copy-id`, `sftp`, `scp` or `rsync` connects to a machine that is marked as [production](./production). In a container or over `ssh`, a write or a delete outside `/tmp` is asked. With a `machine`, every delete and every change outside `/tmp` and `/var/tmp` is asked, except changes in its [start folder](./machines#the-start-folder), and git there is taken to hold work that is not committed.
 

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Listing, supervisedBy } from "~/agent/terminals/pty.ts";
+import { type Listing, startPty, supervisedBy } from "~/agent/terminals/pty.ts";
 
 let folder: string;
 
@@ -37,7 +37,12 @@ async function cleanUp(tty: string, listing: Listing = { kind: "ps" }) {
     KILLED: killed,
     LISTED: listed,
   };
-  const child = Bun.spawn(["/bin/bash", "-c", `enable -n kill\n${supervisedBy(listing)}`, "bash", "touch", ran], {
+  const ownSession =
+    listing.kind === "procfs"
+      ? `for f in '${listing.folder}'/*/stat; do s=$(<"$f"); printf '%s\\n' "\${s//500/$$}" >"$f"; done`
+      : "";
+  const script = `enable -n kill\n${ownSession}\n${supervisedBy(listing)}`;
+  const child = Bun.spawn(["/bin/bash", "-c", script, "bash", "touch", ran], {
     env,
     stdout: "ignore",
     stderr: "pipe",
@@ -83,4 +88,22 @@ test("read from procfs, the running processes of the own session are signalled, 
   expect({ code, hasRun }).toEqual({ code: 0, hasRun: true });
   expect(signalled).toContain("-HUP 900001 900002\n");
   for (const other of ["900003", "900004"]) expect(signalled).not.toContain(other);
+});
+
+test("read from procfs, in a session that another process leads nothing is run and nothing is signalled", async () => {
+  const listing = await procfs(34816);
+  await Bun.write(join(listing.folder, "self", "stat"), "7 (x) S 1 7 7 34816 -1 0\n");
+  expect(await cleanUp("", listing)).toEqual({ code: 1, hasRun: false, signalled: "" });
+});
+
+test("the supervisor needs no temporary file, which a here-string takes before bash 5.1", async () => {
+  expect(supervisedBy(await procfs(34816))).not.toContain("<<");
+});
+
+test.skipIf(process.platform === "linux")("on macOS the supervisor leads a session of its own terminal", async () => {
+  const output: Uint8Array[] = [];
+  const size = { columns: 80, rows: 24 };
+  const line = "ps -o stat= -p $PPID";
+  await startPty({ line, cwd: folder, size, onOutput: (chunk) => output.push(chunk) }).ended;
+  expect(Buffer.concat(output).toString().trim()).toMatch(/^S\S*s/);
 });

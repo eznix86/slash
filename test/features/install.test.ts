@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { finished } from "~test/support/project.ts";
 
 const script = join(import.meta.dir, "..", "..", "install.sh");
-const isMusl = existsSync(`/lib/ld-musl-${process.arch === "arm64" ? "aarch64" : "x86_64"}.so.1`);
+const isMusl = process.platform === "linux" && Bun.spawnSync(["ldd", "--version"]).stderr.toString().includes("musl");
 const ARCHIVE = `slash-${process.platform}-${process.arch}${isMusl ? "-musl" : ""}.tar.gz`;
 
 let root: string;
@@ -139,4 +139,52 @@ test("an unknown shell gets the program and a hint", async () => {
   const { exitCode, stdout } = await install("/bin/tcsh");
   expect(exitCode).toBe(0);
   expect(stdout).toContain("I do not know the shell 'tcsh'");
+});
+
+async function onLinux(fakes: Record<string, string>) {
+  const bin = join(root, "bin");
+  await mkdir(bin);
+  const all = { uname: "case $1 in -s) echo Linux ;; *) echo x86_64 ;; esac", ...fakes };
+  for (const [name, body] of Object.entries(all)) {
+    await writeFile(join(bin, name), `#!/bin/sh\n${body}\n`);
+    await chmod(join(bin, name), 0o755);
+  }
+  const env = {
+    ...environment("/bin/sh"),
+    PATH: `${bin}:/usr/bin:/bin`,
+    SLASH_VERSION: "v0.0.0",
+    SLASH_DOWNLOAD_URL: `file://${root}`,
+  };
+  return finished(Bun.spawn(["/bin/sh", script], { env, stdin: "ignore", stdout: "pipe", stderr: "pipe" }));
+}
+
+const GLIBC = 'echo "ldd (Debian GLIBC 2.36-9) 2.36"';
+const MUSL = 'echo "musl libc (x86_64)" >&2; exit 1';
+
+test("with glibc it takes the glibc program, also when a musl package is there", async () => {
+  expect((await onLinux({ ldd: GLIBC })).stderr).toContain("/v0.0.0/slash-linux-x64.tar.gz");
+});
+
+test("with musl it takes the musl program", async () => {
+  expect((await onLinux({ ldd: MUSL, ls: "exit 0" })).stderr).toContain("/v0.0.0/slash-linux-x64-musl.tar.gz");
+});
+
+test("with musl and apk it names the apk command for what is missing", async () => {
+  const { stderr } = await onLinux({ ldd: MUSL, ls: "exit 1", apk: "exit 0" });
+  expect(stderr).toContain("Run: apk add libstdc++");
+});
+
+test("with musl and no apk it names the packages only", async () => {
+  const { stderr } = await onLinux({ ldd: MUSL, ls: "exit 1" });
+  expect(stderr).toContain("Install: libstdc++");
+  expect(stderr).not.toContain("apk");
+});
+
+test.skipIf(!existsSync("/etc/alpine-release"))("on Alpine without ldd it still takes the musl program", async () => {
+  const bin = join(root, "bin");
+  await mkdir(bin);
+  for (const tool of ["uname", "mktemp", "rm", "ls", "curl", "bash"]) await symlink(Bun.which(tool)!, join(bin, tool));
+  const env = { ...environment("/bin/sh"), PATH: bin, SLASH_VERSION: "v0.0.0", SLASH_DOWNLOAD_URL: `file://${root}` };
+  const { stderr } = await finished(Bun.spawn(["/bin/sh", script], { env, stdout: "pipe", stderr: "pipe" }));
+  expect(stderr).toMatch(/\/v0\.0\.0\/slash-linux-\w+-musl\.tar\.gz/);
 });

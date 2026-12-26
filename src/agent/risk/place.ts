@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Word } from "~/agent/risk/shell.ts";
 
@@ -69,10 +69,23 @@ export const isUnder = (path: string, folder: string) => path === folder || path
 
 const MAC_TEMPORARY = process.platform === "darwin" ? ["/private/tmp", "/var/folders", "/private/var/folders"] : [];
 
+const RUNTIME_TEMPORARY = process.platform === "linux" ? [`/run/user/${process.getuid!()}`] : [];
+
+const TEMPORARY_ROOTS = ["/tmp", "/var/tmp", ...MAC_TEMPORARY, ...RUNTIME_TEMPORARY];
+
+function isOwnTemporary(folder: string) {
+  if (!isAbsolute(folder)) return false;
+  const placed = real(resolve(folder));
+  const isInRoot = TEMPORARY_ROOTS.some((root) => isUnder(placed, real(root)));
+  return isInRoot && relative(placed, real(homedir())).startsWith("..");
+}
+
 const temporaryFolders = () =>
-  [tmpdir(), "/tmp", ...MAC_TEMPORARY, process.env.TMPDIR]
-    .filter((folder) => folder !== undefined)
-    .map((folder) => real(resolve(folder)));
+  [
+    ...[tmpdir(), process.env.TMPDIR].filter((folder) => folder !== undefined).filter(isOwnTemporary),
+    "/tmp",
+    ...MAC_TEMPORARY,
+  ].map((folder) => real(resolve(folder)));
 
 export const isTemporary = (path: string) =>
   temporaryFolders().some((folder) => isUnder(path, folder) && path !== folder);
@@ -96,16 +109,55 @@ function repositoryOf(folder: string): string | undefined {
   return parent === folder ? undefined : repositoryOf(parent);
 }
 
+const TMPDIR_WORD = /^\$(?:TMPDIR|\{TMPDIR(?::-(\/(?:var\/)?tmp))?\})(\/[^$]*)?$/;
+
+function isInTmpdir(text: string) {
+  const found = TMPDIR_WORD.exec(text);
+  if (!found) return false;
+  const [, fallback, rest = ""] = found;
+  const own = process.env.TMPDIR;
+  if (own && !isOwnTemporary(own)) return false;
+  const folder = own || fallback;
+  return folder !== undefined && isUnder(followed(physical(`${folder}${rest}`)), followed(resolve(folder)));
+}
+
+const staysBelow = (rest: string) => !rest.includes("$") && !rest.split("/").includes("..");
+
+function afterSubstitution(text: string) {
+  let depth = 0;
+  for (let at = 1; at < text.length; at++) {
+    if (text[at] === "(") depth++;
+    else if (text[at] === ")" && --depth === 0) return text.slice(at + 1);
+  }
+  return undefined;
+}
+
+const makesFresh = ({ inner }: Word) => inner.some((command) => command.words[0]?.text === "mktemp");
+
+function isFresh(word: Word) {
+  if (!makesFresh(word) || !word.text.startsWith("$(")) return false;
+  const rest = afterSubstitution(word.text);
+  return rest !== undefined && staysBelow(rest);
+}
+
+function isBelowFresh(text: string, name: string, value: Word) {
+  const expansion = new RegExp(`^\\$(${name}(?!\\w)|\\{${name}(:\\?[^}]*)?\\})`).exec(text)?.[0];
+  return expansion !== undefined && isFresh(value) && staysBelow(text.slice(expansion.length));
+}
+
 export function targetOf(word: Word, cwd: string | undefined, variables: ReadonlyMap<string, Word>): Target {
   const name = /^\$\{?([A-Za-z_]\w*)/.exec(word.text)?.[1];
   const whole = /^\$(\{[A-Za-z_]\w*\}|[A-Za-z_]\w*)/.exec(word.text)?.[0];
   const value = name === undefined ? undefined : variables.get(name);
-  if (value?.inner.some((command) => command.words[0]?.text === "mktemp")) return { kind: "scratch" };
-  if (word.inner.some((command) => command.words[0]?.text === "mktemp")) return { kind: "scratch" };
-  if (name === "TMPDIR") return { kind: "scratch" };
-  let text = word.text.replace(/^~(?=\/|$)/, homedir()).replace(/^\$\{?HOME\}?(?=\/|$)/, homedir());
+  if (value && isBelowFresh(word.text, name!, value)) return { kind: "scratch" };
+  if (name === "TMPDIR") {
+    return !value && isInTmpdir(word.text) ? { kind: "scratch" } : { kind: "unknown", word };
+  }
+  if (isFresh(word)) return { kind: "scratch" };
+  let text = variables.has("HOME") ? word.text : word.text.replace(/^(~|\$\{?HOME\}?)(?=\/|$)/, homedir());
   if (cwd !== undefined) {
-    text = text.replace(/^(\$\{?PWD\}?|\$\(pwd\))(?=\/|$)/, cwd);
+    if (!variables.has("PWD")) text = text.replace(/^\$\{?PWD\}?(?=\/|$)/, cwd);
+    text = text.replace(/^\$\(pwd\)(?=\/|$)/, cwd);
     const root = repositoryOf(cwd);
     if (root) text = text.replace(/^\$\(git rev-parse --show-toplevel\)(?=\/|$)/, root);
   }
@@ -114,7 +166,8 @@ export function targetOf(word: Word, cwd: string | undefined, variables: Readonl
   const isUnlisted = word.isDynamic && text.includes("{");
   if (text.includes("$") || text.startsWith("~") || isUnplaced || isUnlisted) return { kind: "unknown", word };
   const written = text.startsWith("/") ? text : `${cwd ?? ""}/${text}`;
-  return { kind: "path", path: physical(written), written, word };
+  const path = physical(written);
+  return { kind: "path", path, written: path === CLIMBED_TOO_FAR ? path : written, word };
 }
 
 type Cwd = { cwd: string | undefined; variables: ReadonlyMap<string, Word> };
@@ -154,8 +207,16 @@ export function followed(path: string, links = 0): string {
 
 const parentOf = (path: string) => dirname(linkAt(path) === undefined ? path : followed(path));
 
+const CLIMBED_TOO_FAR = "/proc/climbed-too-far";
+
+export const FRESH_FOLDER = "/tmp/.slash-fresh-folder";
+
 export const physical = (path: string) =>
-  path.split(sep).reduce((at, segment) => (segment === ".." ? parentOf(at) : join(at, segment)), sep);
+  path.split(sep).reduce((at, segment) => {
+    if (at === CLIMBED_TOO_FAR) return at;
+    if (segment !== "..") return join(at, segment);
+    return at === FRESH_FOLDER || isUnder(followed(at), "/proc") ? CLIMBED_TOO_FAR : parentOf(at);
+  }, sep);
 
 export const unfollowed = (path: string) => join(followed(dirname(path)), basename(path));
 
@@ -264,7 +325,7 @@ export async function loses(targets: Target[], folders: Folders) {
     if (target.kind === "unknown") return true;
     const path = target.word.text.endsWith("/") ? followed(target.path) : unfollowed(target.path);
     if (isSink(target.path)) continue;
-    if (process.platform === "linux" && isUnder(path, "/proc") && !isSink(path)) return true;
+    if (isUnder(path, "/proc") && !isSink(path)) return true;
     if (!isSink(path)) for (const match of matched(path)) found.add(match);
   }
   return !(await areBroughtBack([...found], folders));

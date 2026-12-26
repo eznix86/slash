@@ -23,7 +23,9 @@ const PS = [
 const procfs = (folder: string) => [
   `slash_proc=${shellQuoted(folder)}`,
   'read -r slash_stat 2>/dev/null <"$slash_proc"/self/stat',
-  'read -r _ _ _ own tty _ <<<"${slash_stat##*) }"',
+  "slash_ids() { own=$4 tty=$5; }",
+  "slash_ids ${slash_stat##*) }",
+  '[ "$own" = $$ ] || tty=0',
   "case $tty in",
   '  "" | 0) echo "No terminal to run this in" >&2; exit 1 ;;',
   "esac",

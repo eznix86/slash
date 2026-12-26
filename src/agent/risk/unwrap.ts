@@ -1,9 +1,14 @@
 import { valuedBy } from "~/agent/risk/flags.ts";
-import { ASSIGNMENT, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
+import { ASSIGNMENT, distrustTmpdir, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
 import type { Simple, Word } from "~/agent/risk/shell.ts";
 import { afterFlags, literal, programOf, texts } from "~/agent/risk/words.ts";
 
-export type Peeled = Scope & { words: Word[]; scripts: string[]; folders: ReadonlySet<string> | undefined };
+export type Peeled = Scope & {
+  words: Word[];
+  passed: string[];
+  scripts: string[];
+  folders: ReadonlySet<string> | undefined;
+};
 
 const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "while", "until", "do", "done", "{", "}", "!", "esac"]);
 const HEADERS = new Set(["for", "select", "case", "function"]);
@@ -55,11 +60,11 @@ const PREFIXES = [
 ];
 
 export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string> | undefined): Peeled {
-  const peeled: Peeled = { ...scope, words: [...command.words], scripts: [], folders };
+  const peeled: Peeled = { ...scope, words: [...command.words], passed: [], scripts: [], folders };
+  const assigned = new Map<string, Word>();
   const { words } = peeled;
-  for (;;) {
+  while (words[0]) {
     const first = words[0];
-    if (!first) return peeled;
     if (KEYWORDS.has(first.text)) words.shift();
     else if (HEADERS.has(first.text)) {
       const counter = words[1]?.text;
@@ -69,11 +74,15 @@ export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string>
       words.shift();
       const [, name] = ASSIGNMENT.exec(first.text)!;
       const value = { ...first, text: first.text.slice(first.text.indexOf("=") + 1) };
-      scope.variables.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : value);
+      assigned.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : value);
       peeled.prefix = [...peeled.prefix, first];
       peeled.around = [...peeled.around, first.text];
-    } else if (!unwrap(peeled)) return peeled;
+    } else if (!unwrap(peeled)) break;
   }
+  const isLasting = command.words.every(({ text }) => KEYWORDS.has(text) || ASSIGNMENT.test(text));
+  if (!isLasting) peeled.passed = [...assigned.keys()];
+  else for (const [name, value] of assigned) scope.variables.set(name, value);
+  return peeled;
 }
 
 function strip(peeled: Peeled, count: number) {
@@ -110,6 +119,9 @@ function unwrap(peeled: Peeled) {
       peeled.cwd = moved(peeled, target, { folders: peeled.folders });
       if (!folder[1]) strip(peeled, 1);
       continue;
+    }
+    if (program === "env" && /^(-|-[A-Za-z]*i[A-Za-z]*|--ignore-environment)$/.test(text)) {
+      distrustTmpdir(peeled.variables);
     }
     if (program === "env" && text === "-S") peeled.scripts.push(words[0]?.text ?? "");
     if ((program === "env" && text === "-S") || valued.includes(text)) strip(peeled, 1);

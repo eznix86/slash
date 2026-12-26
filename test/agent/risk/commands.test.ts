@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { readInvocations } from "~/agent/risk/invocations.ts";
-import { judge } from "~/agent/risk/judge.ts";
+import { judge, judgeCommand } from "~/agent/risk/judge.ts";
 import type { RULES } from "~/agent/risk/rules.ts";
 
 let folder = "";
@@ -105,7 +105,6 @@ const SAFE = [
   "curl -O https://example.com/new.tgz",
   "wget https://example.com/new.tgz && tar xzf new.tgz",
   'd=$(mktemp -d); cp -R src "$d"; rm -rf "$d"',
-  'rm -rf "$TMPDIR/slash-scratch"',
   "rm -rf /tmp/slash-scratch",
   "cd /tmp && rm -rf slash-scratch",
   "curl -s https://example.com/api | jq .",
@@ -505,6 +504,188 @@ const RISKY: [command: string, rule: keyof typeof RULES | "unreadable"][] = [
   ["env -C folder-out/.. touch slash-test-never-written", "outside"],
   ["rm -rf folder-out/../slash-test-never-written/../bin", "deletes"],
 ];
+
+function withTemporary(value: string | undefined) {
+  const before = process.env.TMPDIR;
+  if (value === undefined) delete process.env.TMPDIR;
+  else process.env.TMPDIR = value;
+  return {
+    [Symbol.dispose]() {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+    },
+  };
+}
+
+const temporarily = async (value: string | undefined, command: string) => {
+  using _ = withTemporary(value);
+  return await judged(command);
+};
+
+test.each([
+  'rm -rf "$TMPDIR/slash-scratch"',
+  'rm -rf "${TMPDIR}"/slash-scratch',
+  'rm -rf "$TMPDIR"/slash-scratch/*',
+  'cd "$TMPDIR" && rm -rf slash-scratch',
+  'rm -rf "${TMPDIR:-/tmp}/slash-scratch"',
+  'rm -rf "${TMPDIR:-/var/tmp}/slash-scratch"',
+  'd=$(mktemp -d); rm -rf "$d"',
+  'TMPDIR=$(mktemp -d); rm -rf "$TMPDIR/x"',
+  'export PATH="$PATH:/x"; rm -rf "$TMPDIR/slash-scratch"',
+])("with TMPDIR a temporary folder, %j is free", async (command) => {
+  expect(await temporarily("/tmp/slash-own", command)).toEqual([]);
+});
+
+test.each([
+  'rm -rf "${TMPDIR:-/tmp}/slash-scratch"',
+  'rm -rf "${TMPDIR:-/var/tmp}/slash-scratch"',
+  'd=$(mktemp -d); rm -rf "$d"',
+])("with TMPDIR unset or empty, %j is free", async (command) => {
+  expect(await temporarily(undefined, command)).toEqual([]);
+  expect(await temporarily("", command)).toEqual([]);
+});
+
+test.each(['rm -rf "$TMPDIR"/*', "rm -rf $TMPDIR/x", 'rm -rf "$TMPDIR/slash-scratch"', 'cd "$TMPDIR" && rm -rf *'])(
+  "with TMPDIR unset or empty, %j asks",
+  async (command) => {
+    expect(await temporarily(undefined, command)).toContain("deletes");
+    expect(await temporarily("", command)).toContain("deletes");
+  },
+);
+
+test.each(["relative", ".", "/", homedir(), join(homedir(), "..")])(
+  "with TMPDIR %j it is no temporary folder",
+  async (value) => {
+    for (const command of ["rm -rf $TMPDIR/x", 'rm -rf "${TMPDIR:-/tmp}/x"']) {
+      expect(await temporarily(value, command)).toContain("deletes");
+    }
+  },
+);
+
+test.each(["relative", ".", "", "/", homedir()])(
+  "with TMPDIR %j the folder of / and home stay guarded",
+  async (value) => {
+    expect(await temporarily(value, "rm notes.txt")).toContain("deletes");
+    expect(await temporarily(value, "touch ~/slash-test-never-written")).toContain("outside");
+    expect(await temporarily(value, "touch /usr/local/slash-test-never-written")).toContain("outside");
+  },
+);
+
+test.each([
+  "TMPDIR=/etc; rm -rf $TMPDIR/x",
+  "export TMPDIR=/etc && rm -rf $TMPDIR/x",
+  'TMPDIR="$UNKNOWN"; rm -rf $TMPDIR/x',
+  "unset TMPDIR; rm -rf $TMPDIR/x",
+  "env -u TMPDIR sh -c 'rm -rf $TMPDIR/x'",
+  "env -i sh -c 'rm -rf $TMPDIR/x'",
+  "env TMPDIR=/etc sh -c 'rm -rf $TMPDIR/x'",
+  "TMPDIR=/etc sh -c 'rm -rf $TMPDIR/x'",
+  "TMPDIR=$(mktemp -d) true; rm -rf $TMPDIR/x",
+  "for TMPDIR in /etc; do rm -rf $TMPDIR/x; done",
+  "read TMPDIR; rm -rf $TMPDIR/x",
+  "read -r 'TMP'DIR; rm -rf $TMPDIR/x",
+  'n=TMPD; export "${n}IR=/etc"; rm -rf $TMPDIR/x',
+  "printf -v TMPDIR /etc; rm -rf $TMPDIR/x",
+  ": ${TMPDIR:=/etc}; rm -rf $TMPDIR/x",
+  "for i in 1 2; do rm -rf $TMPDIR/x; TMPDIR=/etc; done",
+  "sh -c 'TMPDIR=/etc; rm -rf $TMPDIR/x'",
+  "eval 'TMPDIR=/etc'; rm -rf $TMPDIR/x",
+  "eval 'source ./env'; rm -rf $TMPDIR/x",
+  "source ./env; rm -rf $TMPDIR/x",
+  ". ./env && rm -rf $TMPDIR/x",
+  "sudo sh -c 'rm -rf $TMPDIR/x'",
+  "ssh box 'rm -rf $TMPDIR/*'",
+  "docker exec web sh -c 'rm -rf $TMPDIR/x'",
+  "rm -rf $TMPDIR/..",
+  "rm -rf $TMPDIR/../$(mktemp -u)",
+  "rm -rf $TMPDIR/../x",
+  "rm -rf $TMPDIR.old",
+  'rm -rf "$TMPDIR/$UNKNOWN"',
+  'rm -rf "${TMPDIR%/}/x"',
+  'rm -rf "${TMPDIR:-/etc}/x"',
+  "d=/tmp/a; unset d; rm -rf $d/x",
+  "read PWD; rm -rf $PWD/node_modules",
+  "read HOME; cd $HOME/x && rm -rf y",
+  "read HOME; rm -rf ~/x",
+])("%j asks, whatever TMPDIR is", async (command) => {
+  expect(await temporarily("/tmp/slash-own", command)).toContain("deletes");
+});
+
+test("a line typed into a terminal does not trust TMPDIR, which that shell may have changed", async () => {
+  using _ = withTemporary("/tmp/slash-own");
+  const place = { cwd: folder, isGlobal: false, made: new Set<string>() };
+  const { findings } = await judgeCommand("rm -rf $TMPDIR/x", place, { kind: "known", folder });
+  expect(findings.map((finding) => finding.rule)).toContain("deletes");
+});
+
+test.each([
+  "rm -rf /proc/self/cwd/../../../../../../../../tmp/x",
+  "rm -rf /proc/self/cwd/sub/../../x",
+  "echo x > /proc/self/root/../tmp/x",
+  "cd /proc/self/cwd/.. && rm -rf node_modules",
+  "ssh box 'rm -rf /proc/self/cwd/../tmp/x'",
+  "cp src/a.ts /proc/self/cwd/../tmp/x",
+])("%j climbs out of a /proc link, so it asks", async (command) => {
+  expect(await judged(command)).not.toEqual([]);
+});
+
+test.each([
+  'd=$(mktemp -d); rm -rf "$d"/x',
+  'd=$(mktemp -d); rm -rf "$d"/*',
+  'd="$(mktemp -d)/sub"; rm -rf "$d"/x',
+  'd=$(mktemp -d -p /etc); rm -rf "$d"',
+  'd=$(mktemp --tmpdir=/etc); rm -f "${d:?}"',
+  "rm -rf $(mktemp -d /etc/x.XXXXXX)",
+  'cd "$(mktemp -d)" && mkdir a && cd a && rm -rf ../b',
+  "d=dist true; rm -rf node_modules",
+  "f=dist; f=logs true; rm -rf $f",
+  "f=dist; f=logs rm -rf $f",
+  "IFS= read -r line; rm -rf node_modules",
+  "HOME=/tmp/x true; touch /tmp/y",
+])("%j is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
+test.each([
+  "rm -rf $(mktemp -d)/../..",
+  'd=$(mktemp -d); rm -rf "$d"/../..',
+  'd=$(mktemp -d); rm -rf "${d}/.."',
+  'd=$(mktemp -d); rm -rf "$d/$UNKNOWN"',
+  'd=$(mktemp -d); rm -rf "${d%/*}"',
+  'd="$(mktemp -d)/.."; rm -rf "$d"',
+  'd=$(mktemp -d -p /etc); rm -rf "$d"/..',
+  "rm -rf $(mktemp --tmpdir=/etc)/../x",
+  "rm -rf $HOME/$(mktemp -u)",
+  'cd "$(mktemp -d)" && rm -rf ..',
+  'cd "$(mktemp -d)" && cd .. && rm -rf x',
+  'cd "$(mktemp -d)/.." && rm -rf x',
+  "d=/tmp/a true; rm -rf $d/x",
+  "d=/tmp/a rm -rf $d/x",
+  "d=$(mktemp -d) true; rm -rf $d",
+  "env d=/tmp/a true; rm -rf $d/x",
+  "d=/tmp/a sudo true; rm -rf $d/x",
+  "f=logs; f=dist true; rm -rf $f",
+  "f=logs; f=dist rm -rf $f",
+  "f=/tmp/a; f=dist sh -c 'rm -rf $f'",
+  "f=dist; f=logs bash -c 'rm -rf $f'",
+  "d=/tmp/a; d=/etc export d; rm -rf $d/x",
+])("%j asks", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each(["/etc", join(homedir(), "tmp"), "/usr/local/tmp"])(
+  "with TMPDIR %j, outside the temporary roots, it asks",
+  async (value) => {
+    for (const command of ["rm -rf $TMPDIR/x", 'rm -rf "${TMPDIR:-/tmp}/x"']) {
+      expect(await temporarily(value, command)).toContain("deletes");
+    }
+    expect(await temporarily(value, `touch ${value}/slash-test-never-written`)).toContain("outside");
+  },
+);
+
+test.each(["/tmp", "/var/tmp", "/var/tmp/own"])("with TMPDIR %j, a temporary root, it is free", async (value) => {
+  expect(await temporarily(value, "rm -rf $TMPDIR/slash-scratch")).toEqual([]);
+});
 
 describe("what / does without asking", () => {
   test.each(SAFE)("%s", async (command) => expect(await judged(command)).toEqual([]));
