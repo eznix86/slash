@@ -21,7 +21,7 @@ test("unsent texts are printed in full, one per line", async () => {
 });
 
 test("a slowly echoed piped answer stays whole under the steering line", async () => {
-  const slowly = 'while IFS= read -r line; do sleep 0.05; printf "%s\\n" "$line"; done';
+  const slowly = "perl -ne '$| = 1; select undef, undef, undef, 0.02; print'";
   const command = ["sh", "-c", `"${process.execPath}" "${fauxCli}" go | ${slowly}`];
   const run = startInTerminal({ ...project, command }, [], { FAUX_SCRIPT: "held" });
   await run.shows("Thinking");
