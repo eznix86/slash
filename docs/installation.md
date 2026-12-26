@@ -8,7 +8,7 @@ slash is one executable named `slash`. There is one for Macs with Apple chips an
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-The script picks the program for your computer. It does this:
+The script picks the program for your computer, in the newest finished version. While there is none, it takes the newest release candidate. It does this:
 
 1. Downloads the latest release and checks its checksum.
 2. Puts `slash` in `~/.local/bin`.
@@ -42,16 +42,17 @@ Run the script again.
 
 ### Options
 
-| Variable            | Effect                                             |
-| ------------------- | -------------------------------------------------- |
-| `SLASH_VERSION`     | install this release tag instead of the latest one |
-| `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin` |
+| Variable            | Effect                                               |
+| ------------------- | ---------------------------------------------------- |
+| `PRERELEASE=true`   | take the newest version, release candidates included |
+| `SLASH_VERSION`     | install this release tag instead of the latest one   |
+| `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin`   |
 
 Set a variable for the `sh` that runs the script:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh \
-  | SLASH_INSTALL_DIR="$HOME/bin" sh
+  | PRERELEASE=true sh
 ```
 
 ## Build from source

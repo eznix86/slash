@@ -16,7 +16,8 @@ fail() {
 newest_version() {
   download "$RELEASES" "$work/releases"
   tags="$(tr ',' '\n' <"$work/releases" | sed -n 's/.*"tag_name": *"\(v[^"]*\)".*/\1/p')"
-  version="$(say "$tags" | grep -v -- - | head -n 1 || true)"
+  version=""
+  if [ "${PRERELEASE:-}" != true ]; then version="$(say "$tags" | grep -v -- - | head -n 1 || true)"; fi
   if [ -z "$version" ]; then version="$(say "$tags" | head -n 1)"; fi
   if [ -z "$version" ]; then fail "there is no release yet. Build it yourself: $REPOSITORY#build"; fi
 }

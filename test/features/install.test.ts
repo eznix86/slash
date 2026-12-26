@@ -40,8 +40,9 @@ const list = (...versions: string[]) =>
 
 const environment = (shell: string) => ({ HOME: home, SHELL: shell, PATH: "/usr/bin:/bin" });
 
-function install(shell: string) {
+function install(shell: string, chosen: Record<string, string> = {}) {
   const env = {
+    ...chosen,
     ...environment(shell),
     SLASH_DOWNLOAD_URL: `file://${root}`,
     SLASH_RELEASES_URL: `file://${root}/releases`,
@@ -121,12 +122,15 @@ test("a damaged download and a program that does not start leave everything as i
 });
 
 test.each([
-  [["v0.2.0-rc.1", "v0.1.0", "v0.1.0-rc.1"], "v0.1.0"],
-  [["v0.1.0-rc.2", "v0.1.0-rc.1"], "v0.1.0-rc.2"],
-])("of %p it takes %s: the newest finished one, else the newest candidate", async (versions, taken) => {
+  [["v0.2.0-rc.1", "v0.1.0", "v0.1.0-rc.1"], {}, "v0.1.0"],
+  [["v0.1.0-rc.2", "v0.1.0-rc.1"], {}, "v0.1.0-rc.2"],
+  [["v0.2.0-rc.1", "v0.1.0"], { PRERELEASE: "true" }, "v0.2.0-rc.1"],
+  [["v0.2.0", "v0.2.0-rc.1"], { PRERELEASE: "true" }, "v0.2.0"],
+  [["v0.2.0", "v0.1.0"], { SLASH_VERSION: "v0.1.0" }, "v0.1.0"],
+])("of %p with %p it takes %s", async (versions, chosen, taken) => {
   await list(...versions);
   await release("#!/bin/sh\nexit 0\n", taken);
-  expect((await install("/bin/zsh")).stdout).toContain(`Downloading slash ${taken}\n`);
+  expect((await install("/bin/zsh", chosen)).stdout).toContain(`Downloading slash ${taken}\n`);
 });
 
 test("without any release it says so and changes nothing", async () => {
