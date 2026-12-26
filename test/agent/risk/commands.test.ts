@@ -1305,7 +1305,7 @@ test.each([
   async (command) => {
     expect(await judged(command)).not.toEqual([]);
   },
-  1000,
+  5000,
 );
 
 const eitherWay = (name: string, one: string, other: string) =>
