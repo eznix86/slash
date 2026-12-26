@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createProject, finished, readUntil } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 import { longAnswer } from "~test/support/texts.ts";
+import { version } from "~root/package.json";
 
 let project: Awaited<ReturnType<typeof createProject>>;
 beforeEach(async () => {
@@ -54,6 +55,13 @@ test("piped stdout leaves out what a failed attempt had streamed", async () => {
   expect(stdout).toBe("the second attempt\n");
   expect(stderr).toContain("warning: Retrying after: overloaded_error");
 }, 30_000);
+
+test("-v and --version print the version of package.json and nothing else", async () => {
+  for (const flag of ["-v", "--version"]) {
+    const { stdout, stderr, exitCode } = await project.run("report", [flag]);
+    expect({ stdout, stderr, exitCode }).toEqual({ stdout: `${version}\n`, stderr: "", exitCode: 0 });
+  }
+}, 20_000);
 
 test("a command word and --help run without waiting for an open pipe", async () => {
   for (const argv of [["help"], ["--help"], ["models"]]) {

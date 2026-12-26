@@ -28,6 +28,7 @@ git diff | / review this change
 | `--model <id>`      | use this model once, as id or provider/id |
 | `--once`            | run once, even when chat by default is on |
 | `-h, --help`        | show the help                             |
+| `-v, --version`     | show the version                          |
 
 Put options before the prompt. They can also stand before the first words.
 

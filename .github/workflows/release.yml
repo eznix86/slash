@@ -24,6 +24,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
+      - if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(bun -p 'require("./package.json").version')"
       - run: scripts/check.sh
       - run: tar -czf "slash-$PROGRAM.tar.gz" -C dist slash
       - run: shasum -a 256 "slash-$PROGRAM.tar.gz" > "slash-$PROGRAM.tar.gz.sha256"
