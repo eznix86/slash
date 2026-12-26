@@ -30,7 +30,8 @@ jobs:
         with:
           bun-version: 1.5.0
       - if: github.ref_type == 'tag'
-        run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)"
       - name: Stop Spotlight, which indexes every test folder
         if: runner.os == 'macOS'
         run: sudo mdutil -a -i off
