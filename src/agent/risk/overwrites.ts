@@ -11,11 +11,11 @@ export function replacedPaths(invocation: Invocation) {
   const direct = placesOf(replacedBy(invocation), invocation).map((target) => followed(target.path));
   const copy = copyOf(invocation);
   if (!copy || has(invocation.args, "--no-clobber") || hasLetter(invocation.args, "n")) return direct;
-  const [into] = placesOf([copy.into], invocation);
-  if (!into) return direct;
-  const path = followed(into.path);
-  if (!isFolder(path)) return [...direct, path];
-  return [...direct, ...copy.sources.map((source) => join(path, basename(source.text)))];
+  const copied = placesOf([copy.into], invocation).flatMap((into) => {
+    const path = followed(into.path);
+    return isFolder(path) ? copy.sources.map((source) => join(path, basename(source.text))) : [path];
+  });
+  return [...direct, ...copied];
 }
 
 export async function overwrites(invocation: Invocation, folders: Folders) {

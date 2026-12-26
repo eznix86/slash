@@ -44,19 +44,27 @@ const movesAway = (invocations: Invocation[]) => invocations.some(({ program }) 
 
 function placeAfter(line: string, at: At): At {
   if (at.kind === "elsewhere") return at;
-  const { invocations } = readInvocations(line, at.kind === "known" ? at.folder : undefined);
-  const shell = shellStartedBy(line, invocations);
-  if (shell === "elsewhere") return ELSEWHERE;
-  return shell || movesAway(invocations) ? LOST : at;
+  try {
+    const { invocations } = readInvocations(line, at.kind === "known" ? at.folder : undefined);
+    const shell = shellStartedBy(line, invocations);
+    if (shell === "elsewhere") return ELSEWHERE;
+    return shell || movesAway(invocations) ? LOST : at;
+  } catch {
+    return LOST;
+  }
 }
 
 export function startingLine(command: string | undefined, folder: string): PendingLine {
   const fresh: PendingLine = { at: { kind: "known", folder }, begun: "", isUnsure: false };
   if (command === undefined) return fresh;
-  const { invocations } = readInvocations(command, folder);
-  const shell = shellStartedBy(command, invocations);
-  if (shell === "elsewhere") return { ...fresh, at: ELSEWHERE };
-  return shell === "known" && !movesAway(invocations) ? fresh : UNKNOWN_LINE;
+  try {
+    const { invocations } = readInvocations(command, folder);
+    const shell = shellStartedBy(command, invocations);
+    if (shell === "elsewhere") return { ...fresh, at: ELSEWHERE };
+    return shell === "known" && !movesAway(invocations) ? fresh : UNKNOWN_LINE;
+  } catch {
+    return UNKNOWN_LINE;
+  }
 }
 
 function expandsHistory(text: string) {
@@ -75,9 +83,13 @@ function expandsHistory(text: string) {
 
 function lineOf(text: string, at: At): ShellLine {
   if (expandsHistory(text)) return { kind: "history", text, at };
-  const { invocations } = readInvocations(text, at.kind === "known" ? at.folder : undefined);
-  const isHidden = invocations.some(({ program }) => NAMED_BY_A_VARIABLE.test(program));
-  return { kind: isHidden ? "variable" : "read", text, at };
+  try {
+    const { invocations } = readInvocations(text, at.kind === "known" ? at.folder : undefined);
+    const isHidden = invocations.some(({ program }) => NAMED_BY_A_VARIABLE.test(program));
+    return { kind: isHidden ? "variable" : "read", text, at };
+  } catch {
+    return { kind: "unread" };
+  }
 }
 
 export function typedInto(line: PendingLine, lines: string[], keys: string[]) {

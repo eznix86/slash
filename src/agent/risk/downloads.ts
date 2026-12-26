@@ -1,5 +1,5 @@
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import { targetOf } from "~/agent/risk/place.ts";
+import { targetsOf } from "~/agent/risk/place.ts";
 import { has, operands } from "~/agent/risk/words.ts";
 
 const DOWNLOADERS = ["curl", "wget"];
@@ -17,8 +17,8 @@ function runsAFetchedFile({ program, args, line, cwd, variables, fetched }: Invo
   const script = INTERPRETERS.test(program) ? operands(args).find((word) => word.text !== "run") : undefined;
   const run = head?.text.includes("/") || fetched.size > 0 ? [head, script] : [script];
   return run.some((word) => {
-    const target = word && targetOf(word, cwd, variables);
-    return target?.kind === "path" && fetched.has(target.path);
+    const targets = word ? targetsOf(word, cwd, variables) : [];
+    return targets.some((target) => target.kind === "path" && fetched.has(target.path));
   });
 }
 

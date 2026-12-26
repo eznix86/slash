@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { judgeCommand } from "~/agent/risk/judge.ts";
 import { isInProduction } from "~/agent/risk/machines.ts";
 import { checkedAs } from "~/agent/terminals/permission.ts";
-import { startingLine, typedInto } from "~/agent/terminals/shell-lines.ts";
+import { startingLine, typedInto, UNKNOWN_LINE } from "~/agent/terminals/shell-lines.ts";
 import { autoTrust, productionReach } from "~/machines/production.ts";
 import { productionMark } from "~/machines/store.ts";
 import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
@@ -104,4 +104,16 @@ test("a saved machine without auto is read as before, and auto without productio
   const alone = { host: "shop.invalid", auto: true };
   expect(productionMark(alone)).toBe("normal");
   expect(await autoTrust(alone, [alone])).toEqual({ kind: "asks" });
+});
+
+const UNREADABLE = `${"echo $(".repeat(20000)}ls${")".repeat(20000)}`;
+
+test("a terminal started with a command that cannot be read starts with an unknown line", () => {
+  expect(startingLine(UNREADABLE, "/project")).toEqual(UNKNOWN_LINE);
+});
+
+test("a typed line that cannot be read is unread, and the folder is lost after it", () => {
+  const { run, after } = typedInto(startingLine(undefined, "/project"), [UNREADABLE, ""], []);
+  expect(run.map((line) => line.kind)).toEqual(["unread"]);
+  expect(after.at).toEqual({ kind: "lost" });
 });

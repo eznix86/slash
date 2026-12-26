@@ -196,12 +196,14 @@ export function targetsOf(word: Word, cwd: string | undefined, variables: Readon
   if (isNothing) return [];
   if (!could) return [targetOf(word, cwd, variables)];
   const unknown: Target = { kind: "unknown", word };
-  if (word.isSplit && variables.has("IFS")) return [unknown];
+  const isSplitElsewhere = Boolean(word.isSplit) && variables.has("IFS");
   const targets = could.values.map((value) => {
-    const isBroken = word.isSplit && !value.isDynamic && /\s/.test(value.text);
-    return isBroken ? unknown : targetOf(word, cwd, new Map(variables).set(found!.name, value));
+    const isBroken = !isSplitElsewhere && word.isSplit && !value.isDynamic && /\s/.test(value.text);
+    if (isBroken) return unknown;
+    const written = withOwnTmpdir(word, new Map(variables).set(found!.name, value));
+    return targetOf(written.word, cwd, written.variables);
   });
-  const isOpen = !could.isComplete || could.isTooMany || (could.mayBeEmpty && !isAlone(word.text));
+  const isOpen = isSplitElsewhere || !could.isComplete || could.isTooMany || (could.mayBeEmpty && !isAlone(word.text));
   return isOpen ? [...targets, unknown] : targets;
 }
 

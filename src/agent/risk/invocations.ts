@@ -15,13 +15,13 @@ import {
   forgetUnexported,
   fork,
   join,
+  keepsAfterwards,
   keepsAssignments,
   lost,
   markExports,
   mayStillBe,
   mayChangeTmpdir,
   mayChangeUnseen,
-  moved,
   reassigned,
   RUNS_UNSEEN,
   type Change,
@@ -191,12 +191,15 @@ function readOnce(
         if (target.kind === "path") into.add(target.path);
       }
     };
-    for (const target of placesOf(downloadedBy(invocation), invocation)) fetched.add(target.path);
+    const noteEveryWay = (into: Set<string>, words: Word[]) => {
+      for (const target of placesOf(words, invocation)) into.add(target.path);
+    };
+    noteEveryWay(fetched, downloadedBy(invocation));
     isLinked ||= program === "ln";
     if (program === "mkdir") note(folders, operands(args));
     if (program === "git" && args[0]?.text === "clone") note(folders, writtenTo(invocation));
     const copy = program === "mv" ? copyOf(invocation) : undefined;
-    if (copy) note(renamed, [copy.into]);
+    if (copy) noteEveryWay(renamed, [copy.into]);
   }
 
   function forChild(scope: Scope, { passed, cleared }: Peeled) {
@@ -254,7 +257,7 @@ function readOnce(
     const values = new Map(exported(program, args, here));
     for (const name of reassigned(program, args)) assign(scope, name, values.get(name) ?? unsure(name));
     if (calling.size > 0) declareLocals(program, args, scope);
-    for (const name of keepsAssignments(program) ? peeled.passed : []) forget(scope, name);
+    for (const name of keepsAfterwards(program) ? peeled.passed : []) forget(scope, name);
     markExports(scope, program, args);
     forgetUnseen(invocation, command, scope);
     if (program === "cd" || program === "pushd" || program === "popd")
@@ -311,8 +314,9 @@ function readOnce(
     const inside = { ...forChild(scope, peeled), cwd: peeled.cwd, around: peeled.around, prefix: peeled.prefix };
     for (const found of program === "find" ? executed(args) : []) {
       for (const { words, folder } of onEachRoot(found, findRoots(args))) {
-        const cwd = folder ? moved(inside, folder, { folders: undefined }) : inside.cwd;
-        run({ ...command, words, outputs: [], overwritten: [] }, { ...inside, cwd }, depth + 1);
+        const there = fork(inside);
+        if (folder) changeFolder(there, "cd", [literal("-P"), folder], undefined);
+        run({ ...command, words, outputs: [], overwritten: [] }, there, depth + 1);
       }
     }
     const contained = inContainer(program, args);

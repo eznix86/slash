@@ -58,6 +58,10 @@ export function mayChangeUnseen(program: string, args: Word[]) {
   return DECLARERS.has(program) && args.some(namesAtRunTime);
 }
 
+const READERS = new Set(["read", ...LINE_READERS]);
+
+export const keepsAfterwards = (program: string) => !READERS.has(program) && keepsAssignments(program);
+
 export const keepsAssignments = (program: string) =>
   DECLARERS.has(program) || RUNS_UNSEEN.has(program) || SPECIAL_BUILTINS.has(program);
 
@@ -193,7 +197,7 @@ export function forgetUnexported(scope: Scope, { isAway }: { isAway: boolean }) 
   }
 }
 
-const MOST_FOLDERS = 4;
+const MOST_FOLDERS = 8;
 
 export const foldersOf = ({ cwd, alsoIn }: Pick<Scope, "cwd" | "alsoIn">) => [cwd, ...alsoIn];
 
@@ -290,28 +294,44 @@ export function moved(scope: Scope, target: Word | undefined, { folders, isLogic
   return !folders || existsSync(path) || folders.has(path) ? path : undefined;
 }
 
+function choiceIn(scope: Scope, target: Word | undefined) {
+  const found = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))(\/[^$]*)?$/.exec(target?.text ?? "");
+  if (!target || !found) return undefined;
+  const [, braced, bare, suffix = ""] = found;
+  const could = scope.variables.get((braced ?? bare)!)?.could;
+  return could && { target, could: withSuffix(target.text, could, suffix).could! };
+}
+
 export function changeFolder(scope: Scope, program: string, args: Word[], folders: ReadonlySet<string> | undefined) {
   const target = args.find((word) => !word.text.startsWith("-"));
-  const could = program === "popd" || !target ? undefined : expanded(target, scope.variables).could;
-  if (could) toOneOf(scope, { program, args, folders, could, target: target! });
+  const choice = program === "popd" ? undefined : choiceIn(scope, target);
+  if (choice) toOneOf(scope, { program, args, folders, ...choice });
   else fromEvery(scope, program, args, folders);
   for (const folder of foldersOf(scope)) scope.history.push({ kind: "folder", folder });
 }
 
+const ASSUMED_THERE: ReadonlySet<string> = new (class extends Set<string> {
+  override has() {
+    return true;
+  }
+})();
+
 type Choice = { program: string; args: Word[]; folders: ReadonlySet<string> | undefined; could: Could; target: Word };
 
 function toOneOf(scope: Scope, { program, args, folders, could, target }: Choice) {
-  const name = /[A-Za-z_]\w*/.exec(target.text)![0];
   const home = plainIn(scope.variables, "HOME") ?? homedir();
   const ways = foldersOf(scope).flatMap((cwd) => {
     const reached = could.values.map((value) => {
-      const way = { ...scope, cwd, variables: new Map(scope.variables).set(name, value) };
-      changeOne(way, program, args, folders);
-      return way.cwd ?? (value.isDynamic ? undefined : cwd);
+      const way = { ...scope, cwd };
+      const named = args.map((word) => (word === target ? value : word));
+      changeOne(way, program, named, folders && ASSUMED_THERE);
+      if (way.cwd === undefined) return value.isDynamic ? [undefined] : [cwd];
+      const isThere = !folders || existsSync(way.cwd) || folders.has(way.cwd);
+      return isThere ? [way.cwd] : [way.cwd, cwd];
     });
-    if (could.mayBeEmpty) reached.push(cwd, ...(target.isSplit ? [home] : []));
-    if (!could.isComplete || could.isTooMany) reached.push(undefined);
-    return reached;
+    if (could.mayBeEmpty) reached.push([cwd], ...(target.isSplit ? [[home]] : []));
+    if (!could.isComplete || could.isTooMany) reached.push([undefined]);
+    return reached.flat();
   });
   scope.previous = scope.cwd;
   setFolders(scope, ways);

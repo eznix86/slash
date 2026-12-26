@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import { judge } from "~/agent/risk/judge.ts";
-import { productionFindings } from "~/agent/risk/machines.ts";
+import { isInProduction, productionFindings } from "~/agent/risk/machines.ts";
 import type { Workspace } from "~/agent/risk/finding.ts";
 import { addressBook, isProduction, productionReach } from "~/machines/production.ts";
 import { found, lookBody } from "~/machines/scripts.ts";
@@ -420,5 +420,14 @@ test("a lookup that failed or came too late is asked again", async () => {
 test("a command that breaks the reader is not taken to stay away from production", async () => {
   const command = `${"echo $(".repeat(20000)}ls${")".repeat(20000)}`;
   const findings = await productionFindings(command, async () => ({ kind: "elsewhere" }));
-  expect(findings.map((finding) => finding.rule)).toEqual(["unreadable"]);
+  expect(findings.map((finding) => finding.rule)).toEqual(["reachesProduction"]);
+});
+
+test("a reach that fails counts as production, for a command and for what runs in a terminal", async () => {
+  const reach = async () => {
+    throw new Error("no address");
+  };
+  const findings = await productionFindings("ssh box uptime", reach);
+  expect(findings.map((finding) => finding.rule)).toEqual(["reachesProduction"]);
+  expect(await isInProduction([{ name: "ssh", command: "ssh box" }], reach)).toBe(true);
 });

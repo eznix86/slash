@@ -92,6 +92,15 @@ export function readScript(text: string): Script {
     return inside;
   }
 
+  function isArithmetic(from: number) {
+    let depth = 0;
+    for (let ahead = from; ahead < text.length; ahead++) {
+      if (text[ahead] === "(") depth++;
+      else if (text[ahead] === ")" && --depth === 1) return text[ahead + 1] === ")";
+    }
+    return true;
+  }
+
   function arithmetic() {
     const start = at;
     let depth = 0;
@@ -125,7 +134,7 @@ export function readScript(text: string): Script {
   }
 
   function dollar(into: Word) {
-    if (text.startsWith("$((", at)) {
+    if (text.startsWith("$((", at) && isArithmetic(at + 1)) {
       at++;
       into.text += `$${arithmetic()}`;
       into.isDynamic = true;
@@ -289,7 +298,7 @@ export function readScript(text: string): Script {
       } else if (BLANK.test(char)) {
         endWord();
         at++;
-      } else if (!word && current.words.length === 0 && text.startsWith("((", at)) {
+      } else if (!word && current.words.length === 0 && text.startsWith("((", at) && isArithmetic(at)) {
         arithmetic();
         current.words.push({ text: ":", isDynamic: false, isPattern: false, inner: [] });
       } else if (redirection) {

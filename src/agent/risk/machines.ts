@@ -83,9 +83,14 @@ export async function productionFindings(command: string, reach: ProductionReach
   try {
     return await reachedBy(command, reach);
   } catch {
-    return [brokenReading()];
+    return [UNREAD_REACH];
   }
 }
+
+const UNREAD_REACH: Finding = {
+  rule: "reachesProduction",
+  says: "may reach a production machine: the command cannot be read",
+};
 
 async function reachedBy(command: string, reach: ProductionReach) {
   const found: Finding[] = [];
@@ -109,7 +114,17 @@ async function logsIntoProduction(command: string, reach: ProductionReach) {
   return false;
 }
 
-export async function isInProduction(running: readonly { name: string; command: string }[], reach: ProductionReach) {
+type Running = readonly { name: string; command: string }[];
+
+export async function isInProduction(running: Running, reach: ProductionReach) {
+  try {
+    return await anyInProduction(running, reach);
+  } catch {
+    return true;
+  }
+}
+
+async function anyInProduction(running: Running, reach: ProductionReach) {
   for (const { name, command } of running) {
     const isLogin = logsIn(name) || name === "mosh-client";
     const isRead = readInvocations(command, START_FOLDER).invocations.some(({ program }) => logsIn(program));

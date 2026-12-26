@@ -4,8 +4,8 @@ import {
   assign,
   assignedValue,
   distrustTmpdir,
+  changeFolder,
   forget,
-  moved,
   type Scope,
   unsure,
 } from "~/agent/risk/scope.ts";
@@ -138,8 +138,7 @@ function unwrap(peeled: Peeled) {
     const folder = program === "env" ? /^(?:-C|--chdir=?)(.*)$/.exec(text) : null;
     if (folder) {
       const target = folder[1] ? literal(folder[1]) : words[0];
-      peeled.alsoIn = peeled.alsoIn.map((cwd) => moved({ ...peeled, cwd }, target, { folders: peeled.folders }));
-      peeled.cwd = moved(peeled, target, { folders: peeled.folders });
+      if (target) changeFolder(peeled, "cd", [literal("-P"), target], peeled.folders);
       if (!folder[1]) strip(peeled, 1);
       continue;
     }

@@ -1,21 +1,26 @@
 import { resolve } from "node:path";
 import { valuedBy } from "~/agent/risk/flags.ts";
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import { gitLines, matched, type Target, targetOf } from "~/agent/risk/place.ts";
+import { gitLines, isEitherWay, matched, type Target, targetOf, targetsOf } from "~/agent/risk/place.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { afterFlags, has, hasLetter, operands, separated, texts, valueOf } from "~/agent/risk/words.ts";
 
-function gitCall({ program, args, cwd, variables, onMachine }: Invocation) {
-  if (program !== "git") return undefined;
+function gitCalls({ program, args, cwd, variables, onMachine }: Invocation) {
+  if (program !== "git") return [];
   const at = afterFlags(args, valuedBy(program));
   const [moved] = valueOf(args.slice(0, at), "-C");
-  const into = moved && targetOf(moved, cwd, variables);
-  const folder = !into ? cwd : into.kind === "path" ? into.path : undefined;
-  return { verb: args[at]?.text ?? "", rest: args.slice(at + 1), cwd: onMachine ? undefined : folder };
+  const into = !moved
+    ? []
+    : isEitherWay(moved, variables)
+      ? targetsOf(moved, cwd, variables)
+      : [targetOf(moved, cwd, variables)];
+  const folders = moved ? into.map((target) => (target.kind === "path" ? target.path : undefined)) : [cwd];
+  const call = { verb: args[at]?.text ?? "", rest: args.slice(at + 1) };
+  return folders.map((folder) => ({ ...call, cwd: onMachine ? undefined : folder }));
 }
 
 export function pushes(invocation: Invocation) {
-  const git = gitCall(invocation);
+  const [git] = gitCalls(invocation);
   return git?.verb === "push" && !has(git.rest, "--dry-run", "-n");
 }
 
@@ -35,9 +40,11 @@ async function isUnchanged(paths: Word[], cwd: string | undefined, moved: Readon
 }
 
 export async function discards(invocation: Invocation) {
-  const git = gitCall(invocation);
-  if (!git) return false;
-  const { verb, rest, cwd } = git;
+  for (const git of gitCalls(invocation)) if (await discardsIn(git, invocation)) return true;
+  return false;
+}
+
+async function discardsIn({ verb, rest, cwd }: ReturnType<typeof gitCalls>[number], invocation: Invocation) {
   if (verb === "reset") return has(rest, "--hard", "--merge", "--keep");
   if (verb === "clean") return !has(rest, "--dry-run") && !hasLetter(rest, "n");
   if (verb === "rm") return has(rest, "--force") || hasLetter(rest, "f");
@@ -61,7 +68,7 @@ export async function discards(invocation: Invocation) {
 }
 
 export function rewrites(invocation: Invocation) {
-  const git = gitCall(invocation);
+  const [git] = gitCalls(invocation);
   if (!git) return false;
   const { verb, rest, cwd } = git;
   const [first] = operands(rest);

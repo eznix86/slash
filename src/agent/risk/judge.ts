@@ -60,7 +60,10 @@ function createdBy(invocation: Invocation) {
     const certain = named.filter((word) => !isEitherWay(word, invocation.variables));
     return placesOf(certain, invocation).map((target) => followed(target.path));
   };
-  const isOpen = replacedBy(invocation).some((word) => isEitherWay(word, invocation.variables));
+  const into = copyOf(invocation)?.into;
+  const isOpen = [...replacedBy(invocation), ...(into ? [into] : [])].some((word) =>
+    isEitherWay(word, invocation.variables),
+  );
   const replaced = isOpen ? [] : program === "mv" ? pathsOf(replacedBy(invocation)) : replacedPaths(invocation);
   return [
     ...containersStartedBy(invocation),
