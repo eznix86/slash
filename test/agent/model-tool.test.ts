@@ -78,6 +78,7 @@ async function agentWith() {
   const router = provider("openrouter", "key", [
     haiku("anthropic/claude-haiku-4.5", "Anthropic: Claude Haiku 4.5", 2),
     { id: "mystery/haikuish", name: "Mystery", cost: priced(0, 0) },
+    { id: "mystery/gratis:free", name: "Gratis", cost: priced(0, 0) },
     ...many(30),
   ]);
   const local = provider("ollama", "local", [{ id: "qwen3:8b", contextWindow: 32_000 }]);
@@ -160,6 +161,12 @@ test("a local model is free on your own server, and an unpriced model has no pri
   expect(await looking({ search: "mystery" })).toContain("no price known");
 });
 
+test("a model that its id calls free and that costs nothing is free", async () => {
+  const { looking } = await agentWith();
+
+  expect(await looking({ search: "gratis" })).toContain("Gratis · free · ");
+});
+
 test("among equal matches the cheaper model comes first", () => {
   const listed = (id: string, price: number) => ({ provider: "p", id, name: id, cost: priced(price, price) });
 
@@ -182,7 +189,7 @@ test("without a search there are counts, the current model and the default for s
   await settings.saveModelOf("subagent-model", { provider: "openrouter", modelId: "mystery/haikuish" });
 
   expect(linesOf(await looking({}))).toEqual([
-    "openrouter: 32 models",
+    "openrouter: 33 models",
     "anthropic: 2 models",
     "ollama: 1 model",
     "Current model: anthropic/claude-haiku-4-5",

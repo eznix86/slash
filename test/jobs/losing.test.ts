@@ -1,15 +1,20 @@
 import { expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { hostJob } from "~/commands/host/host-job.ts";
 import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
 import { finishMoves, noteSwap } from "~/undo/aside.ts";
 import { undoStore } from "~/undo/history.ts";
+import { createRecorder } from "~/undo/recorder.ts";
+import { cloneProject } from "~/jobs/clone.ts";
+import { planJob } from "~/jobs/plan.ts";
+import { tryLockRemovedOnRelease } from "~/support/lock.ts";
+import { until } from "~test/support/background.ts";
 import { applyUndo, listUndo } from "~/undo/restore.ts";
 import { git, useRepository } from "~test/jobs/project.ts";
 
-const { root, home, folder, sessions, write, read, repository, delivered } = useRepository();
+const { root, home, folder, sessions, write, read, repository, job, delivered } = useRepository();
 const lines = (...all: string[]) => all.join("\n") + "\n";
 const LETTERS = lines("a", "b", "c", "d", "e", "f", "g");
 
@@ -129,7 +134,7 @@ test("a commit in a linked worktree inside the project does not reach the reposi
 
 test("a rename that only changes case is delivered, and undone", async () => {
   await repository({ "Foo.ts": "foo\n", "Dir/Bar.ts": "bar\n" });
-  const names = () => [...readdirSync(folder()), ...readdirSync(join(folder(), "dir"))].sort();
+  const names = () => [...readdirSync(folder()), ...readdirSync(join(folder(), "Dir"))].sort();
   const { delivery, holdsMore } = await delivered(async (copy) => {
     await rename(join(copy, "Foo.ts"), join(copy, "foo.ts"));
     await rename(join(copy, "Dir/Bar.ts"), join(copy, "Dir/bar.ts"));
@@ -174,4 +179,145 @@ test("a task whose run cannot begin again after a failed copy is reported as bro
     throw new Error("no model");
   });
   expect(broken).toEqual(["no model"]);
+});
+
+test("a project whose .git is a link gets no copy, and a copy of it takes nothing from the real one", async () => {
+  await repository({ "a.txt": "a\n" });
+  git(folder(), "worktree", "add", "--quiet", join(root(), "mine"));
+  const real = join(root(), "real-git");
+  for (const link of [real, "../real-git"]) {
+    renameSync(join(folder(), ".git"), real);
+    symlinkSync(link, join(folder(), ".git"));
+    expect(await planJob({ folder: folder(), home: home(), isGlobal: false })).toMatchObject({ kind: "inPlace" });
+    const copy = join(root(), "cloned");
+    await expect(cloneProject(folder(), copy, new AbortController().signal)).rejects.toThrow("is a link");
+    expect(readdirSync(join(real, "worktrees"))).toEqual(["mine"]);
+    rmSync(copy, { recursive: true });
+    rmSync(join(folder(), ".git"));
+    renameSync(real, join(folder(), ".git"));
+  }
+});
+
+test("a delivery after an undo keeps its own entry when the undo is taken back", async () => {
+  await repository({ "a.txt": "a\n" });
+  const started = await delivered((copy) => write({ "a.txt": "job\n" }, copy));
+  await undo();
+  await write({ "b.txt": "b\n" }, started.inCopy);
+  await started.deliver();
+  const store = undoStore(sessions());
+  await applyUndo(store, (await listUndo(store, folder())).offers.back!, { includesChanged: false });
+  expect(await read("a.txt")).toBe("job\n");
+  await undo();
+  expect(existsSync(join(folder(), "b.txt"))).toBe(false);
+});
+
+test("an undo that was shown before a second delivery is not carried out", async () => {
+  await repository({ "a.txt": "a\n" });
+  const started = await delivered((copy) => write({ "a.txt": "job\n" }, copy));
+  const store = undoStore(sessions());
+  const shown = (await listUndo(store, folder())).offers.undo!;
+  await Bun.sleep(2);
+  await write({ "b.txt": "b\n" }, started.inCopy);
+  await started.deliver();
+  expect(await applyUndo(store, shown, { includesChanged: false })).toEqual({ kind: "outdated" });
+  expect(await read("b.txt")).toBe("b\n");
+});
+
+test("a delivery can still be undone after a run finds too many files", async () => {
+  await repository({ "a.txt": "a\n" });
+  await delivered((copy) => write({ "a.txt": "job\n" }, copy));
+  const limits = { files: 1, milliseconds: 30_000 };
+  await write({ "one.txt": "1\n", "two.txt": "2\n" });
+  const recorder = createRecorder({
+    store: undoStore(sessions()),
+    folder: folder(),
+    session: "s",
+    isGlobal: false,
+    limits,
+    warn: () => {},
+  });
+  await recorder.begin("next");
+  await recorder.beforeChange("next");
+  await recorder.end();
+  await undo();
+  await undo();
+  expect(await read("a.txt")).toBe("a\n");
+});
+
+test("new tags of a job come over, also one that alone holds its commit", async () => {
+  await repository({ "a.txt": "a\n" });
+  const { delivery, holdsMore } = await delivered(async (copy) => {
+    git(copy, "checkout", "--quiet", "--detach");
+    await write({ "a.txt": "tagged\n" }, copy);
+    git(copy, "commit", "--quiet", "-am", "only a tag holds this");
+    git(copy, "tag", "-a", "v1", "-m", "v1");
+    git(copy, "checkout", "--quiet", "main");
+  });
+  expect(delivery.tags).toEqual(["v1"]);
+  expect(git(folder(), "log", "-1", "--format=%s", "v1")).toBe("only a tag holds this");
+  expect(await holdsMore()).toBe(false);
+});
+
+test("a tag whose name is taken stays in the copy, and the delivery says so", async () => {
+  await repository({ "a.txt": "a\n" });
+  git(folder(), "tag", "v1");
+  const mine = git(folder(), "rev-parse", "v1");
+  const { delivery, holdsMore } = await delivered(async (copy) => {
+    await write({ "a.txt": "tagged\n" }, copy);
+    git(copy, "commit", "--quiet", "-am", "moved");
+    git(copy, "tag", "--force", "v1");
+  });
+  expect(git(folder(), "rev-parse", "v1")).toBe(mine);
+  expect(delivery.note).toContain("tag v1");
+  expect(delivery.copy).toBeDefined();
+  expect(await holdsMore()).toBe(true);
+});
+
+test("commits of a SHA-256 repository are brought over", async () => {
+  git(folder(), "init", "--quiet", "--object-format=sha256");
+  await write({ "a.txt": "a\n" });
+  git(folder(), "add", "--all");
+  git(folder(), "commit", "--quiet", "-m", "start");
+  const { delivery } = await delivered(async (copy) => {
+    await write({ "a.txt": "job\n" }, copy);
+    git(copy, "commit", "--quiet", "-am", "from the job");
+  });
+  expect(delivery.note).toBeUndefined();
+  expect(delivery.branches).toEqual(["slash/task-1"]);
+});
+
+test("commits that move a submodule are brought over without a fetch inside it", async () => {
+  const library = join(root(), "library");
+  mkdirSync(library);
+  git(library, "init", "--quiet");
+  writeFileSync(join(library, "l.txt"), "l\n");
+  git(library, "add", "--all");
+  git(library, "commit", "--quiet", "-m", "library");
+  await repository({ "a.txt": "a\n" });
+  git(folder(), "-c", "protocol.file.allow=always", "submodule", "add", "--quiet", library, "sub");
+  git(folder(), "commit", "--quiet", "-m", "with a submodule");
+  const { delivery } = await delivered(async (copy) => {
+    await write({ "sub/l.txt": "job\n" }, copy);
+    git(join(copy, "sub"), "commit", "--quiet", "-am", "in the submodule");
+    git(copy, "commit", "--quiet", "-am", "move it");
+  });
+  expect(delivery.branches).toEqual(["slash/task-1"]);
+  expect(delivery.note).toBeUndefined();
+});
+
+test("a newer edit of a conflicting file in the copy is not replaced by the markers", async () => {
+  await repository({ "a.txt": "a\n" });
+  const started = await job();
+  await write({ "a.txt": "job\n" }, started.inCopy);
+  await write({ "a.txt": "mine\n" });
+  const lock = join(home(), "_copies", `project-${Bun.hash(folder())}.lock`);
+  const held = tryLockRemovedOnRelease(lock)!;
+  const delivering = started.deliver();
+  await until(() => existsSync(sessions()) || undefined);
+  await write({ "a.txt": "newer\n" }, started.inCopy);
+  held[Symbol.dispose]();
+  const { delivery, unsolved } = await delivering;
+  expect(await read("a.txt", started.inCopy)).toBe("newer\n");
+  expect(unsolved).toEqual([]);
+  expect(delivery.conflicts).toEqual(["a.txt"]);
 });

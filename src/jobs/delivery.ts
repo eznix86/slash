@@ -8,6 +8,7 @@ export type Delivery = {
   conflicts: string[];
   left: string[];
   branches?: string[];
+  tags?: string[];
   copy?: string;
   note?: string;
 };
@@ -28,6 +29,7 @@ export function isDelivery(value: unknown): value is Delivery {
     areTexts(value.conflicts) &&
     areTexts(value.left) &&
     (value.branches === undefined || areTexts(value.branches)) &&
+    (value.tags === undefined || areTexts(value.tags)) &&
     isOptionalText(value.copy) &&
     isOptionalText(value.note)
   );

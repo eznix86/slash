@@ -1,6 +1,6 @@
 import { type Change, withLineCounts } from "~/undo/changes.ts";
 import { isSameState } from "~/undo/file-state.ts";
-import { MOST_RUNS, type Run, type UndoHistory } from "~/undo/history.ts";
+import { type History, MOST_RUNS, type Run, type UndoHistory } from "~/undo/history.ts";
 
 export type Delivering = Pick<Run, "id" | "folder" | "session" | "title" | "startedAt">;
 
@@ -17,8 +17,18 @@ function joined(earlier: Change[], later: Change[]) {
   return [...byPath.values()];
 }
 
+function entryFor({ runs, undone }: History, id: string) {
+  const taken = new Set(undone.map((step) => step.run.id));
+  const isOfJob = (other: string) => other === id || other.startsWith(`${id}-`);
+  const found = runs.findLast((run) => isOfJob(run.id) && !taken.has(run.id));
+  if (found) return { id: found.id, found };
+  let free = id;
+  for (let count = 2; taken.has(free); count++) free = `${id}-${count}`;
+  return { id: free, found: undefined };
+}
+
 export async function openDelivered(history: UndoHistory, delivering: Delivering) {
-  const found = (await history.read()).runs.find((run) => run.id === delivering.id);
+  const { id, found } = entryFor(await history.read(), delivering.id);
   let isCounted = found !== undefined;
   return async function record(changes: Change[]) {
     const current = await history.read();
@@ -26,6 +36,7 @@ export async function openDelivered(history: UndoHistory, delivering: Delivering
     const others = await history.openRuns();
     const run: Run = {
       ...delivering,
+      id,
       endedAt: Date.now(),
       changes: whole,
       skipped: [],

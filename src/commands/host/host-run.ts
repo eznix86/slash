@@ -307,7 +307,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       return { task: task.id, worksIn };
     },
 
-    isPreparing: () => job?.isBusy() === true,
+    doing: () => job?.doing(),
     ready: async () => void (await job?.settled()),
 
     async finish(ending: Exclude<HostEnding, "abandoned">) {

@@ -90,7 +90,7 @@ Not covered:
 
 In your home folder, in `/`, in a folder above your home and in the global conversation there is no snapshot. Only the files that the `write` and `edit` tools touched are kept, and not those that git ignores. The list names those when they changed.
 
-The same holds for a folder whose snapshot has more than 20,000 files, or whose first snapshot takes more than 2.5 seconds. slash says so once and drops the history of that folder. A later snapshot that takes too long covers only `write` and `edit` for that run. Its list says so, also when it has no file to show.
+The same holds for a folder whose snapshot has more than 20,000 files, or whose first snapshot takes more than 2.5 seconds. slash says so once. A folder that grows past this after runs were kept keeps them: later runs cover only `write` and `edit`. A later snapshot that takes too long covers only `write` and `edit` for that run. Its list says so, also when it has no file to show.
 
 When runs work in one folder at the same time, each list can hold changes of the other, and it says so. A run that was cut off is listed with all that changed since it began. Without `git`, runs work as usual and there is nothing to undo.
 

@@ -2,6 +2,7 @@ import { rmSync } from "node:fs";
 import { performCall } from "~/agent/conversation-calls.ts";
 import { partialAnswer } from "~/agent/partial-answer.ts";
 import type { AppOptions } from "~/app.ts";
+import type { Doing } from "~/commands/host/host-job.ts";
 import { createHostLife } from "~/commands/host/host-life.ts";
 import { createHostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
@@ -10,6 +11,11 @@ import { type BecomeTask, PROTOCOL_VERSION, readRequest, type Request, SERVED_TO
 import { holdSocket } from "~/tasks/store.ts";
 
 const START_WAIT_MS = 10_000;
+
+const BUSY_WITH = {
+  preparing: "preparing its copy of the project",
+  delivering: "delivering its changes",
+} satisfies Record<Doing, string>;
 
 const REFUSED_WHILE_ENDING: readonly Request["kind"][] = [
   "open",
@@ -129,8 +135,9 @@ export async function agentHost(options: AppOptions, socket: string) {
           if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
         };
         refuseIfTaken();
-        if (run.isPreparing()) {
-          await update({ kind: "preparing", text: `Task ${task} is preparing its copy of the project` });
+        const doing = run.doing();
+        if (doing) {
+          await update({ kind: "preparing", text: `Task ${task} is ${BUSY_WITH[doing]}` });
           await run.ready();
           if (life.isEnding()) throw new Ended(`Task ${task} has ended`);
           refuseIfTaken();

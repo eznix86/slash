@@ -8,9 +8,11 @@ function wherever(setting: JobSetting) {
       return "You work in the user's folder itself. Do not commit unless the user asked for it.";
     case "copy":
       return (
-        `You work in a copy of ${setting.original}, at ${setting.work}. A path under ${setting.original} means the ` +
-        "same file in your copy. slash puts your changes into the original when you finish, so do not write there " +
-        "yourself, and do not commit unless the user asked for it. Files that git ignores are not taken over."
+        `You work in a copy of ${setting.original}, at ${setting.work}. Every command and file tool already starts ` +
+        "there: do not cd into it, and use relative paths. A path the user gives under " +
+        `${setting.original} means the same file in your copy. slash puts your changes into the original when you ` +
+        "finish, so do not write there yourself, and do not commit unless the user asked for it. Files that git " +
+        "ignores are not taken over."
       );
     default:
       return setting satisfies never;

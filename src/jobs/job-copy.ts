@@ -1,6 +1,6 @@
 import { mkdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { keepCommit, type Tip, tipsOf } from "~/jobs/commits.ts";
+import { keepCommit, keepTag, keyOf, type Tip, tipsOf } from "~/jobs/commits.ts";
 import { cloneProject } from "~/jobs/clone.ts";
 import { copiesDirectory, makeCopyDirectory, removeCopy } from "~/jobs/copies.ts";
 import { type CopyState, copyState } from "~/jobs/copy-state.ts";
@@ -86,7 +86,8 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
   const snapshotting = { repository, store, copy: plan.copy };
   const marked = new Set<string>();
   let base = start.base;
-  const seen = new Set(start.tips.map(({ commit }) => commit));
+  const seen = new Set(start.tips.map(keyOf));
+  const tags: string[] = [];
   const branchOf = new Map<string, string>();
   let changed: Delivery["changed"] = [];
 
@@ -171,9 +172,9 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     }
   }
 
-  async function markInCopy(path: string, content: Uint8Array) {
+  async function markInCopy({ path, after }: Change, content: Uint8Array) {
     const { state } = readState(join(plan.copy, path));
-    if (!isStorable(state) || state.kind === "absent") return false;
+    if (!isStorable(state) || state.kind === "absent" || !isSameState(state, after)) return false;
     const merged = { kind: state.kind, blob: await repository.save(content), mode: state.mode };
     const aside = { to: join(store, "replaced", crypto.randomUUID()), moving: join(store, "moving") };
     const make = writing(merged, content, { keepsMode: true });
@@ -200,13 +201,24 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
   }
 
   async function commits(wanted: string) {
+    const complaints: string[] = [];
     for (const tip of await tipsOf(plan.copy)) {
-      if (seen.has(tip.commit)) continue;
+      if (seen.has(keyOf(tip))) continue;
       const bringing = { original: plan.original, copy: plan.copy, wanted, tip, earlier: branchOf.get(tip.name) };
-      const branch = await keepCommit(bringing);
-      if (branch !== undefined) branchOf.set(tip.name, branch);
-      seen.add(tip.commit);
+      try {
+        if (tip.kind === "tag") {
+          const tag = await keepTag(bringing);
+          if (tag !== undefined) tags.push(tag);
+        } else {
+          const branch = await keepCommit(bringing);
+          if (branch !== undefined) branchOf.set(tip.name, branch);
+        }
+        seen.add(keyOf(tip));
+      } catch (error) {
+        complaints.push(messageOf(error));
+      }
     }
+    return complaints;
   }
 
   async function bringAll(history: UndoHistory, changes: Change[], kept: string, request: DeliveryRequest) {
@@ -225,9 +237,10 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
       marked.delete(path);
     }
 
-    async function refuse(path: string, { merged, current }: Extract<Judged, { kind: "conflict" }>) {
+    async function refuse(change: Change, { merged, current }: Extract<Judged, { kind: "conflict" }>) {
+      const { path } = change;
       brought.conflicts.push(path);
-      if (!request.mayAsk || merged === undefined || !(await markInCopy(path, merged))) return;
+      if (!request.mayAsk || merged === undefined || !(await markInCopy(change, merged))) return;
       brought.held.set(path, current);
       marked.add(path);
       brought.unsolved.push(path);
@@ -245,7 +258,7 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
             settled(change.path);
             break;
           case "conflict":
-            await refuse(change.path, judged);
+            await refuse(change, judged);
             break;
           default:
             judged satisfies never;
@@ -302,7 +315,7 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     const { held, conflicts, unsolved, failure } = await bringOver(await read(now).changes(), request);
     const notes = failure === undefined ? [] : [`The delivery is not complete: ${failure}`];
     try {
-      await commits(request.branch);
+      notes.push(...(await commits(request.branch)));
     } catch (error) {
       notes.push(messageOf(error));
     }
@@ -320,6 +333,7 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
       conflicts,
       left,
       ...(branches.length > 0 && { branches }),
+      ...(tags.length > 0 && { tags: [...tags] }),
       ...(notes.length > 0 && { note: notes.join(" · ") }),
       ...(hasRest && { copy: plan.copy }),
     };
@@ -340,7 +354,7 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
         ("blob" in state && "blob" in after && state.blob !== after.blob)
       );
     });
-    const committed = (await tipsOf(plan.copy)).some(({ commit }) => !seen.has(commit));
+    const committed = (await tipsOf(plan.copy)).some((tip) => !seen.has(keyOf(tip)));
     return differs || left().length > 0 || committed;
   }
 

@@ -20,7 +20,7 @@ function listed(files: string[], separator: string) {
 const counted = ({ path, added, removed }: Delivered) =>
   [named(path), added ? `+${added}` : "", removed ? `-${removed}` : ""].filter(Boolean).join(" ");
 
-export function deliveryLines({ folder, changed, conflicts, left, branches, copy, note }: Delivery) {
+export function deliveryLines({ folder, changed, conflicts, left, branches, tags, copy, note }: Delivery) {
   const where = underHome(folder);
   const kept = copy === undefined ? "" : underHome(copy);
   const lines: string[] = [];
@@ -34,6 +34,7 @@ export function deliveryLines({ folder, changed, conflicts, left, branches, copy
     const word = branches.length === 1 ? "branch" : "branches";
     lines.push(`commits  on ${word} ${listed(branches.map(named), ", ")} in ${where}`);
   }
+  if (tags !== undefined) lines.push(`tags  ${listed(tags.map(named), ", ")} in ${where}`);
   if (note !== undefined) lines.push(named(note));
   if (copy !== undefined && conflicts.length === 0 && left.length === 0) lines.push(`changes are in ${kept}`);
   return lines;

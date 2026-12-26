@@ -311,7 +311,8 @@ export async function applyUndo(store: string, shown: Offer, choice: Choice): Pr
   if (busy) return { kind: "busy", run: busy };
   const record = await history.read();
   const offer = offered(store, record, shown.direction, shown.past);
-  if (!offer || offer.run.id !== shown.run.id) return { kind: "outdated" };
+  const isAsShown = offer?.run.id === shown.run.id && offer.run.endedAt === shown.run.endedAt;
+  if (!offer || !isAsShown) return { kind: "outdated" };
   const { run, direction, findings } = offer;
   if (offer.passes && direction === "undo") {
     retire(record, run, []);

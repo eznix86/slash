@@ -1,4 +1,4 @@
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { copiesDirectory, copyDirectory, newCopyName } from "~/jobs/copies.ts";
@@ -33,7 +33,8 @@ export async function planJob({ folder, home, isGlobal }: PlanRequest): Promise<
   if (isGlobal || !coversWholeFolder(folder)) return { kind: "inPlace" };
   if (!isGitInstalled()) return { kind: "inPlace", reason: "git is not installed" };
   const original = await projectOf(folder);
-  const git = statSync(join(original, ".git"), { throwIfNoEntry: false });
+  const git = lstatSync(join(original, ".git"), { throwIfNoEntry: false });
+  if (git?.isSymbolicLink()) return { kind: "inPlace", reason: "its .git is a link" };
   if (git && !git.isDirectory()) {
     return { kind: "inPlace", reason: "this is a linked worktree or a submodule" };
   }

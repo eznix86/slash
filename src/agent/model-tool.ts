@@ -40,7 +40,8 @@ export function modelTools({ catalog, subagentModel }: ModelList) {
         return `free on your own ${catalog.models.getProvider(model.provider)?.name}`;
       }
       const price = priceOf(model);
-      const words = price ? `$${price.input} in, $${price.output} out per million tokens` : "no price known";
+      const unpriced = model.id.endsWith(":free") ? "free" : "no price known";
+      const words = price ? `$${price.input} in, $${price.output} out per million tokens` : unpriced;
       return subscribed.has(model.provider) ? `${words} (subscription)` : words;
     }
 

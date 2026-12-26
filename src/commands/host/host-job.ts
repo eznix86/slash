@@ -6,6 +6,8 @@ import type { CopyPlan } from "~/jobs/plan.ts";
 import { messageOf } from "~/support/message-of.ts";
 import type { Delivering } from "~/undo/delivered.ts";
 
+export type Doing = "preparing" | "delivering";
+
 export type HostJobOptions = {
   home: string;
   plan: CopyPlan;
@@ -33,6 +35,7 @@ export function hostJob(options: HostJobOptions) {
   let pending = 0;
   let queue: Promise<void> = Promise.resolve();
   let isSolving = false;
+  let isBegun = false;
 
   const empty = () => ({ folder: plan.original, changed: [], conflicts: [], left: [] }) satisfies Delivery;
 
@@ -80,6 +83,7 @@ export function hostJob(options: HostJobOptions) {
 
   return {
     isBusy: () => pending > 0,
+    doing: (): Doing | undefined => (pending === 0 ? undefined : isBegun ? "delivering" : "preparing"),
     settled: () => queue,
     abort: () => aborting.abort(),
     start(begin: (failure: string | undefined) => Promise<void>) {
@@ -95,6 +99,7 @@ export function hostJob(options: HostJobOptions) {
           record({ ...empty(), note: `No copy was made, so the task works in this folder: ${failure}` });
         }
         await begin(failure).catch((error: unknown) => options.onBroken(messageOf(error)));
+        isBegun = true;
       });
     },
     idle() {

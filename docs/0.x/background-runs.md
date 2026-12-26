@@ -21,7 +21,7 @@ Task 4 works in its own copy of the project: fix the login test · / tasks to lo
 
 The job works in a copy of the project, so you can go on with your files. The project is the git repository around your folder, or else the folder. The copy holds everything, also uncommitted changes and ignored files such as `node_modules` and `.env`. It is in `~/.slash/_copies`, and on macOS and many Linux disks it takes little space. The session, memory, todos and the task belong to your folder, not to the copy.
 
-A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, and in a linked worktree or a submodule. It does the same when the copy cannot be made, and names the reason.
+A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, and in a linked worktree, a submodule or a project whose `.git` is a link. It does the same when the copy cannot be made, and names the reason.
 
 ### Delivery
 
@@ -35,7 +35,7 @@ changed  src/auth.ts +3 -1 · test/login.test.ts +8 -2 · in ~/code/app
 - When the two cannot be merged, your file stays. The agent gets one message to solve it in its copy. When it cannot, you see `conflict` and the path of the copy. A file that is not text, or deleted by one side, is left to you at once.
 - Ignored files and `.git` are never changed. Ignored files that the job made or changed stay in the copy and are named. Files in `node_modules` and in usual build and cache folders are not.
 - Changes in a repository inside the project, and files over 5 MB, stay in the copy and are named.
-- Commits and stashes of the job go to a branch `slash/task-<number>`, then `-2`, `-3`. With a branch named `slash` of your own, the name is `slash-task-<number>`. Your branches do not move. The changed files are also in your folder.
+- Commits and stashes of the job go to a branch `slash/task-<number>`, then `-2`, `-3`. New tags of the job come over under their own name. When you have a tag of that name, the task says so and keeps the copy. With a branch named `slash` of your own, the name is `slash-task-<number>`. Your branches do not move. The changed files are also in your folder.
 - A linked worktree or submodule inside the project that points outside of the copy gets an empty repository of its own in the copy. A job cannot commit to your repository through it.
 - When the delivery stops in the middle, for example on a full disk, the task says that it is not complete. What was written can be undone, and the rest is in the copy.
 - [`/ undo`](./undo) takes back the whole job.

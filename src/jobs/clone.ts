@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { readFile, readlink, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { isWithin } from "~/jobs/plan.ts";
@@ -25,6 +25,7 @@ async function output(command: string[], signal: AbortSignal) {
 
 export async function cloneProject(original: string, copy: string, signal: AbortSignal) {
   await output(["cp", ...CLONING, original, copy], signal);
+  if (lstatSync(join(copy, ".git"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("its .git is a link");
   await rm(join(copy, ".git", "index.lock"), { force: true });
   await cutOffNested(copy, signal);
   await refuseSharedRepository(copy);

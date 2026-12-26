@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { tryLockRemovedOnRelease } from "~/support/lock.ts";
 import { connectMessages, type Connection } from "~/support/socket-messages.ts";
 import { PROTOCOL_VERSION, type Request } from "~/tasks/protocol.ts";
 import { openTaskStore } from "~/tasks/store.ts";
@@ -12,6 +13,7 @@ import { createProject } from "~test/support/project.ts";
 
 setDefaultTimeout(30_000);
 const cli = join(import.meta.dir, "..", "support", "faux-cli.ts");
+const jobCli = join(import.meta.dir, "..", "support", "job-cli.ts");
 
 let project: Awaited<ReturnType<typeof createProject>>;
 const hosts: number[] = [];
@@ -34,9 +36,9 @@ async function connect(version = PROTOCOL_VERSION) {
   return connection;
 }
 
-async function host(env: Record<string, string> = {}) {
+async function host(env: Record<string, string> = {}, program = cli) {
   await mkdir(join(project.home, "_tasks"), { recursive: true });
-  const child = Bun.spawn([process.execPath, cli, HOST_FLAG, socket()], {
+  const child = Bun.spawn([process.execPath, program, HOST_FLAG, socket()], {
     cwd: project.folder,
     env: { ...project.env("report"), ...env },
     stdio: ["ignore", "ignore", "ignore"],
@@ -128,6 +130,31 @@ test("of two screens that open a job during its copy, one gets it and the other 
   await until(() => (taken() + refused().length === 2 ? true : undefined));
   expect(taken()).toBe(1);
   expect(refused()).toEqual(["Task 1 is open on another screen"]);
+});
+
+async function textOnOpen() {
+  const connection = await connect();
+  const attach = updates(connection, { kind: "attach" });
+  await until(() => attach.seen.length > 0 || attach.failure.reason || undefined);
+  const [first] = attach.seen as { kind: string; text?: string }[];
+  if (first?.kind === "opened") await ask(connection, { kind: "detach" });
+  connection.close();
+  return first?.text;
+}
+
+test("opening a job while it delivers says that it is delivering", async () => {
+  git(project.folder, "init", "--quiet");
+  await mkdir(join(project.home, "_copies"), { recursive: true });
+  using _held = tryLockRemovedOnRelease(join(project.home, "_copies", `project-${Bun.hash(project.folder)}.lock`))!;
+  await host({ JOB_RUNS: "echo b > made.txt" }, jobCli);
+  const first = await opened({ asJob: true });
+  await ask(first, { kind: "background", draft: "", pending: "go" });
+  await ask(first, { kind: "detach" });
+  const said = await until(async () => {
+    const text = await textOnOpen();
+    return text?.includes("delivering") ? text : undefined;
+  });
+  expect(said).toBe("Task 1 is delivering its changes");
 });
 
 test("a program of the version before can see and stop a task, and cannot open it", async () => {
