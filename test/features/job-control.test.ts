@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { HIDE_CURSOR } from "~/console/rendering/escapes.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 import { until } from "~test/support/background.ts";
-import { CLI, COOKED, MODES, leave, project, shell } from "~test/support/shell-run.ts";
+import { CLI, COOKED, MODES, leave, project, shell, useShellProject } from "~test/support/shell-run.ts";
 
 setDefaultTimeout(30_000);
+useShellProject();
 const UNTIL_DONE = 'until [ -z "$(jobs -r)" ]; do sleep 0.1; done';
 
 test.each([

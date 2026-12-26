@@ -1,4 +1,4 @@
-export type Word = { text: string; isDynamic: boolean; isPattern: boolean; inner: Simple[] };
+export type Word = { text: string; isDynamic: boolean; isPattern: boolean; isTilde?: boolean; inner: Simple[] };
 
 export type Simple = {
   words: Word[];
@@ -18,6 +18,7 @@ const OPERATORS = ["&&", "||", "|&", ";;", "|", ";", "&", "(", ")", "\n"];
 const REDIRECTS = ["&>>", "<<<", "<<-", "&>", ">>", ">|", ">&", "<<", "<>", "<&", ">", "<"];
 const OVERWRITING = new Set([">", ">|", "&>"]);
 const BLANK = /[ \t\r]/;
+const UNQUOTED_TILDE = /^([A-Za-z_]\w*\+?=)?~(\/|$|[ \t\r\n;&|()<>])/;
 const META = /[ \t\r\n;&|()<>]/;
 
 const MOST_WORDS = 1000;
@@ -215,6 +216,7 @@ export function readScript(text: string): Script {
 
     function endWord() {
       if (!word) return;
+      if (UNQUOTED_TILDE.test(text.slice(wordAt, at + 1))) word.isTilde = true;
       const expanded = expandBraces(word.text);
       const words = expanded
         ? expanded.map((one) => ({ ...word!, text: one }))

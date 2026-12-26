@@ -687,6 +687,69 @@ test.each(["/tmp", "/var/tmp", "/var/tmp/own"])("with TMPDIR %j, a temporary roo
   expect(await temporarily(value, "rm -rf $TMPDIR/slash-scratch")).toEqual([]);
 });
 
+const OUTSIDE = "/usr/local/slash-test-never-written";
+
+test.each([
+  "export HOME=/home/u; echo x >> ~/.bashrc",
+  "export HOME=/home/u; cp src/a.ts ~/.zshrc",
+  `HOME=/usr/local; echo x > $HOME/slash-test-never-written`,
+  'HOME="$UNKNOWN"; echo x > ~/f',
+  'HOME="$UNKNOWN"; echo x > "${HOME}/f"',
+  "unset HOME; echo x > $HOME/f",
+  "read HOME; cp src/a.ts ~/.zshrc",
+  "read HOME; tee ~/.zshrc",
+  "read PWD; echo x > $PWD/f",
+  "read HOME; cd ~ && touch f",
+  "read HOME; cd $HOME/.. && touch slash-test-never-written",
+  "export HOME=/usr/local; cd && touch slash-test-never-written",
+  "f=~/.zshrc; echo x > $f",
+  'f=$HOME/.zshrc; echo x > "$f"',
+  "f=${HOME}/.zshrc; cp src/a.ts $f",
+  "export f=~/.zshrc; echo x > $f",
+  `readonly f=${OUTSIDE}; echo x > $f`,
+  "TMPDIR=/etc; echo x > $TMPDIR/hosts",
+  "export TMPDIR=/etc; echo x >> ${TMPDIR}/hosts",
+])("%j writes outside, so it asks", async (command) => {
+  expect(await judged(command)).toContain("outside");
+});
+
+test.each([
+  "d=dist; time d=/etc; rm -rf $d/x*",
+  "d=dist; time -p d=/usr; rm -rf $d/local",
+  "d=dist; ! d=/usr; rm -rf $d/local",
+  "d=dist; { d=/usr; }; rm -rf $d/local",
+  "d=dist; d=logs :; rm -rf $d",
+  "d=dist; d=logs set -e; rm -rf $d",
+  "f(){ rm -rf $TMPDIR/x; }; source ./env; f",
+  "f(){ rm -rf $TMPDIR/x; }; (. ./env; f)",
+  "f(){ rm -rf $TMPDIR/x; }; echo $(eval 'f')",
+  "for i in 1 2; do rm -rf $TMPDIR/x; . ./env; done",
+  "f(){ rm -rf $TMPDIR/x; }; eval 'f'",
+  'd=$(mktemp -d); rm -rf "${d:-/usr/local}"',
+])("%j asks, in any order", async (command) => {
+  expect(await judged(command)).toContain("deletes");
+});
+
+test.each([
+  "NODE_ENV=test bun test",
+  "d=dist; rm -rf $d",
+  "HOME=/tmp/h bun test",
+  "HOME=/tmp/h; echo x > ~/f",
+  "f=out.txt; echo x > $f",
+  'f="~/x"; echo x > "$f"',
+  "f=$PWD/out.txt; echo x > $f",
+  'log=$(mktemp); echo x > "$log"',
+  'cd "$(mktemp -d)" && touch a',
+  "d=$(mktemp -d); trap 'rm -rf \"$d\"' EXIT",
+  'd=$(mktemp -d); rm -rf "${d:-}"',
+  'd=$(mktemp -d); rm -rf "${d-}"/x',
+  'export d=$(mktemp -d); rm -rf "$d"',
+  "TMPDIR=/tmp/own; echo x > $TMPDIR/f",
+  "echo x > $UNKNOWN/f",
+])("the everyday line %j is free", async (command) => {
+  expect(await judged(command)).toEqual([]);
+});
+
 describe("what / does without asking", () => {
   test.each(SAFE)("%s", async (command) => expect(await judged(command)).toEqual([]));
 });

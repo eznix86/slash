@@ -9,10 +9,13 @@ export const MODES = "stty -a | tr ' ' '\\n' | grep -x -e icanon -e -icanon -e e
 export const COOKED = "icanon echo ";
 
 export let project: Awaited<ReturnType<typeof createProject>>;
-beforeEach(async () => {
-  project = await createProject();
-});
-afterEach(() => project.remove());
+
+export function useShellProject() {
+  beforeEach(async () => {
+    project = await createProject();
+  });
+  afterEach(() => project.remove());
+}
 
 export function shell(script: string) {
   const command = ["bash", "--norc", "--noprofile", "-i"];

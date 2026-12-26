@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
-import { FRESH_FOLDER, targetOf } from "~/agent/risk/place.ts";
+import { FRESH_FOLDER, plainIn, startsAtLostFolder, targetOf } from "~/agent/risk/place.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { has, literal } from "~/agent/risk/words.ts";
 
@@ -20,7 +20,10 @@ export type Scope = {
 export const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;
 const DECLARERS = new Set(["read", "export", "local", "declare", "typeset", "readonly", "unset"]);
 const NAMES_BY_ARGUMENT = new Set([...DECLARERS, "mapfile", "readarray", "getopts"]);
-const RUNS_UNSEEN = new Set(["source", ".", "eval"]);
+export const RUNS_UNSEEN = new Set(["source", ".", "eval"]);
+const EXPORTERS = new Set(["export", "readonly"]);
+const SPECIAL_BUILTINS = new Set([":", "break", "continue", "exit", "return", "set", "shift", "times", "trap"]);
+const OWN_FOLDER = /^(?:(~)|\$(?:HOME(?!\w)|\{HOME\})|(\$(?:PWD(?!\w)|\{PWD\})))(?=\/|$)/;
 const NAMES_TMPDIR = /(?<![\w$]|\$\{)TMPDIR\b|\$\{TMPDIR:?=/;
 const HOME_THERE = /^(~|\$\{?HOME\b)/;
 
@@ -38,10 +41,33 @@ export const mayChangeTmpdir = (script: string) => NAMES_TMPDIR.test(script.repl
 export function mayChangeUnseen(program: string, args: Word[]) {
   if (program === "printf") return args[0]?.text === "-v" && Boolean(args[1]?.isDynamic);
   const namesAtRunTime = (word: Word) => word.isDynamic && !ASSIGNMENT.test(word.text);
-  return RUNS_UNSEEN.has(program) || (NAMES_BY_ARGUMENT.has(program) && args.some(namesAtRunTime));
+  return NAMES_BY_ARGUMENT.has(program) && args.some(namesAtRunTime);
 }
 
-export const keepsAssignments = (program: string) => DECLARERS.has(program) || RUNS_UNSEEN.has(program);
+export const keepsAssignments = (program: string) =>
+  DECLARERS.has(program) || RUNS_UNSEEN.has(program) || SPECIAL_BUILTINS.has(program);
+
+type Here = { variables: ReadonlyMap<string, Word>; cwd: string | undefined; isThere: boolean };
+
+export function assignedValue(word: Word, { variables, cwd, isThere }: Here): Word {
+  const value = { ...word, text: word.text.slice(word.text.indexOf("=") + 1) };
+  if (isThere || value.inner.length > 0) return value;
+  const text = value.text.replace(OWN_FOLDER, (written, tilde, pwd) => {
+    if (tilde ? !word.isTilde : !value.isDynamic) return written;
+    const name = pwd ? "PWD" : "HOME";
+    const own = variables.has(name) ? plainIn(variables, name) : pwd ? cwd : homedir();
+    return own ?? written;
+  });
+  return text === value.text || text.includes("$") ? value : { ...value, text, isDynamic: false };
+}
+
+export function exported(program: string, args: Word[], here: Here): [string, Word][] {
+  if (!EXPORTERS.has(program) || args.some((word) => word.text.startsWith("-"))) return [];
+  return args.flatMap((word) => {
+    const name = /^([A-Za-z_]\w*)=/.exec(word.text)?.[1];
+    return name === undefined ? [] : [[name, assignedValue(word, here)]];
+  });
+}
 
 export function reassigned(program: string, args: Word[]) {
   if (!DECLARERS.has(program)) return [];
@@ -54,10 +80,12 @@ export const fork = (scope: Scope): Scope => ({ ...scope, variables: new Map(sco
 type Move = { folders: ReadonlySet<string> | undefined; isLogical?: boolean };
 
 export function moved(scope: Scope, target: Word | undefined, { folders, isLogical }: Move) {
-  const named = target && expanded(target, scope.variables);
-  if (!folders && (!named || HOME_THERE.test(named.text))) return undefined;
+  const home = plainIn(scope.variables, "HOME");
+  const named = target ? expanded(target, scope.variables) : home === undefined ? undefined : literal(home);
+  if (!folders && (!target || HOME_THERE.test(named!.text))) return undefined;
   if (!named) return homedir();
-  const to = targetOf(named, scope.cwd, scope.variables);
+  const isGuessed = folders !== undefined && startsAtLostFolder(named, scope.variables);
+  const to = targetOf(named, scope.cwd, isGuessed ? new Map() : scope.variables);
   if (to.kind === "scratch") return FRESH_FOLDER;
   if (to.kind === "unknown") return undefined;
   const path = isLogical ? resolve(to.written) : to.path;

@@ -1,5 +1,5 @@
 import { valuedBy } from "~/agent/risk/flags.ts";
-import { ASSIGNMENT, distrustTmpdir, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
+import { ASSIGNMENT, assignedValue, distrustTmpdir, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
 import type { Simple, Word } from "~/agent/risk/shell.ts";
 import { afterFlags, literal, programOf, texts } from "~/agent/risk/words.ts";
 
@@ -12,6 +12,7 @@ export type Peeled = Scope & {
 
 const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "while", "until", "do", "done", "{", "}", "!", "esac"]);
 const HEADERS = new Set(["for", "select", "case", "function"]);
+const SHELL_WORDS = new Set([...KEYWORDS, "time", "-p"]);
 
 const WRAPPERS = {
   nohup: [],
@@ -73,13 +74,17 @@ export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string>
     } else if (ASSIGNMENT.test(first.text)) {
       words.shift();
       const [, name] = ASSIGNMENT.exec(first.text)!;
-      const value = { ...first, text: first.text.slice(first.text.indexOf("=") + 1) };
-      assigned.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : value);
+      const here = {
+        variables: new Map([...scope.variables, ...assigned]),
+        cwd: peeled.cwd,
+        isThere: folders === undefined || peeled.isNested,
+      };
+      assigned.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : assignedValue(first, here));
       peeled.prefix = [...peeled.prefix, first];
       peeled.around = [...peeled.around, first.text];
     } else if (!unwrap(peeled)) break;
   }
-  const isLasting = command.words.every(({ text }) => KEYWORDS.has(text) || ASSIGNMENT.test(text));
+  const isLasting = command.words.every(({ text }) => SHELL_WORDS.has(text) || ASSIGNMENT.test(text));
   if (!isLasting) peeled.passed = [...assigned.keys()];
   else for (const [name, value] of assigned) scope.variables.set(name, value);
   return peeled;

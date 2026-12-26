@@ -1,8 +1,9 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { HIDE_CURSOR } from "~/console/rendering/escapes.ts";
-import { CLI, leave, shell } from "~test/support/shell-run.ts";
+import { CLI, leave, shell, useShellProject } from "~test/support/shell-run.ts";
 
 setDefaultTimeout(20_000);
+useShellProject();
 const UNTIL_DONE = 'until [ -z "$(jobs -r)" ]; do sleep 0.1; done';
 const CURSOR_UP = new RegExp(`${String.fromCharCode(27)}\\[\\d*A`);
 

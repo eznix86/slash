@@ -5,9 +5,10 @@ import { lastExchangeOf } from "~/sessions/session-summary.ts";
 import { isAlive, until } from "~test/support/background.ts";
 import { allEnd, commandPid, CTRL_C, start } from "~test/support/hosted.ts";
 import { hostPids, release, useProjects } from "~test/support/open-task.ts";
-import { leave, project as shellProject, shell, CLI } from "~test/support/shell-run.ts";
+import { leave, project as shellProject, shell, CLI, useShellProject } from "~test/support/shell-run.ts";
 
 setDefaultTimeout(20_000);
+useShellProject();
 const newProject = useProjects();
 
 async function working() {

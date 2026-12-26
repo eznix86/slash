@@ -5,12 +5,14 @@ import {
   changeFolder,
   distrustTmpdir,
   expanded,
+  exported,
   fork,
   keepsAssignments,
   mayChangeTmpdir,
   mayChangeUnseen,
   moved,
   reassigned,
+  RUNS_UNSEEN,
   type Scope,
   unsure,
 } from "~/agent/risk/scope.ts";
@@ -62,10 +64,18 @@ const isSetting = (program: string, args: Word[]) => {
   );
 };
 
-export function readInvocations(
+type Options = { onMachine?: boolean; isElsewhere?: boolean; isKeptShell?: boolean };
+
+export function readInvocations(text: string, cwd: string | undefined, options: Options = {}): Read {
+  const read = readOnce(text, cwd, options);
+  const runsUnseen = !options.isKeptShell && read.invocations.some(({ program }) => RUNS_UNSEEN.has(program));
+  return runsUnseen ? readOnce(text, cwd, { ...options, isKeptShell: true }) : read;
+}
+
+function readOnce(
   text: string,
   cwd: string | undefined,
-  { onMachine = false, isElsewhere = false, isKeptShell = false } = {},
+  { onMachine = false, isElsewhere = false, isKeptShell = false }: Options,
 ): Read {
   const invocations: Invocation[] = [];
   const folders = new Set<string>();
@@ -147,8 +157,10 @@ export function readInvocations(
     invocations.push(invocation);
     track(invocation);
 
-    const kept = keepsAssignments(program) ? peeled.passed : [];
-    for (const name of [...reassigned(program, args), ...kept]) scope.variables.set(name, unsure(name));
+    const here = { variables: scope.variables, cwd: invocation.cwd, isThere: invocation.isRemote };
+    const values = new Map(exported(program, args, here));
+    for (const name of reassigned(program, args)) scope.variables.set(name, values.get(name) ?? unsure(name));
+    for (const name of keepsAssignments(program) ? peeled.passed : []) scope.variables.set(name, unsure(name));
     if (program === "cd" || program === "pushd" || program === "popd")
       changeFolder(scope, program, args, onMachine ? undefined : folders);
     if (mayChangeUnseen(program, args)) distrustTmpdir(scope.variables);

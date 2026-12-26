@@ -141,8 +141,21 @@ function isFresh(word: Word) {
 }
 
 function isBelowFresh(text: string, name: string, value: Word) {
-  const expansion = new RegExp(`^\\$(${name}(?!\\w)|\\{${name}(:\\?[^}]*)?\\})`).exec(text)?.[0];
+  const expansion = new RegExp(`^\\$(${name}(?!\\w)|\\{${name}(:\\?[^}]*|:?-)?\\})`).exec(text)?.[0];
   return expansion !== undefined && isFresh(value) && staysBelow(text.slice(expansion.length));
+}
+
+export const plainIn = (variables: ReadonlyMap<string, Word>, name: string) => {
+  const value = variables.get(name);
+  return value && !value.isDynamic && !value.isPattern ? value.text : undefined;
+};
+
+const IN_OWN_FOLDER = /^(?:(~)|\$\{?(HOME|PWD)(?!\w)\}?)(?=\/|$)/;
+
+export function startsAtLostFolder(word: Word, variables: ReadonlyMap<string, Word>) {
+  const [, tilde, written] = IN_OWN_FOLDER.exec(word.text) ?? [];
+  const name = tilde ? "HOME" : written;
+  return name !== undefined && variables.has(name) && plainIn(variables, name) === undefined;
 }
 
 export function targetOf(word: Word, cwd: string | undefined, variables: ReadonlyMap<string, Word>): Target {
@@ -154,7 +167,8 @@ export function targetOf(word: Word, cwd: string | undefined, variables: Readonl
     return !value && isInTmpdir(word.text) ? { kind: "scratch" } : { kind: "unknown", word };
   }
   if (isFresh(word)) return { kind: "scratch" };
-  let text = variables.has("HOME") ? word.text : word.text.replace(/^(~|\$\{?HOME\}?)(?=\/|$)/, homedir());
+  const home = variables.has("HOME") ? plainIn(variables, "HOME") : homedir();
+  let text = word.text.replace(/^(~|\$\{?HOME\}?)(?=\/|$)/, (written) => home ?? written);
   if (cwd !== undefined) {
     if (!variables.has("PWD")) text = text.replace(/^\$\{?PWD\}?(?=\/|$)/, cwd);
     text = text.replace(/^\$\(pwd\)(?=\/|$)/, cwd);
@@ -177,8 +191,22 @@ export const START_FOLDER = "/start folder of the machine";
 export const isScratchThere = (path: string, { onMachine }: { onMachine: boolean }) =>
   isSink(path) || (onMachine ? /^\/(var\/)?tmp\//.test(path) : isUnder(path, "/tmp"));
 
+function withOwnTmpdir(word: Word, variables: ReadonlyMap<string, Word>) {
+  const own = plainIn(variables, "TMPDIR");
+  if (own === undefined) return { word, variables };
+  const text = word.text.replace(/^\$\{?TMPDIR(?!\w)\}?/, () => own);
+  const others = new Map(variables);
+  others.delete("TMPDIR");
+  return { word: { ...word, text }, variables: others };
+}
+
 export const placesOf = (words: Word[], { cwd, variables }: Cwd) =>
-  words.map((word) => targetOf(word, cwd, variables)).filter((target) => target.kind === "path");
+  words
+    .map((one) => {
+      const written = withOwnTmpdir(one, variables);
+      return targetOf(written.word, cwd, written.variables);
+    })
+    .filter((target) => target.kind === "path");
 
 export function isFreeRemotely(word: Word, { cwd, variables, onMachine }: Cwd & { onMachine: boolean }) {
   const target = targetOf(word, cwd?.startsWith(START_FOLDER) ? undefined : cwd, variables);

@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import { followed, type Folders, isFreeRemotely, isInside, placesOf } from "~/agent/risk/place.ts";
+import { followed, type Folders, isFreeRemotely, isInside, placesOf, startsAtLostFolder } from "~/agent/risk/place.ts";
 import { has, texts } from "~/agent/risk/words.ts";
 import { writtenTo } from "~/agent/risk/written.ts";
 import { underHome } from "~/config/home.ts";
@@ -26,5 +26,11 @@ export function foldersOutside(invocation: Invocation, folders: Folders) {
 const writesRemotely = (invocation: Invocation) =>
   invocation.isRemote && writtenTo(invocation).some((word) => !isFreeRemotely(word, invocation));
 
+const writesToALostFolder = (invocation: Invocation) =>
+  writtenTo(invocation).some((word) => startsAtLostFolder(word, invocation.variables));
+
 export const outside = (invocation: Invocation, folders: Folders) =>
-  foldersOutside(invocation, folders).length > 0 || writesRemotely(invocation) || globally(invocation);
+  foldersOutside(invocation, folders).length > 0 ||
+  writesRemotely(invocation) ||
+  writesToALostFolder(invocation) ||
+  globally(invocation);
