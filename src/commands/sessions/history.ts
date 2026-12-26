@@ -21,7 +21,6 @@ import { currentSessionNow } from "~/sessions/current-session.ts";
 import { describePlace, type PlaceKind } from "~/sessions/place.ts";
 import { sessionIds } from "~/sessions/session-ids.ts";
 import { counted } from "~/support/counted.ts";
-import { hasCode } from "~/support/files.ts";
 import { describeFailure } from "~/support/interrupt.ts";
 import { isAnswered } from "~/support/message-text.ts";
 
@@ -36,20 +35,13 @@ export async function historyCommand(app: App, { place: kind }: { place: PlaceKi
   if (app.terminal.streamsAnswers) {
     await useSavedDetails(app);
     const { rows } = await drawn(app.terminal, entries, sizing);
-    if (rows.length > 0) printOut(`${joinRows(rows)}\n`);
+    if (rows.length > 0) process.stdout.write(`${joinRows(rows)}\n`);
   } else {
     const page = createPlainPage();
     await narrateAll(entries, page.surface, sizing);
-    printOut(page.text());
+    process.stdout.write(page.text());
   }
   sayUnread(app.terminal, skipped);
-}
-
-function printOut(text: string) {
-  process.stdout.once("error", (error) => {
-    if (!hasCode(error, "EPIPE")) throw error;
-  });
-  process.stdout.write(text);
 }
 
 export async function showHistory(terminal: Terminal, { present, conversation }: Stay) {

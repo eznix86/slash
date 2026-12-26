@@ -40,6 +40,12 @@ export function openCatalog(providers: readonly Provider[], credentials: Credent
       await localProvider(provider)?.load(modelId, warn);
     },
     connectedIds,
+    async subscriptions() {
+      const oauth = (await credentials.list()).filter(({ type }) => type === "oauth");
+      return new Set(
+        oauth.map(({ providerId }) => providerId).filter((id) => models.getProvider(id)?.auth.oauth?.isSubscription),
+      );
+    },
     async refresh(id: string) {
       if (!(await connectedIds()).has(id)) return;
       for (const failure of await refreshLocal([id])) warn(failure.message);

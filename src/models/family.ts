@@ -1,6 +1,6 @@
 const DATE = /^\d{8}$/;
 
-const partsOf = (id: string) => id.toLowerCase().split(/[-/:_]/);
+export const partsOf = (id: string) => id.toLowerCase().split(/[-/:_]/);
 
 const versionOf = (id: string) =>
   partsOf(id)
@@ -15,6 +15,8 @@ function compareVersions(left: number[], right: number[]) {
   return 0;
 }
 
+export const newestFirst = (left: string, right: string) => compareVersions(versionOf(right), versionOf(left));
+
 export function newestOfFamily<Model extends { id: string; provider: string }>(
   models: readonly Model[],
   family: string,
@@ -23,7 +25,7 @@ export function newestOfFamily<Model extends { id: string; provider: string }>(
   const members = models.filter(({ id }) => partsOf(id).includes(family.toLowerCase()));
   const usual = members.filter(({ provider }) => provider === usualProvider);
   const [newest, ...older] = (usual.length > 0 ? usual : members).toSorted(
-    (left, right) => compareVersions(versionOf(right.id), versionOf(left.id)) || left.id.length - right.id.length,
+    (left, right) => newestFirst(left.id, right.id) || left.id.length - right.id.length,
   );
   if (!newest) return [];
   const rivals = older.filter(

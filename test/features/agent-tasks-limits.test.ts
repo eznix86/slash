@@ -43,7 +43,7 @@ test("a task that an agent started cannot start one, and a subagent has no task 
 
   expect(answerOf(1)).toContain("An agent started this task, so it cannot start tasks");
   expect(records()).toHaveLength(1);
-  expect(single.stdout).toMatch(/offered read write edit bash web_search web_read$/m);
+  expect(single.stdout).toMatch(/offered read write edit bash available_models web_search web_read$/m);
 });
 
 test("a run of a schedule cannot start a task", async () => {

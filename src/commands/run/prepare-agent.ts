@@ -61,6 +61,7 @@ export async function prepareAgent(
         homeInstructions: app.home.instructionsFile,
         warn: terminal.warn,
         requestedModel: requestedModels(app),
+        modelList: { catalog: app.catalog, subagentModel: () => app.settings.savedModelOf("subagent-model") },
         subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
         scheduleRan(run) {
           if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));

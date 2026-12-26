@@ -287,7 +287,7 @@ These rules are not settled yet. They make this file complete over time.
 
 - When a task needs one of them, ask me that question once, with the options you see and your recommendation first.
 - Then update this file, the global AGENTS.md, at once: write my answer as a short rule in the section where it belongs, and delete the question here. After the last question, delete this whole section.
-- Offer only models that I have connected. `slash models` lists them. The list can be long, so filter it, such as `slash models | grep -iE 'haiku|mini|flash'`.
+- Offer only models that I have connected: look them up with the `available_models` tool. When my answer fits several, ask which one, with provider and version.
 - Ask only what the task needs now. In a background job or a subagent, use your recommendation, leave the question here and name it in the report.
 
 Questions:

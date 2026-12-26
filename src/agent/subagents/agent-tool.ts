@@ -47,7 +47,7 @@ const parameters = obj({
   model: opt(
     str({
       description:
-        "A connected model as provider/id, id or name, as / models lists it. Name one when the user asks for it. " +
+        "A connected model as provider/id, found with available_models. Name one when the user asks for it. " +
         "On your own, name a cheaper one for a simple search or a stronger one for hard work, and only when that " +
         "is clearly useful. Otherwise omit it: the subagent then runs on the model that the user set for " +
         "subagents, or else on the model of this conversation",

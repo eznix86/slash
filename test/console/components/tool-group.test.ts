@@ -36,6 +36,8 @@ test.each([
   [call("edit", { path: "notes.txt" }, { changes: { added: 2, removed: 1 } }), "● Edited notes.txt +2/-1"],
   [call("write", { path: "a.ts" }, { state: "running" }), "● Writing a.ts"],
   [call("search", {}), "● Ran search"],
+  [call("available_models", { search: "haiku" }), "● Looked up models · haiku"],
+  [call("available_models", {}), "● Looked up models"],
 ])("one call is one line", (only, line) => {
   expect(show([only]).emulator.text()).toBe(line);
 });

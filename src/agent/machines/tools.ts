@@ -22,7 +22,8 @@ const ON_A_MACHINE =
   "start in its start folder.";
 
 const JUDGE =
-  "Only for a machine marked (production, auto): the name of a small, fast, connected model that checks the command";
+  "Only for a machine marked (production, auto): a small, fast, connected model that checks the command, as " +
+  "provider/id found with available_models";
 
 const ALSO = {
   find: " There, .gitignore is not applied.",
@@ -56,8 +57,8 @@ export async function machineInstructions(saved: readonly Machine[]) {
     ...(saved.some((machine) => productionMark(machine) === "auto")
       ? [
           "On a machine marked (production, auto), a small model can allow a bash command that only reads. Give bash " +
-            "the argument judge: a small, fast, connected model, for example Haiku when it is connected. Without " +
-            "judge the user is asked.",
+            "the argument judge: a small, fast, connected model found with available_models, for example a Haiku. " +
+            "Without judge the user is asked.",
         ]
       : []),
   ].join("\n");
