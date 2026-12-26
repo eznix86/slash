@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hasCode } from "~/support/files.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 import { createProject } from "~test/support/project.ts";
 
@@ -14,7 +15,7 @@ export function useBackground() {
     expect(project.home).toContain(tmpdir());
   });
   afterEach(async () => {
-    for (const pid of hostPids()) if (isAlive(pid)) process.kill(pid, "SIGKILL");
+    for (const pid of hostPids()) killIfAlive(pid);
     await project.remove();
   });
 
@@ -50,6 +51,14 @@ export function isAlive(pid: number) {
     return process.kill(pid, 0);
   } catch {
     return false;
+  }
+}
+
+export function killIfAlive(pid: number, signal: NodeJS.Signals = "SIGKILL") {
+  try {
+    process.kill(pid, signal);
+  } catch (error) {
+    if (!hasCode(error, "ESRCH")) throw error;
   }
 }
 

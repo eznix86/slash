@@ -6,10 +6,12 @@ import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import { STRAYS } from "~/machines/scripts.ts";
 import type { Machine } from "~/machines/store.ts";
+import { RUNS } from "~/support/shell-processes.ts";
 import { messageOf } from "~/support/message-of.ts";
 
 const SUPERVISED = [
-  '( while kill -0 "$PPID" 2>/dev/null; do sleep 0.5; done; kill -KILL 0 ) </dev/null >/dev/null 2>&1 &',
+  RUNS,
+  '( while runs "$PPID" 2>/dev/null; do sleep 0.5; done; kill -KILL 0 ) </dev/null >/dev/null 2>&1 &',
   "watcher=$!",
   '/bin/bash -c "$1"',
   "code=$?",

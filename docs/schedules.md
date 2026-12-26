@@ -9,7 +9,7 @@ Ask in a chat for something to happen at certain times:
 
 The agent has a `schedule` tool for it: a cron expression with five fields in local time, or one local time that happens once. Each scheduled run costs money. The shortest interval is one minute, and the agent asks first before it goes below 10 minutes. A conversation holds at most 20.
 
-Times are local to where the Mac is now. After a change of time zone, an open chat takes the new one within a minute. A `TZ` set when slash starts wins.
+Times are local to where the computer is now. After a change of time zone, an open chat takes the new one within a minute. A `TZ` set when slash starts wins.
 
 When it is time, you see one dim line:
 

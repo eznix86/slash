@@ -67,8 +67,10 @@ function real(path: string): string {
 
 export const isUnder = (path: string, folder: string) => path === folder || path.startsWith(`${folder}${sep}`);
 
+const MAC_TEMPORARY = process.platform === "darwin" ? ["/private/tmp", "/var/folders", "/private/var/folders"] : [];
+
 const temporaryFolders = () =>
-  [tmpdir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders", process.env.TMPDIR]
+  [tmpdir(), "/tmp", ...MAC_TEMPORARY, process.env.TMPDIR]
     .filter((folder) => folder !== undefined)
     .map((folder) => real(resolve(folder)));
 
@@ -140,10 +142,11 @@ const linkAt = (path: string) => {
 };
 
 export function followed(path: string, links = 0): string {
+  if (isSink(path)) return path;
   const parent = dirname(path);
   if (parent === path) return path;
   const placed = join(followed(parent, links), basename(path));
-  if (isSink(placed)) return placed;
+  if (isSink(placed) || isUnder(placed, "/proc")) return placed;
   const link = linkAt(placed);
   if (link === undefined || links >= LINKS_FOLLOWED) return existsSync(placed) ? realpathSync(placed) : placed;
   return followed(resolve(dirname(placed), link), links + 1);
@@ -260,6 +263,8 @@ export async function loses(targets: Target[], folders: Folders) {
     if (target.kind === "scratch") continue;
     if (target.kind === "unknown") return true;
     const path = target.word.text.endsWith("/") ? followed(target.path) : unfollowed(target.path);
+    if (isSink(target.path)) continue;
+    if (process.platform === "linux" && isUnder(path, "/proc") && !isSink(path)) return true;
     if (!isSink(path)) for (const match of matched(path)) found.add(match);
   }
   return !(await areBroughtBack([...found], folders));

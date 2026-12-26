@@ -1,6 +1,18 @@
 # Installation
 
-slash is one executable named `slash`. There is one for Macs with Apple chips and one for Intel Macs. Programs for Linux come later.
+slash is one executable named `slash`. There is a program for each of these:
+
+| System                          | Chips        |
+| ------------------------------- | ------------ |
+| macOS                           | Apple, Intel |
+| Linux with glibc (Debian, etc.) | arm64, x64   |
+| Linux with musl (Alpine)        | arm64, x64   |
+
+On Alpine, the program needs two packages that are not there by default. Without them the script stops and installs nothing:
+
+```bash
+apk add bash libstdc++
+```
 
 ## Install script
 
@@ -22,11 +34,13 @@ The [AGENTS.md](/agents-md#the-starter-file) file goes with every request, so ed
 
 ### What `/` is in each shell
 
-| Shell | Set up as                              | File                                               |
-| ----- | -------------------------------------- | -------------------------------------------------- |
-| zsh   | an alias, `alias /='noglob slash'`     | `~/.zshrc`, or under `ZDOTDIR`                     |
-| bash  | a function named `/`                   | `~/.bash_profile`, `~/.bash_login` or `~/.profile` |
-| fish  | an abbreviation: `/ ` becomes `slash ` | `~/.config/fish/conf.d/slash.fish`                 |
+| Shell | Set up as                              | File                                 |
+| ----- | -------------------------------------- | ------------------------------------ |
+| zsh   | an alias, `alias /='noglob slash'`     | `~/.zshrc`, or under `ZDOTDIR`       |
+| bash  | a function named `/`                   | Linux: `~/.bashrc`. macOS: see below |
+| fish  | an abbreviation: `/ ` becomes `slash ` | `~/.config/fish/conf.d/slash.fish`   |
+
+On macOS, bash uses the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile` that is there.
 
 In bash, patterns such as `*` in a prompt are expanded by the shell, so quote the prompt. In all shells, put quotes around a prompt that has `'` in it:
 
@@ -95,10 +109,12 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Other tools
 
-| Tool  | Used for                                                  |
-| ----- | --------------------------------------------------------- |
-| `git` | [undo](/undo). Without it, runs work and there is no undo |
-| `ssh` | [machines](/machines)                                     |
+| Tool          | Used for                                                            |
+| ------------- | ------------------------------------------------------------------- |
+| `git`         | [undo](/undo). Without it, runs work and there is no undo           |
+| `ssh`         | [machines](/machines)                                               |
+| `bash`        | the commands that slash runs                                        |
+| `notify-send` | [notifications](/settings#notifications) on Linux, from `libnotify` |
 
 ## Check it
 

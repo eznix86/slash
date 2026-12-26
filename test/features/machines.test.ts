@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
+import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
 import { createProject } from "~test/support/project.ts";
 import { startSshd } from "~test/support/sshd.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
@@ -27,7 +27,7 @@ const asking = (asksBeforeRisky: boolean) =>
   writeFile(join(project.home, "settings.json"), JSON.stringify({ asksBeforeRisky }));
 
 beforeEach(async () => {
-  project = await createProject({ command: [process.execPath, cli] });
+  project = await createProject({ command: [process.execPath, cli], parent: notScratchOfAMachine() });
   await asking(false);
 });
 afterEach(() => project.remove());
@@ -236,7 +236,7 @@ test("without a terminal the start folder of a machine is free for changes, and 
   await save(remote());
   await asking(true);
   await writeFile(join(project.root, "config"), "port 80\n");
-  const elsewhere = await mkdtemp(join(tmpdir(), "slash-elsewhere-"));
+  const elsewhere = await mkdtemp(join(notScratchOfAMachine(), "slash-elsewhere-"));
   await symlink(elsewhere, join(project.root, "out"));
   const { results } = await called([
     [["write", { machine: "web1", path: "there.txt", content: "x" }]],

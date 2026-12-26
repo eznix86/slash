@@ -13,10 +13,22 @@ export type Watched = { began: number; spans: Span[]; strangers: Strangers; isUn
 
 const EMPTY_BLOB = blobOf(new Uint8Array());
 
-export function stamp(store: string) {
-  const clock = join(store, "clock");
+const LONGEST_TICK_MS = 50;
+
+export type Edge = "start" | "end";
+
+function written(clock: string) {
   writeFileSync(clock, ".");
   return statSync(clock).ctimeMs;
+}
+
+export function stamp(store: string, edge: Edge) {
+  const clock = join(store, "clock");
+  const before = written(clock);
+  const deadline = performance.now() + LONGEST_TICK_MS;
+  let after = written(clock);
+  while (after === before && performance.now() < deadline) after = written(clock);
+  return edge === "start" ? after : before;
 }
 
 export const watchedFrom = (began: number): Watched => ({

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openTaskStore } from "~/tasks/store.ts";
-import { isAlive, until } from "~test/support/background.ts";
+import { isAlive, killIfAlive, until } from "~test/support/background.ts";
 import { createProject } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -17,7 +17,7 @@ export function useProjects() {
   const projects: Project[] = [];
   afterEach(async () => {
     for (const project of projects.splice(0)) {
-      for (const pid of hostPids(project)) if (isAlive(pid)) process.kill(pid, "SIGKILL");
+      for (const pid of hostPids(project)) killIfAlive(pid);
       await project.remove();
     }
   });

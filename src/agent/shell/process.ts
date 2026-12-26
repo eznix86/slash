@@ -1,12 +1,14 @@
 import { endGroups, signalGroup } from "~/support/process-group.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
+import { RUNS } from "~/support/shell-processes.ts";
 import { zoneAtStart } from "~/support/zone.ts";
 
 const LAST_OUTPUT_WAIT_MS = 200;
 const INTERRUPT_WAIT_MS = 1000;
 
 const ENDS_WITH_ITS_PARENT = [
-  '( while kill -0 "$PPID" 2>/dev/null; do sleep 0.5; done; kill -KILL 0 ) </dev/null >/dev/null 2>&1 &',
+  RUNS,
+  '( while runs "$PPID" 2>/dev/null; do sleep 0.5; done; kill -KILL 0 ) </dev/null >/dev/null 2>&1 &',
   'exec "$@"',
 ].join("\n");
 

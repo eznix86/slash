@@ -316,7 +316,9 @@ test("a call that was checked before a visit is not typed", async () => {
 });
 
 test.each(["tmux", "screen"])("a password prompt inside %s is not typed into", async (multiplexer) => {
-  const inside = open(`stty -echo -icanon; printf '\\033[?1049hpassword:'; exec -a ${multiplexer} cat`);
+  const inside = open(
+    `stty -echo -icanon; printf '\\033[?1049hpassword:'; exec bash -c 'exec -a ${multiplexer} bash -c "read -r line"'`,
+  );
   await inside.appears("password:");
   expect(await inside.session.press(["1234"], ["enter"])).toMatchObject({ kind: "secret", hasTyped: false });
 });

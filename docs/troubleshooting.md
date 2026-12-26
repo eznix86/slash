@@ -15,6 +15,14 @@
 | a schedule did not run                      | schedules run only while their [chat is open](/schedules#they-need-an-open-chat) |
 | an Ollama model forgets the start           | raise its [context](/providers#ollama)                                           |
 
+## Linux
+
+`Error loading shared library libstdc++.so.6` on Alpine: run `apk add libstdc++`.
+
+No command runs on Alpine: run `apk add bash`.
+
+No notification: install `notify-send` (package `libnotify-bin` on Debian, `libnotify` on Alpine). A server without a desktop shows none.
+
 ## Damaged files
 
 slash names a damaged file and does not overwrite it. See [Files](/files#damaged-files).

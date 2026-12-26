@@ -16,15 +16,39 @@ jobs:
         include:
           - { program: darwin-arm64, runner: macos-latest }
           - { program: darwin-x64, runner: macos-15-intel }
+          - { program: linux-x64, runner: ubuntu-latest }
+          - { program: linux-arm64, runner: ubuntu-24.04-arm }
+          - { program: linux-x64-musl, runner: ubuntu-latest, image: "oven/bun:1.5.0-alpine" }
+          - { program: linux-arm64-musl, runner: ubuntu-24.04-arm, image: "oven/bun:1.5.0-alpine" }
     runs-on: ${{ matrix.runner }}
     env:
       PROGRAM: ${{ matrix.program }}
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - if: ${{ !matrix.image }}
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.5.0
-      - run: scripts/check.sh
+      - if: runner.os == 'Linux' && !matrix.image
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openssh-server openssh-client zsh vim-tiny less tmux screen procps python3 rsync curl
+      - if: ${{ !matrix.image }}
+        run: scripts/check.sh
+      - if: matrix.image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm --init -v "$PWD:/source" "$IMAGE" sh -ec '
+            apk add -q git openssh procps python3 less vim zsh bash rsync curl tmux screen util-linux perl perl-utils
+            addgroup bun wheel
+            ln -sf vim /usr/bin/vi
+            cp -a /source /home/bun/slash
+            chown -R bun:bun /home/bun/slash
+            su bun -c "cd /home/bun/slash && SHELL=/bin/bash scripts/check.sh"
+            mkdir -p /source/dist
+            cp /home/bun/slash/dist/slash /source/dist/slash
+          '
       - run: tar -czf "slash-$PROGRAM.tar.gz" -C dist slash
       - run: shasum -a 256 "slash-$PROGRAM.tar.gz" > "slash-$PROGRAM.tar.gz.sha256"
       - uses: actions/upload-artifact@v7

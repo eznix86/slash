@@ -60,7 +60,7 @@ The next `/` on a terminal says once which runs have finished, failed or were in
 Task 3 finished: fix the login test · / tasks
 ```
 
-Turn on `notifications` in [settings](/settings) to get a macOS notification.
+Turn on `notifications` in [settings](/settings) to get a notification.
 
 ## Tasks the agent starts
 

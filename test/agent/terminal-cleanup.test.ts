@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SUPERVISED } from "~/agent/terminals/pty.ts";
+import { type Listing, supervisedBy } from "~/agent/terminals/pty.ts";
 
 let folder: string;
 
@@ -23,7 +23,7 @@ async function fake(name: string, body: string) {
 
 const LISTED = ["900001 1 ttys999", "900002 1 ??", "900003 1 ttys998", "900004 1", "900005 1 ?"];
 
-async function cleanUp(tty: string) {
+async function cleanUp(tty: string, listing: Listing = { kind: "ps" }) {
   const [killed, ran, listed] = ["killed", "ran", "listed"].map((name) => join(folder, name)) as [
     string,
     string,
@@ -37,7 +37,7 @@ async function cleanUp(tty: string) {
     KILLED: killed,
     LISTED: listed,
   };
-  const child = Bun.spawn(["/bin/bash", "-c", `enable -n kill\n${SUPERVISED}`, "bash", "touch", ran], {
+  const child = Bun.spawn(["/bin/bash", "-c", `enable -n kill\n${supervisedBy(listing)}`, "bash", "touch", ran], {
     env,
     stdout: "ignore",
     stderr: "pipe",
@@ -56,4 +56,31 @@ test("only the processes of the own terminal are signalled", async () => {
   expect({ code, hasRun }).toEqual({ code: 0, hasRun: true });
   expect(signalled).toContain("-HUP 900001\n");
   for (const other of ["900002", "900003", "900004", "900005"]) expect(signalled).not.toContain(other);
+});
+
+async function procfs(ownTerminal: number) {
+  const proc = join(folder, "proc");
+  const stat = (pid: number, state: string, session: number, terminal: number) =>
+    `${pid} (a b) c) ${state} 1 ${pid} ${session} ${terminal} -1 0\n`;
+  await Bun.write(join(proc, "self", "stat"), stat(500, "S", 500, ownTerminal));
+  for (const [pid, state, session, terminal] of [
+    [900001, "S", 500, 34816],
+    [900002, "S", 500, 0],
+    [900003, "S", 501, 34816],
+    [900004, "Z", 500, 34816],
+  ] as const) {
+    await Bun.write(join(proc, String(pid), "stat"), stat(pid, state, session, terminal));
+  }
+  return { kind: "procfs", folder: proc } as const;
+}
+
+test("read from procfs, without a terminal nothing is run and nothing is signalled", async () => {
+  expect(await cleanUp("", await procfs(0))).toEqual({ code: 1, hasRun: false, signalled: "" });
+});
+
+test("read from procfs, the running processes of the own session are signalled, also after a hangup", async () => {
+  const { code, hasRun, signalled } = await cleanUp("", await procfs(34816));
+  expect({ code, hasRun }).toEqual({ code: 0, hasRun: true });
+  expect(signalled).toContain("-HUP 900001 900002\n");
+  for (const other of ["900003", "900004"]) expect(signalled).not.toContain(other);
 });

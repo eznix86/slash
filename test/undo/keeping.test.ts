@@ -57,13 +57,14 @@ test("the run stays open while the result of a command that ended is still to be
 
 async function changesKept(name: string, args: Record<string, unknown>) {
   await put("a.txt", "0");
+  const idle = Promise.withResolvers<void>();
   const kept = keepForUndo({
     session: `${project.home}/project/session`,
     folder: project.folder,
     isGlobal: false,
     warn: console.error,
     env: () => ({ absolutePath: async () => ({ ok: true, value: `${project.folder}/a.txt` }) }) as never,
-    root: () => ({ waitForIdle: async () => {} }) as never,
+    root: () => ({ waitForIdle: () => idle.promise }) as never,
     jobs: () => ({ status: async () => quiet }),
   });
   await kept.beforePrompt("change a.txt");
@@ -73,6 +74,7 @@ async function changesKept(name: string, args: Record<string, unknown>) {
   await beforeTool!(call, api, undefined as never);
   await put("a.txt", "changed");
   await afterTool!(call, undefined as never, api, undefined as never);
+  idle.resolve();
   await kept.end();
   const { offers } = await listUndo(store(), project.folder);
   return offers.undo?.findings.map(({ kind }) => kind) ?? [];

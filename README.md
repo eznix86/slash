@@ -28,7 +28,7 @@ This project is a small web server ...
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-For Macs, with Apple or Intel chips. Programs for Linux come later. See [Installation](https://eznix86.github.io/slash/installation) for what the script changes.
+For macOS and Linux, on Arm and x64 chips. See [Installation](https://eznix86.github.io/slash/installation) for what the script changes.
 
 ## Build
 

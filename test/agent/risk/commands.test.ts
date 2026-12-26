@@ -693,3 +693,15 @@ test.each([
   const { creates } = await judge({ name: "bash", arguments: { command: started } }, place);
   expect<string[]>(await judged(later, false, creates)).toEqual(rules);
 });
+
+test
+  .skipIf(process.platform !== "linux")
+  .each([
+    "rm -rf /proc/self/cwd/src",
+    "rm -rf /proc/thread-self/cwd/nowhere-here",
+    "echo x > /proc/self/cwd/README.md",
+    "touch /private/tmp/x",
+    "touch /var/folders/x",
+  ])("%s asks on Linux, where it is not a place that may be lost", async (command) => {
+  expect(await judged(command)).not.toEqual([]);
+});

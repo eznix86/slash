@@ -18,7 +18,7 @@ There is one set of settings for every folder and the global conversation.
 | `model`          | the default model, as in `/ models`                                    | the built-in one |
 | `thinking`       | the thinking level of the default model                                | the model's own  |
 | `details`        | the [details](/working#details), as Ctrl+O                             | off              |
-| `notifications`  | a macOS notification about background work. macOS only                 | off              |
+| `notifications`  | a system notification about background work                            | off              |
 | `subagent-model` | the model of [subagents](/subagents), when the agent does not name one | `conversation`   |
 | `risky-actions`  | ask before [risky actions](/questions)                                 | on               |
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one | off              |
@@ -57,3 +57,5 @@ With `chat` on, `--once` asks for a single run. A run is also single when stdin,
 ## Notifications
 
 With `notifications` on, you are told when a background task or a scheduled run finishes or fails, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, is not told.
+
+On macOS it is a system notification. On Linux it is sent with `notify-send`, and nothing is shown when that program is missing.

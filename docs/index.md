@@ -14,7 +14,7 @@ slash is a coding agent for the terminal. You type `/`, then what you want done,
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-Open a new terminal. slash runs on Macs. Programs for Linux come later. See [Installation](/installation) for what the script changes, or to build from source.
+Open a new terminal. slash runs on macOS and Linux. See [Installation](/installation) for what the script changes, or to build from source.
 
 ## Connect a provider
 

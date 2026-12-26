@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { judgeCommand } from "~/agent/risk/judge.ts";
 import { isInProduction } from "~/agent/risk/machines.ts";
@@ -8,12 +7,13 @@ import { checkedAs } from "~/agent/terminals/permission.ts";
 import { startingLine, typedInto } from "~/agent/terminals/shell-lines.ts";
 import { autoTrust, productionReach } from "~/machines/production.ts";
 import { productionMark } from "~/machines/store.ts";
+import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
 
 const before = process.env.SLASH_SSH_CONFIG;
 let folder: string;
 
 beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), "production-"));
+  folder = await mkdtemp(join(notScratchOfAMachine(), "production-"));
   process.env.SLASH_SSH_CONFIG = join(folder, "ssh_config");
   await writeFile(process.env.SLASH_SSH_CONFIG, "");
 });

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { until } from "~test/support/background.ts";
+import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
 import { createProject } from "~test/support/project.ts";
 import { startSshd } from "~test/support/sshd.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
@@ -23,7 +24,9 @@ afterAll(async () => {
   process.env.SLASH_SSH_CONFIG = before;
   await sshd.stop();
 });
-beforeEach(async () => (project = await createProject({ command: [process.execPath, cli] })));
+beforeEach(
+  async () => (project = await createProject({ command: [process.execPath, cli], parent: notScratchOfAMachine() })),
+);
 afterEach(() => project.remove());
 
 async function settings(asksBeforeRisky: boolean, ...machines: object[]) {

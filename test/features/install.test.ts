@@ -25,6 +25,8 @@ async function release(program: string) {
   await Bun.$`tar -czf ${ARCHIVE} slash && shasum -a 256 ${ARCHIVE} > ${`${ARCHIVE}.sha256`}`.cwd(root).quiet();
 }
 
+const isMac = process.platform === "darwin";
+const NEW_TERMINAL = isMac ? "-lc" : "-ic";
 const environment = (shell: string) => ({ HOME: home, SHELL: shell, PATH: "/usr/bin:/bin" });
 
 function install(shell: string) {
@@ -45,13 +47,13 @@ test("in zsh a new shell runs slash for / and leaves patterns alone", async () =
   expect(stdout).toBe("<what>\n<is>\n<*>\n");
 });
 
-test("in bash a new login shell runs slash for /", async () => {
+test("in bash a new terminal runs slash for /", async () => {
   expect((await install("/bin/bash")).exitCode).toBe(0);
-  const { stdout } = await typed(["/bin/bash", "-lc", "/ hello 'two words'"], "/bin/bash");
+  const { stdout } = await typed(["/bin/bash", NEW_TERMINAL, "/ hello 'two words'"], "/bin/bash");
   expect(stdout).toBe("<hello>\n<two words>\n");
 });
 
-test("in bash the present .profile is used, so that it stays in effect", async () => {
+test.skipIf(!isMac)("in bash the present .profile is used, so that it stays in effect", async () => {
   await writeFile(inHome(".profile"), "export KEPT=yes");
   await install("/bin/bash");
   const { stdout } = await typed(["/bin/bash", "-lc", "/ $KEPT"], "/bin/bash");

@@ -6,8 +6,12 @@ import { isSessionId } from "~/sessions/session-ids.ts";
 
 const fauxCli = join(import.meta.dir, "faux-cli.ts");
 
-export async function createProject({ connected = ["alpha"], command = [process.execPath, fauxCli] } = {}) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "pi-durable-")));
+export async function createProject({
+  connected = ["alpha"],
+  command = [process.execPath, fauxCli],
+  parent = tmpdir(),
+} = {}) {
+  const root = await realpath(await mkdtemp(join(parent, "pi-durable-")));
   const home = join(root, "home");
   const folder = join(root, "project");
   await mkdir(folder);

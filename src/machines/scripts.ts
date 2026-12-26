@@ -1,5 +1,6 @@
 import { endOfOutput } from "~/machines/channel.ts";
 import { GROUP_KILLED, LEFT_PROCESSES, NO_FOLDER, SURVIVORS, WHILE_STOPPING } from "~/machines/session.ts";
+import { LISTED } from "~/support/shell-processes.ts";
 import { shellQuoted } from "~/support/shell-quoted.ts";
 
 export type Command = string | readonly string[];
@@ -7,7 +8,8 @@ export type Command = string | readonly string[];
 type Exec = { command: Command; cwd: string; env: Record<string, string>; endsLeftovers: boolean };
 
 export const STRAYS =
-  "strays() { ps -A -o pid= -o ppid= -o pgid= -o stat= | awk -v own=$$ '" +
+  `${LISTED}\n` +
+  "strays() { listed | awk -v own=$$ '" +
   "{ parent[$1] = $2; if ($3 == own && $4 !~ /^Z/) member[$1] } " +
   "END { for (pid in member) { at = pid; while (at != own && at > 1 && at in parent) at = parent[at]; " +
   "if (at != own) print pid } }'; }";
@@ -15,15 +17,15 @@ export const STRAYS =
 const OWN_GROUP = "-$$";
 
 const FAMILY =
-  'family() { ps -A -o pid= -o ppid= -o pgid= -o stat= | awk -v own=$$ -v self="$self" \'' +
+  'family() { listed | awk -v own=$$ -v self="$self" \'' +
   "{ parent[$1] = $2; if ($4 !~ /^Z/) { live[$1]; if ($3 == own) group[$1] } } " +
   "END { for (pid in live) { at = pid; while (at != own && at != self && at > 1 && at in parent) at = parent[at]; " +
   "if (at != self && pid != own && (at == own || pid in group)) print pid } }'; }";
 
 const SURVIVE =
-  'survive() { ps -A -o pid= -o stat= | awk -v list="$(echo $found)" \'' +
+  'survive() { listed | awk -v list="$(echo $found)" \'' +
   'BEGIN { split(list, ids, " "); for (i in ids) wanted[ids[i]] } ' +
-  "$1 in wanted && $2 !~ /^Z/ { left = 1 } END { exit NR && !left }'; }";
+  "$1 in wanted && $4 !~ /^Z/ { left = 1 } END { exit NR && !left }'; }";
 
 const END_THE_GROUP = [
   "self=$(exec sh -c 'echo $PPID')",
@@ -73,6 +75,7 @@ export function execScript({ command, cwd, env, endsLeftovers }: Exec) {
       reporting(mark),
       `cd -- ${shellQuoted(cwd)} 2>/dev/null || { report ${NO_FOLDER}; exit; }`,
       ...Object.entries(env).map(([name, value]) => `export ${name}=${shellQuoted(value)}`),
+      LISTED,
       ...STOP_WHEN_THE_CLIENT_GOES,
       "if command -v bash >/dev/null 2>&1; then shell=bash; else shell=sh; fi",
       `${run} </dev/null 2>&1 3<&-`,

@@ -39,7 +39,7 @@ Compacted while idle · 291K → 24K · $0.31
 - A message that you send during the summary is answered at once, and the summary is placed afterwards.
 - It costs money and counts in the price, not in the cost limit of an answer.
 - It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.
-- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the Mac slept past the hour, nothing happens, because the cache is gone already.
+- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the computer slept past the hour, nothing happens, because the cache is gone already.
 
 ## Settings
 

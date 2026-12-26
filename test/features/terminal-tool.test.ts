@@ -12,7 +12,7 @@ beforeEach(async () => {
 afterEach(() => project.remove());
 
 const run = async (script: string, prompt = "go") => {
-  const env = { ...project.env(script), SHELL: "/bin/sh", HOME: project.root };
+  const env = { ...project.env(script), SHELL: "/bin/sh", HOME: project.root, PYTHON_BASIC_REPL: "1" };
   const child = Bun.spawn([...project.command, prompt], {
     cwd: project.folder,
     env,

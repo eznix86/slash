@@ -7,7 +7,7 @@ import { type Closing, measure } from "~/undo/measure.ts";
 import { type Current, type FileState, isSameState, isStorable, readState, signatureOf } from "~/undo/file-state.ts";
 import { openRepository, userExcludes } from "~/undo/repository.ts";
 import { type Limits, type Snapshot } from "~/undo/snapshot.ts";
-import { noteStrangers, stamp, type Watched } from "~/undo/watch.ts";
+import { type Edge, noteStrangers, stamp, type Watched } from "~/undo/watch.ts";
 
 export const undoStore = (sessions: string) => join(sessions, "undo");
 
@@ -184,7 +184,7 @@ export function openHistory(store: string) {
     openLock,
     lock,
     keepIndex,
-    stamp: () => stamp(store),
+    stamp: (edge: Edge) => stamp(store, edge),
     async noteStrangers(open: OpenRun, { milliseconds }: Limits) {
       const deadline = performance.now() + milliseconds;
       try {

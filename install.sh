@@ -39,6 +39,14 @@ find_archive() {
   ARCHIVE="slash-$system-$chip$library.tar.gz"
 }
 
+require_alpine_packages() {
+  if [ "$library" != -musl ]; then return; fi
+  packages=""
+  command -v bash >/dev/null 2>&1 || packages="$packages bash"
+  ls /usr/lib/libstdc++.so.6* >/dev/null 2>&1 || packages="$packages libstdc++"
+  [ -z "$packages" ] || fail "slash needs more packages here. Run: apk add$packages"
+}
+
 download() {
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL "$1" -o "$2"
@@ -166,6 +174,7 @@ set_up_shell() {
 }
 
 find_archive
+require_alpine_packages
 install_program
 write_instructions
 set_up_shell

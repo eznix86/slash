@@ -16,7 +16,13 @@ export function restoreOnExit(restore: () => void): Disposable {
 function restoreAll() {
   const restores = [...pending].reverse();
   pending.clear();
-  for (const restore of restores) restore();
+  for (const restore of restores) {
+    try {
+      restore();
+    } catch {
+      continue;
+    }
+  }
   stopListening();
 }
 

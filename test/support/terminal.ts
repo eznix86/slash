@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { killIfAlive } from "~test/support/background.ts";
 import type { createProject } from "~test/support/project.ts";
 import { emulateScreen } from "~test/support/screen.ts";
 
@@ -61,7 +62,7 @@ function asTheProgram<Program extends Bun.Subprocess>(shell: Program) {
         const [program] = Bun.spawnSync(["pgrep", "-P", String(shell.pid)])
           .stdout.toString()
           .split("\n");
-        if (program) process.kill(Number(program), signal);
+        if (program) killIfAlive(Number(program), signal);
         else shell.kill(signal);
       },
     },

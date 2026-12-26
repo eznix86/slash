@@ -351,8 +351,8 @@ test("enter on a task during a run says when it opens, and asks no leave questio
 });
 
 const counting = command(
-  "echo $$ >> pids; seq -f 'line-%g' 200; while [ ! -f more ] && [ $SECONDS -lt 40 ]; do sleep 0.05; done; " +
-    "seq -f 'late-%g' 12; while [ ! -f go ] && [ $SECONDS -lt 40 ]; do sleep 0.05; done",
+  "echo $$ >> pids; printf 'line-%s\\n' $(seq 200); while [ ! -f more ] && [ $SECONDS -lt 40 ]; do sleep 0.05; done; " +
+    "printf 'late-%s\\n' $(seq 12); while [ ! -f go ] && [ $SECONDS -lt 40 ]; do sleep 0.05; done",
 );
 
 test("a view scrolls, and new output does not move a page that is scrolled up", async () => {

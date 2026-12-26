@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { osascriptCommand } from "~/support/alert.ts";
+import { notifySendCommand, osascriptCommand } from "~/support/alert.ts";
 import { alertsIn } from "~test/support/alerts.ts";
 import { until } from "~test/support/background.ts";
 import { calls, createJobsProject, endStarted, type Project } from "~test/support/jobs.ts";
@@ -105,4 +105,9 @@ test("the texts reach osascript as arguments and are never part of the script", 
   const command = osascriptCommand(hostile);
   expect(command.slice(-3)).toEqual(["--", hostile.title, hostile.line]);
   expect(command.slice(0, -3)).toEqual(plain.slice(0, -3));
+});
+
+test("no text can become an option of notify-send, and the body is shown as written", () => {
+  const command = notifySendCommand({ title: "--urgency=critical", line: "-t <b>a & b</b> \\n" });
+  expect(command.slice(-3)).toEqual(["--", "--urgency=critical", "-t &lt;b&gt;a &amp; b&lt;/b&gt; \\\\n"]);
 });

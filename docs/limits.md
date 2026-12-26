@@ -2,7 +2,12 @@
 
 ## Platform
 
-slash is made and tested on macOS with Apple chips. Linux is not tested. Notifications work on macOS only. The build uses `--aot`, which Bun still marks as experimental.
+slash is made on macOS. It is tested on macOS with Apple chips, and on Linux with glibc (Debian) and musl (Alpine). Windows is not supported: use WSL, which is not tested.
+
+- On Linux, a notification needs `notify-send` and a desktop session. Without them nothing is shown.
+- On Alpine, slash needs `bash` and `libstdc++`.
+
+The build uses `--aot`, which Bun still marks as experimental.
 
 ## Safety
 

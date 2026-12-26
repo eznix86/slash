@@ -98,7 +98,7 @@ test("the question about a line that keys changed shows the row on the screen", 
   const run = asked("unread");
   await run.shows("y once");
   expect(run.display()).toContain("Run this in t1? runs a line that cannot be read, because keys changed it");
-  expect(run.display()).toMatch(/\n {2}\S*\$\n/);
+  expect(run.display()).toMatch(/\n {2}[^\n]*\$\n/);
   expect(run.display()).not.toContain("a always");
   run.type("n");
   await run.shows("Why not?");

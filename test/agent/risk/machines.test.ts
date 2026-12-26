@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { judge } from "~/agent/risk/judge.ts";
 import type { Workspace } from "~/agent/risk/finding.ts";
 import { addressBook, isProduction, productionReach } from "~/machines/production.ts";
 import { found, lookBody } from "~/machines/scripts.ts";
 import type { Machine } from "~/machines/store.ts";
+import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
 
 let folder = "";
 const before = process.env.SLASH_SSH_CONFIG;
 
 beforeAll(async () => {
-  folder = await realpath(await mkdtemp(join(tmpdir(), "slash-there-")));
+  folder = await realpath(await mkdtemp(join(notScratchOfAMachine(), "slash-there-")));
   await writeFile(join(folder, "kept"), "x");
   await mkdir(join(folder, "app/lib"), { recursive: true });
   await symlink("/etc", join(folder, "app/out"));

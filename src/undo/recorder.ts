@@ -100,7 +100,7 @@ export function createRecorder(options: RecorderOptions) {
 
   function closeSpan(open: State & { kind: "working" }) {
     try {
-      open.run.watched.spans.push([open.since, history.stamp()]);
+      open.run.watched.spans.push([open.since, history.stamp("end")]);
     } catch (error) {
       complain(error);
     }
@@ -127,7 +127,7 @@ export function createRecorder(options: RecorderOptions) {
     const lock = tryLockRemovedOnRelease(history.openLock(id));
     if (!lock) throw new Error("The new run is already taken");
     try {
-      const watched = watchedFrom(history.stamp());
+      const watched = watchedFrom(history.stamp("start"));
       const scope = await scopeNow(record, id);
       const run = { id, folder, session, title, startedAt: Date.now(), hasChanged: false, watched, scope };
       return { run, lock };
@@ -183,7 +183,7 @@ export function createRecorder(options: RecorderOptions) {
       await history.saveOpen(run);
       if (state.kind === "working") return void state.keys.add(key);
       await history.noteStrangers(run, limits);
-      state = { kind: "working", run, lock, keys: new Set([key]), since: history.stamp() };
+      state = { kind: "working", run, lock, keys: new Set([key]), since: history.stamp("start") };
     });
   }
 

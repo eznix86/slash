@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import { fauxAssistantMessage, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
@@ -17,6 +16,7 @@ import { conversationWith, fauxAgentOptions, fauxModels } from "~test/support/fa
 import { priced } from "~test/support/providers.ts";
 import { startSshd } from "~test/support/sshd.ts";
 import { calling, reportsResults, type Request, textOf } from "~test/support/subagents.ts";
+import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
 
 setDefaultTimeout(20_000);
 
@@ -65,7 +65,7 @@ const onWeb1 = (command: string, more: object = { judge: "haiku" }): [string, ob
 ];
 
 async function session({ calls, judge = safe, others, marks, guard, machines: wrapped }: Options) {
-  const directory = await mkdtemp(join(tmpdir(), "slash-auto-"));
+  const directory = await mkdtemp(join(notScratchOfAMachine(), "slash-auto-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const project = join(directory, "project");
   const there = join(directory, "there");
