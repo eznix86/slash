@@ -35,6 +35,9 @@ jobs:
       - name: Stop Spotlight, which indexes every test folder
         if: runner.os == 'macOS'
         run: sudo mdutil -a -i off
+      - name: Stop the crash dump service, which holds a quit program for half a minute
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.core_pattern=core
       - if: runner.os == 'Linux' && !matrix.image
         run: |
           sudo apt-get update
