@@ -41,6 +41,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
     ran,
     typeAhead: "discarded",
     waitsForJobs: true,
+    clock: app.clock,
     shownThrough: (entry) => (shown = entry),
   });
   if (await finishSummary(terminal, agent, shown)) figures = await agent.figures();

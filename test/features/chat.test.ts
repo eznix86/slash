@@ -140,8 +140,7 @@ test("what is typed during an answer waits at the next prompt, and its Enter doe
 test("a chat finishes an unfinished run first", async () => {
   const killed = startInTerminal(project, ["count"], { FAUX_SCRIPT: "slow" });
   await killed.shows("token20 ");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const run = chat(["and then?"], "resumed");
   await run.shows("new answer");
@@ -154,8 +153,7 @@ test("a chat finishes an unfinished run first", async () => {
 test("a resumed run is printed once, also with a message to send after it", async () => {
   const killed = startInTerminal(project, ["count"], { FAUX_SCRIPT: "slow" });
   await killed.shows("token20 ");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const run = chat(["and then?"], "resumed");
   await run.shows("new answer");

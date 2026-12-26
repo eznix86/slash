@@ -15,7 +15,7 @@ test.each([["-b"], ["--background"], ["b"]])("%s starts a run, says so, and its 
   expect(started).toEqual({
     exitCode: 0,
     stdout: "",
-    stderr: `Task 1 started · / tasks\n/ in ${project().folder} · alpha/small · new session\n`,
+    stderr: `Task 1 works in the background: fix it · / tasks to look\n/ in ${project().folder} · alpha/small · new session\n`,
   });
   expect(await ended(1)).toMatchObject({ kind: "finished", figures: { cost: expect.any(Number) } });
   await hostOver();
@@ -30,7 +30,7 @@ test.each([["-b"], ["--background"], ["b"]])("%s starts a run, says so, and its 
 
 test("a run that waits is listed as running, and two starts at once get two numbers", async () => {
   const both = await Promise.all([start("held", "one"), start("held", "two")]);
-  expect(both.map((one) => one.stderr.split(" started")[0]).sort()).toEqual(["Task 1", "Task 2"]);
+  expect(both.map((one) => one.stderr.split(" works")[0]).sort()).toEqual(["Task 1", "Task 2"]);
   const listed = (await tasks()).stdout;
   expect(listed.split("\n").map((line) => line.split("\t").slice(0, 2))).toEqual([
     ["2", "running"],

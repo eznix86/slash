@@ -98,7 +98,7 @@ test("ctrl+b at the prompt keeps the command, an opened task shows it, and / tas
   const run = chat(calls(bash(gated)));
   await shown(run, /Ask anything\s+1 command +↓ open/);
   run.type("\x02");
-  await shown(run, "goes on in the background");
+  await shown(run, "works in the background");
   expect(await run.child.exited).toBe(0);
   const pids = pidsIn(project);
   expect(pids.length).toBe(2);
@@ -114,17 +114,28 @@ test("ctrl+b at the prompt keeps the command, an opened task shows it, and / tas
   expect(await listing.child.exited).toBe(0);
 });
 
-for (const [name, env] of places) {
-  test(`a chat whose terminal closes leaves no command behind, ${name}`, async () => {
-    const run = chat({ ...env, ...calls(bash(gated)) });
-    await shown(run, /Ask anything\s+1 command +↓ open/);
+test("a chat in one process whose terminal closes leaves no command behind", async () => {
+  const run = chat({ JOB_CONTROL: "off", ...calls(bash(gated)) });
+  await shown(run, /Ask anything\s+1 command +↓ open/);
 
-    run.child.kill("SIGHUP");
+  run.child.kill("SIGHUP");
 
-    await run.child.exited;
-    await gone(pidsIn(project));
-  });
-}
+  await run.child.exited;
+  await gone(pidsIn(project));
+});
+
+test("a chat in a host whose terminal closes keeps its command in a task, which ends when it has", async () => {
+  const run = chat(calls(bash(gated)));
+  await shown(run, /Ask anything\s+1 command +↓ open/);
+
+  run.child.kill("SIGHUP");
+
+  await run.child.exited;
+  expect(pidsIn(project).every(isAlive)).toBe(true);
+  await release();
+  await gone(pidsIn(project, "../home/host-pids"));
+  expect((await project.run("report", ["tasks"])).stdout).toStartWith("1\tfinished");
+});
 
 test("leaving stops a background subagent, and the next message does not bring it back", async () => {
   const run = chat(calls(agent("wait and look")));

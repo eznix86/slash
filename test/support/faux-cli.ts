@@ -10,6 +10,7 @@ import { runCli } from "~/kernel.ts";
 import { ollamaProvider } from "~/models/ollama.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
 import { notifierInto } from "~test/support/alerts.ts";
+import { hintingAfter } from "~test/support/hinting-clock.ts";
 import { agentsScript, handOver, type Play, play, reportsResults, resultsIn, textOf } from "~test/support/subagents.ts";
 import { alpha, beta, gamma } from "~test/support/providers.ts";
 import { blockAnswer, longAnswer, slowAnswer } from "~test/support/texts.ts";
@@ -386,6 +387,7 @@ beta.setResponses(scripts.report ?? []);
 
 process.exitCode = await runCli({
   notifier: notifierInto(process.env.ALERT_FILE),
+  clock: hintingAfter(process.env.HINT_AFTER),
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma, anthropicProvider(), ollamaProvider()],
   defaultModel: { provider: "alpha", modelId: "small" },

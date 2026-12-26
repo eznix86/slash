@@ -67,7 +67,7 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
     if (turn.unfinished || turn.prompt !== undefined) {
       const { before, after } = draft.input;
       const shown = { shownThrough: sawThrough, isDrafting: before + after !== "" };
-      await takeTurn(terminal, stay, { replay: sinceSeen(stay), ...turn, ...shown });
+      await takeTurn(app, stay, { replay: sinceSeen(stay), ...turn, ...shown });
       sawThrough(noticed);
       const reopened = (await isFirstMachineDue(stay.conversation)) && reopenedForMachines(app, stay);
       const text = draft.input.before + draft.input.after;
@@ -181,11 +181,11 @@ type TurnOptions = Turn & Pick<AnswerOptions, "shownThrough" | "isDrafting">;
 
 const askedFrom = ({ present }: Stay) => (present.kind === "hosted" ? `task ${present.task}` : undefined);
 
-async function takeTurn(terminal: Terminal, stay: Stay, turn: TurnOptions) {
+async function takeTurn({ terminal, clock }: App, stay: Stay, turn: TurnOptions) {
   const started = terminal.startMeter();
   try {
     using _cursor = terminal.hideCursor();
-    const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay) };
+    const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock };
     const figures = await answerInTerminal(stay, terminal, options);
     terminal.measurements({ ...figures, model: stay.model.modelId }, started);
     await sayUndoCoverage(terminal, stay.present.place);

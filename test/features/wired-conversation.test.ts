@@ -129,8 +129,7 @@ test.concurrent.each(WIRES)("a resumed run with a queued message looks the same 
       await killed.shows("Thinking");
       await openLine(killed, "kept\t");
       await killed.shows("› kept · queued");
-      killed.child.kill("SIGKILL");
-      await killed.child.exited;
+      await killed.killWithItsHost();
       await release(project);
       return finished(start(project, "held", ["next"]));
     },

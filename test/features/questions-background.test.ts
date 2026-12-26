@@ -121,7 +121,7 @@ test("in the chat of a task Ctrl+B leaves a question at the prompt open, and n t
   await shown(opened, RUN);
   await Bun.sleep(100);
   opened.type(CTRL_B);
-  await opened.shows("Task 1 goes on");
+  await opened.shows("Task 1 works in the background");
   expect(await opened.child.exited).toBe(0);
   const again = await openFirst(project());
   await shown(again, RUN);

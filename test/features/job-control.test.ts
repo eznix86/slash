@@ -69,7 +69,7 @@ test("ctrl+z in an opened task stops only the screen", async () => {
   const run = shell("held");
   const tasks = openTaskStore({ directory: project.home });
   run.type(`${CLI} -b go\r`);
-  await run.shows("Task 1 started");
+  await run.shows("Task 1 works in the background");
   run.type(`${CLI} tasks\r`);
   await run.shows("↑↓ select");
   run.type("\r");

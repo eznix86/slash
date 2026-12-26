@@ -91,7 +91,7 @@ test("a chat that comes back from a visit that failed keeps its model", async ()
 });
 
 test.each([
-  ["notifications", "yes", ["notifications", "off"], "/ settings notifications off"],
+  ["notifications", "yes", ["notifications", "on"], "/ settings notifications on"],
   ["chatByDefault", "on", ["chat", "off"], "/ settings chat off"],
   ["model", "opus", ["model", "big"], "/ settings model <model>"],
   ["subagentModel", 3, ["subagent-model", "conversation"], "/ settings subagent-model conversation"],

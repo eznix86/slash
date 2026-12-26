@@ -78,7 +78,7 @@ test("a switch that was never set has the default of the table, and a removed mo
   withSettings(async (path, lockPath) => {
     const settings = openSettings(path, lockPath);
     expect([await settings.isOn("chat"), await settings.isOn("details"), await settings.isOn("notifications")]).toEqual(
-      [false, false, false],
+      [false, false, true],
     );
     await settings.saveModelOf("subagent-model", { provider: "a", modelId: "one" });
     await settings.saveModelOf("subagent-model", null);
@@ -87,7 +87,7 @@ test("a switch that was never set has the default of the table, and a removed mo
 
 test.each([
   ["chatByDefault", "on", "chat off"],
-  ["notifications", 1, "notifications off"],
+  ["notifications", 1, "notifications on"],
   ["subagentModel", "opus", "subagent-model conversation"],
   ["answerCostLimit", "five", "cost-limit off"],
 ])("a wrong value of %s is named with its repair, and no key is lost", (key, value, repair) =>

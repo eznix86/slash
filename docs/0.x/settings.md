@@ -18,7 +18,7 @@ There is one set of settings for every folder and the global conversation.
 | `model`          | the default model, as in `/ models`                                     | the built-in one |
 | `thinking`       | the thinking level of the default model                                 | the model's own  |
 | `details`        | the [details](./working#details), as Ctrl+O                             | off              |
-| `notifications`  | a system notification about background work                             | off              |
+| `notifications`  | a system notification about background work                             | on               |
 | `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
 | `risky-actions`  | ask before [risky actions](./questions)                                 | on               |
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |

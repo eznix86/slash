@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { systemClock } from "~/support/clock.ts";
 import type { Conversation, Message } from "~/agent/conversation.ts";
 import { answerInTerminal } from "~/commands/run/answer-in-terminal.ts";
 import type { Opened } from "~/commands/run/opened.ts";
@@ -43,7 +44,7 @@ async function sentBy(applyThinking: () => Promise<void>, submit: (message: Mess
     },
   } as unknown as Conversation;
   const opened = { kind: "local", conversation } as unknown as Opened;
-  const options = { prompt: "report", ran, typeAhead: "kept" as const };
+  const options = { prompt: "report", ran, typeAhead: "kept" as const, clock: systemClock };
   await expect(answerInTerminal(opened, terminal as unknown as Terminal, options)).rejects.toThrow();
   return messages.map(({ delivery }) => delivery);
 }
