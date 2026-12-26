@@ -1,0 +1,67 @@
+import type { JobInfo } from "~/agent/jobs/status.ts";
+import type { ScheduleInfo } from "~/agent/schedules/status.ts";
+import { clockTime } from "~/agent/schedules/when.ts";
+import { stateName } from "~/commands/tasks/task-words.ts";
+import { underHome } from "~/config/home.ts";
+import { elapsed, formatCost } from "~/console/measurements.ts";
+import type { RowTarget, TaskRow } from "~/console/prompts/task-list.ts";
+import { clean } from "~/console/rendering/clean.ts";
+import { isAsking, isUnderWay, jobsIn, schedulesIn, type Task, type TaskState } from "~/tasks/state.ts";
+
+export function taskRows(task: Task, now: number): TaskRow[] {
+  const { id } = task.record;
+  return [
+    rowOf(task),
+    ...jobsIn(task.state).map((job) => jobRow(id, job)),
+    ...schedulesIn(task.state).map((schedule) => scheduleRow(id, schedule, now)),
+  ];
+}
+
+function jobRow(task: number, { id, kind, title, startedAt }: JobInfo): TaskRow {
+  const status = `${kind} · running ${inMinutes(startedAt)}`;
+  const target: RowTarget =
+    kind === "terminal" ? { kind, task, job: id, isHere: false } : { kind: "job", task, job: id };
+  return { target, title: clean(title), status, state: "under" };
+}
+
+export function scheduleRow(task: number, { id, title, next }: ScheduleInfo, now: number): TaskRow {
+  const status = `schedule · next ${clockTime(next, now)}`;
+  return { target: { kind: "schedule", task, schedule: id }, title: clean(title), status, state: "under" };
+}
+
+function rowOf({ record, state }: Task): TaskRow {
+  const cost = "figures" in state ? formatCost(state.figures?.cost) : undefined;
+  const by = record.startedBy ? " · agent" : "";
+  const named = isAsking(state) ? "waits for you" : `${stateName(state)}${when(record.startedAt, state)}`;
+  const status = `${named}${by} · ${underHome(record.folder)}`;
+  return {
+    target: { kind: "task", id: record.id },
+    title: record.title,
+    status: cost ? `${status} · ${cost}` : status,
+    state: stateOfRow(state),
+  };
+}
+
+function stateOfRow(state: TaskState): TaskRow["state"] {
+  if (!isUnderWay(state)) return "ended";
+  return state.kind === "notResponding" ? "silent" : "open";
+}
+
+export const inMinutes = (startedAt: number) => elapsed(startedAt).replace(/ \d\ds$/, "");
+
+function when(startedAt: number, state: TaskState) {
+  switch (state.kind) {
+    case "running":
+      return ` ${inMinutes(startedAt)}`;
+    case "finished":
+    case "failed":
+    case "stopped":
+      return ` ${new Date(state.at).toTimeString().slice(0, 5)}`;
+    case "waiting":
+    case "notResponding":
+    case "interrupted":
+      return "";
+    default:
+      return state satisfies never;
+  }
+}

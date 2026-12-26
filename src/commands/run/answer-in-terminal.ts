@@ -1,0 +1,142 @@
+import type { Conversation, EntryId } from "~/agent/conversation.ts";
+import { createBeside } from "~/agent/shell/beside.ts";
+import { keptRecorded, recordRan } from "~/agent/shell/ran.ts";
+import type { Following, Replay } from "~/agent/transcript/follow.ts";
+import { answer, finishUnfinishedRun, joinRun } from "~/agent/run.ts";
+import { followQuestions } from "~/commands/run/follow-questions.ts";
+import { compactingWhenAsked } from "~/commands/compaction/steered-compaction.ts";
+import { isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
+import type { TypeAhead } from "~/console/prompts/keyboard.ts";
+import type { Terminal } from "~/console/terminal.ts";
+import { abortOnCtrlC, type Interrupt, pressCtrlC } from "~/support/interrupt.ts";
+import { asTyped, type Ran } from "~/support/user-command.ts";
+import { goneOf, type Opened } from "~/commands/run/opened.ts";
+
+const HELD_HERE = "Ctrl+B waits until your command has ended";
+
+export type Unfinished = "resume" | "join" | "woken";
+
+export type AnswerOptions = {
+  unfinished?: Unfinished;
+  prompt?: string;
+  ran?: Ran;
+  typeAhead: TypeAhead;
+  beforePrompt?: () => void;
+  isDrafting?: boolean;
+  replay?: Replay;
+  shownThrough?: (entry: EntryId) => void;
+  waitsForJobs?: boolean;
+  askedFrom?: string;
+};
+
+export async function answerInTerminal(opened: Opened, terminal: Terminal, options: AnswerOptions) {
+  const { unfinished, prompt, ran, typeAhead, beforePrompt, isDrafting, replay, shownThrough } = options;
+  const lost = (command: string) => terminal.notSent([command]);
+  await using recorded = keptRecorded(opened.conversation, ran, lost);
+  const tracked = { ...opened, conversation: recorded.conversation };
+  const { conversation, away, isSubmitted } = sending(tracked, terminal, prompt, ran);
+  const beside = createBeside(terminal);
+  const steered = compactingWhenAsked(unfinished === "woken" ? keepingOwnLines(terminal) : terminal, conversation);
+  const waits = options.waitsForJobs ? { canBeSentAway: away !== undefined } : undefined;
+  let isAway = false;
+  using _away =
+    away &&
+    terminal.onSendAway((draft) => {
+      if (beside.count() > 0 || (ran && !isSubmitted())) return terminal.notice(HELD_HERE);
+      isAway = true;
+      away(draft);
+    });
+  await conversation.markFigures();
+  terminal.countRun();
+  using _keys = terminal.watchKeys(typeAhead, isDrafting);
+  await using interrupt = abortOnCtrlC(async () => {
+    terminal.interrupt();
+    const stopped = beside.stop();
+    await conversation.abort();
+    await stopped;
+    if (waits) await conversation.stopJobs("user");
+  });
+  const stop = () => pressCtrlC(process.pid);
+  using _asked = followQuestions(conversation, terminal, { from: options.askedFrom, stop });
+  let unshown = replay;
+  function sawThrough(entry: EntryId) {
+    unshown = { kind: "since", entry };
+    shownThrough?.(entry);
+  }
+  const following = { conversation, terminal: steered.terminal, replay, shownThrough: sawThrough, beside };
+
+  try {
+    let isLeftUnfinished = false;
+    if (unfinished) {
+      try {
+        isLeftUnfinished = (await finishEarlier(unfinished, following, interrupt)) !== undefined;
+      } catch (error) {
+        if (!ran && prompt !== undefined) terminal.giveBack(prompt);
+        throw error;
+      }
+    }
+    if (prompt !== undefined) {
+      await terminal.applyThinking();
+      beforePrompt?.();
+      await answer({ ...following, replay: unshown, ownPrompt: prompt, ran, waits }, interrupt);
+    }
+    if (!isLeftUnfinished || prompt !== undefined) await steered.shown();
+    return await conversation.figures();
+  } finally {
+    await beside.allEnded();
+    for (const late of beside.take()) await recordRan(conversation, late, lost);
+    terminal.standBy(undefined);
+    if (waits && !isAway && !goneOf(opened)?.aborted) await conversation.stopJobs("end").catch(() => {});
+  }
+}
+
+function keepingOwnLines(terminal: Terminal): Terminal {
+  return {
+    ...terminal,
+    openSteering: (send) =>
+      terminal.openSteering((text, mode) => {
+        const line = `/${text}`;
+        if (!isOwnLine(line) || steeredCompaction(text)) return send(text, mode);
+        terminal.giveBack(line);
+        terminal.note(`${line} waits at the prompt, it was not sent to the model`);
+      }),
+  };
+}
+
+async function finishEarlier(unfinished: Unfinished, following: Following, interrupt: Interrupt) {
+  switch (unfinished) {
+    case "resume":
+      return finishUnfinishedRun(following, interrupt);
+    case "join":
+    case "woken":
+      await joinRun(following, interrupt);
+      return undefined;
+    default:
+      return unfinished satisfies never;
+  }
+}
+
+function sending(opened: Opened, terminal: Terminal, prompt: string | undefined, ran: Ran | undefined) {
+  const { conversation, sendAway } = opened;
+  const gone = goneOf(opened);
+  if (!sendAway) return { conversation, away: undefined, isSubmitted: () => true };
+  let isSubmitted = false;
+  let isAway = false;
+  const submitting: Conversation = {
+    ...conversation,
+    async submit(message) {
+      if (message.delivery === "prompt") isSubmitted = true;
+      try {
+        return await conversation.submit(message);
+      } catch (error) {
+        if (gone?.aborted && !isAway) terminal.notSent([message.ran ? asTyped(message.ran.command) : message.text]);
+        throw error;
+      }
+    },
+  };
+  const away = (draft: string) => {
+    isAway = true;
+    sendAway.send({ draft, pending: isSubmitted || ran ? undefined : prompt });
+  };
+  return { conversation: submitting, away, isSubmitted: () => isSubmitted };
+}

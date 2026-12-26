@@ -1,0 +1,52 @@
+import { basename } from "node:path";
+import { modelForRun } from "~/agent/model-for-run.ts";
+import type { App } from "~/app.ts";
+import { useSavedDetails } from "~/commands/run/saved-switches.ts";
+import type { Claim, ClaimOptions } from "~/commands/run/claim.ts";
+import { linkedAgent } from "~/commands/host/linked-agent.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
+import type { SessionPick } from "~/sessions/choose-session.ts";
+import type { Place } from "~/sessions/place.ts";
+import { joinHost } from "~/tasks/host-link.ts";
+import { startHost } from "~/tasks/start-host.ts";
+import { openTaskStore } from "~/tasks/store.ts";
+
+const LOST = "The process that runs the agent ended. The next run finishes the work.";
+
+export async function claimInHost(app: App, place: Place, pick: SessionPick, options: ClaimOptions): Promise<Claim> {
+  const { measures, offersWaysOut = false } = options;
+  const { terminal } = app;
+  const connection = await startHost(openTaskStore(app.home).newSocketPath());
+  const joined = await joinHost(
+    connection,
+    { kind: "start", place: place.kind, session: pick, offersWaysOut, measures, person: terminal.isInteractive },
+    { intro: terminal.intro, warn: terminal.warn, lost: () => new Error(LOST) },
+  );
+  const { session: path, becomesCurrent } = joined.first;
+  const id = basename(path);
+  return {
+    place,
+    session: { path, id, becomesCurrent },
+    async prepare({ requestedModel }, { announce }) {
+      const model = await modelForRun(app, requestedModel);
+      await useSavedDetails(app);
+      return async () => {
+        const { hasUnfinishedRun, thinking } = await joined.open({ model, announce });
+        return linkedAgent(app, joined, {
+          session: id,
+          model,
+          thinking,
+          hasUnfinishedRun,
+          timedHere: measures,
+          close: () =>
+            joined.close().then(
+              () => {},
+              () => {},
+            ),
+          goesOn: (task) => `Task ${task} goes on in the background · ${COMMAND_NAME} tasks`,
+        });
+      };
+    },
+    [Symbol.asyncDispose]: joined.leave,
+  };
+}

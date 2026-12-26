@@ -1,0 +1,53 @@
+# Compaction
+
+A long conversation is summarized so that each request stays smaller. Older messages stay in the session. The model gets the summary and the latest messages.
+
+```text
+Compacted · 291K → 24K · $0.31
+```
+
+It happens by itself near the end of the context, or from the amount in `compact-at`. The price is shown when it is known. The size after is an estimate until the next request.
+
+## Do it now
+
+```bash
+/ compact
+/ g compact
+```
+
+In a chat you can say what to keep:
+
+```text
+› /compact keep the test names
+```
+
+Esc or Ctrl+C stops it and changes nothing. While the agent works, type `/compact`, and the summary is placed at its next step. There, words after it need a second slash, `//compact keep the names`, because `/compact the css` is a message to the agent.
+
+A single run waits after its answer for a summary that is still running: `Compacting · esc stops`. Without a terminal it waits too, and says only the result.
+
+## While idle
+
+Your conversations ask the provider to keep its prompt cache for one hour. Subagents and runs started with `/ b` keep the short one. Writing the long cache costs more than the short one, and the price counts it.
+
+An open chat, and a background task that waits, compacts five minutes before that hour ends, when the context is over `compact-idle`:
+
+```text
+Compacted while idle · 291K → 24K · $0.31
+```
+
+- It does this once per pause, and not during a run, a question, a background command or subagent, or while you type. A draft stays.
+- A message that you send during the summary is answered at once, and the summary is placed afterwards.
+- It costs money and counts in the price, not in the cost limit of an answer.
+- It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.
+- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the Mac slept past the hour, nothing happens, because the cache is gone already.
+
+## Settings
+
+| Setting        | Meaning                                                | Default   |
+| -------------- | ------------------------------------------------------ | --------- |
+| `compact-at`   | tokens of context at which compaction starts           | `default` |
+| `compact-idle` | compaction while idle above this many tokens, or `off` | `150K`    |
+
+An amount in `compact-at` that the instructions and tools nearly fill is not used, and a warning says so.
+
+The summary request does not use the prompt cache. It pays the normal input price for the older messages as text, plus the output of the summary.

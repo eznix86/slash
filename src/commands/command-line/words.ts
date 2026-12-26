@@ -1,0 +1,216 @@
+import { settingNames } from "~/config/setting-table.ts";
+
+type Word = {
+  aliases: readonly string[];
+  position: "first" | "alone";
+  inChat: boolean;
+  takesGlobal?: boolean;
+  switches?: boolean;
+  does: string;
+};
+
+export const WORDS = {
+  new: { aliases: ["n"], position: "first", inChat: true, switches: true, does: "start a new session" },
+  chat: { aliases: ["c"], position: "first", inChat: false, does: "chat, as -i" },
+  global: {
+    aliases: ["g"],
+    position: "first",
+    inChat: true,
+    switches: true,
+    does: "talk in the conversation of no folder, or leave it in a chat",
+  },
+  b: {
+    aliases: [],
+    position: "first",
+    inChat: true,
+    does: "run the prompt in the background, as -b. Alone, as tasks",
+  },
+  tasks: { aliases: ["task"], position: "alone", inChat: true, does: "list, open and stop background runs" },
+  sessions: {
+    aliases: ["session", "s"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    switches: true,
+    does: "choose a session",
+  },
+  models: {
+    aliases: ["model", "m"],
+    position: "alone",
+    inChat: true,
+    switches: true,
+    does: "choose the default model",
+  },
+  providers: { aliases: ["provider", "p"], position: "alone", inChat: false, does: "connect or disconnect a provider" },
+  history: {
+    aliases: [],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "print the whole conversation",
+  },
+  todos: {
+    aliases: ["todo", "t"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show and edit the todo list",
+  },
+  undo: {
+    aliases: [],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "put the files back as they were before the last run",
+  },
+  memory: {
+    aliases: ["memories"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show and edit what the agent remembers",
+  },
+  machines: {
+    aliases: ["machine"],
+    position: "alone",
+    inChat: true,
+    does: "add and remove the machines that the agent reaches over SSH",
+  },
+  cron: { aliases: [], position: "alone", inChat: true, does: "list, open and remove schedules" },
+  settings: {
+    aliases: ["setting", "config", "configs"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show and change the settings",
+  },
+  compact: {
+    aliases: [],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "summarize the conversation to make it smaller. In a chat, words after it say what to keep",
+  },
+  help: { aliases: ["h"], position: "alone", inChat: true, does: "show the help" },
+} as const satisfies Record<string, Word>;
+
+export const DELETE_SESSION = "delete";
+export const MACHINE_VERBS = ["add", "remove"] as const;
+export const REMOVE_SCHEDULE = "remove";
+export const UNDO_BACK = "back";
+export const UNDO_YES = "--yes";
+export const UNDO_OLDER = "--older";
+export const TASK_VERBS = ["read", "stop"] as const;
+
+export type WordName = keyof typeof WORDS;
+type NamesOf<Kind> = { [Name in WordName]: (typeof WORDS)[Name] extends Kind ? Name : never }[WordName];
+export type FirstWord = NamesOf<{ position: "first" }>;
+export type AloneWord = NamesOf<{ position: "alone" }>;
+export type ChatWord = NamesOf<{ inChat: true }>;
+
+export function wordNamed(text: string): WordName | undefined {
+  const wanted = text.toLowerCase();
+  return names().find((name) => spellings(name).includes(wanted));
+}
+
+export function isFirstWord(name: WordName | undefined): name is FirstWord {
+  return name !== undefined && WORDS[name].position === "first";
+}
+
+export function isAloneWord(name: WordName | undefined): name is AloneWord {
+  return name !== undefined && WORDS[name].position === "alone";
+}
+
+export function takesGlobal(name: AloneWord) {
+  const word: Word = WORDS[name];
+  return word.takesGlobal === true;
+}
+
+export type SettingWords = { name: string; value?: string };
+
+export function settingWordsIn([word = "", name = "", value, ...more]: string[]): SettingWords | undefined {
+  if (wordNamed(word) !== "settings" || more.length > 0 || !name || name.startsWith("-")) return undefined;
+  if (value !== undefined) return value && !value.startsWith("-") ? { name, value } : undefined;
+  return settingNames.some((known) => known === name.toLowerCase()) ? { name } : undefined;
+}
+
+export function settingLineIn(message: string) {
+  const [, line = ""] = /^\/[ \t]*([a-z]+(?:[ \t]+\S+){1,2})$/i.exec(message.trim()) ?? [];
+  const words = line.split(/[ \t]+/);
+  const isKnown = settingNames.some((known) => known === words[1]?.toLowerCase());
+  return isKnown ? settingWordsIn(words) : undefined;
+}
+
+export function chatWordIn(message: string): ChatWord | undefined {
+  const [, text = ""] = /^\/[ \t]*([a-z]+)$/i.exec(message.trim()) ?? [];
+  const name = wordNamed(text);
+  return name !== undefined && WORDS[name].inChat ? (name as ChatWord) : undefined;
+}
+
+export function switchesIn(message: string) {
+  const name = chatWordIn(message);
+  const word: Word | undefined = name && WORDS[name];
+  return word?.switches === true;
+}
+
+export function isOwnLine(message: string) {
+  const isCommand = chatWordIn(message) !== undefined || settingLineIn(message) !== undefined;
+  return isCommand || backgroundPromptIn(message) !== undefined || compactionIn(message) !== undefined;
+}
+
+export function compactionIn(message: string) {
+  const [, word = "", instructions] = /^\/[ \t]*([a-z]+)(?:\s+(\S[\s\S]*))?$/i.exec(message.trim()) ?? [];
+  return wordNamed(word) === "compact" ? { instructions } : undefined;
+}
+
+export function steeredCompaction(text: string) {
+  if (wordNamed(text.trim()) === "compact") return { instructions: undefined };
+  return compactionIn(text);
+}
+
+export function backgroundPromptIn(message: string) {
+  const [, word = "", prompt] = /^\/[ \t]*([a-z]+)\s+(\S[\s\S]*)$/i.exec(message.trim()) ?? [];
+  return wordNamed(word) === "b" ? prompt : undefined;
+}
+
+export function wordTable() {
+  const words = names().map((name): Row => [
+    spellings(name).join(", "),
+    `${WORDS[name].position}: ${WORDS[name].does}`,
+  ]);
+  return table([
+    ...words,
+    [`sessions ${DELETE_SESSION} <id>`, "delete one session"],
+    [TASK_VERBS.map((verb) => `tasks ${verb} <n>`).join(", "), "one background run, in a script"],
+    [`undo [${UNDO_BACK}] [${UNDO_YES}]`, "undo, or take the last undo back, in a script"],
+    [`cron ${REMOVE_SCHEDULE} <id>`, "remove one schedule, in a script"],
+    [MACHINE_VERBS.map((verb) => `machines ${verb} <name>`).join(", "), "one machine, in a script"],
+  ]);
+}
+
+export function chatWordTable() {
+  const words = names()
+    .filter((name) => WORDS[name].inChat)
+    .map((name): Row => [
+      spellings(name)
+        .map((spelling) => `/${spelling}`)
+        .join(", "),
+      WORDS[name].does,
+    ]);
+  return table([...words, ["!<command>", "run a shell command yourself and hand the result to the agent"]]);
+}
+
+function names() {
+  return Object.keys(WORDS) as WordName[];
+}
+
+function spellings(name: WordName): string[] {
+  return [name, ...WORDS[name].aliases];
+}
+
+type Row = [left: string, right: string];
+
+function table(rows: Row[]) {
+  const widest = Math.max(...rows.map(([left]) => left.length));
+  return rows.map(([left, right]) => `  ${left.padEnd(widest)}  ${right}`);
+}

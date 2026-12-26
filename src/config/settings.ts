@@ -1,0 +1,161 @@
+import { rename, writeFile } from "node:fs/promises";
+import { shownPath } from "~/config/home.ts";
+import { spelled } from "~/config/name.ts";
+import {
+  type ModelName,
+  type Setting,
+  type SettingName,
+  settingNames,
+  SETTINGS,
+  type SwitchName,
+  type TokensName,
+} from "~/config/setting-table.ts";
+import { readStoredJson } from "~/config/stored-json.ts";
+import { isRecord } from "~/support/guards.ts";
+import { waitForLock } from "~/support/lock.ts";
+
+export const FEWEST_TOKENS = 20_000;
+
+export type ModelChoice = { provider: string; modelId: string };
+
+export type Settings = ReturnType<typeof settingsIn>;
+
+type ValueOf = {
+  switch: boolean;
+  model: ModelChoice;
+  thinking: Record<string, string>;
+  amount: number;
+  tokens: number | "off";
+};
+
+type Entry = (typeof SETTINGS)[keyof typeof SETTINGS];
+
+type Stored = { [One in Entry as One["key"]]?: ValueOf[One["kind"]] | null };
+
+const IS_VALID = {
+  switch: (value) => typeof value === "boolean",
+  model: isModelChoice,
+  thinking: isLevels,
+  amount: isAmount,
+  tokens: isTokens,
+} satisfies Record<Setting["kind"], (value: unknown) => boolean>;
+
+export const modelKey = ({ provider, modelId }: ModelChoice) => `${provider}/${modelId}`;
+
+export function openSettings(path: string, lockPath: string) {
+  const replacing = (name: SettingName) => settingsIn(path, lockPath, name);
+  return { ...settingsIn(path, lockPath), replacing };
+}
+
+function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
+  async function load(): Promise<Stored | undefined> {
+    const stored = await readStoredJson(path, {
+      isValid: isRecord,
+      remedy: `Delete it, then choose a model with ${spelled("models")}.`,
+    });
+    if (stored && replaced && wrongValueIn(stored, [replaced])) delete stored[SETTINGS[replaced].key];
+    if (stored) refuseWrongValues(stored, path);
+    return stored;
+  }
+
+  let saving = Promise.resolve();
+  async function write(change: (stored: Stored) => Stored) {
+    using _lock = await waitForLock(lockPath);
+    const before = (await load()) ?? {};
+    const stored = { ...before, ...change(before) };
+    const temporary = `${path}.${process.pid}.tmp`;
+    await writeFile(temporary, JSON.stringify(stored, null, 2), { mode: 0o600 });
+    await rename(temporary, path);
+  }
+  function save(change: (stored: Stored) => Stored) {
+    const saved = saving.then(() => write(change));
+    saving = saved.catch(() => {});
+    return saved;
+  }
+
+  async function isOn(name: SwitchName) {
+    return (await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default;
+  }
+  async function savedModelOf(name: ModelName) {
+    return (await load())?.[SETTINGS[name].key] ?? undefined;
+  }
+  const setOn = (name: SwitchName, on: boolean) => save(() => ({ [SETTINGS[name].key]: on }));
+  const saveModelOf = (name: ModelName, model: ModelChoice | null) => save(() => ({ [SETTINGS[name].key]: model }));
+
+  return {
+    isOn,
+    setOn,
+    savedModelOf,
+    saveModelOf,
+    savedModel: () => savedModelOf("model"),
+    showsDetails: () => isOn("details"),
+    async costLimit() {
+      return (await load())?.answerCostLimit ?? undefined;
+    },
+    async compactAt() {
+      const stored = (await load())?.compactAt;
+      return typeof stored === "number" ? stored : undefined;
+    },
+    async compactWhenIdle() {
+      return (await load())?.compactWhenIdle ?? SETTINGS["compact-idle"].default;
+    },
+    saveTokens: (name: TokensName, tokens: number | "off" | null) => save(() => ({ [SETTINGS[name].key]: tokens })),
+    saveCostLimit: (dollars: number | null) => save(() => ({ [SETTINGS["cost-limit"].key]: dollars })),
+    async thinkingLevels() {
+      return (await load())?.thinking ?? {};
+    },
+    saveModel: (model: ModelChoice) => saveModelOf("model", model),
+    saveShowsDetails: (showDetails: boolean) => setOn("details", showDetails),
+    saveThinking: (model: ModelChoice, level: string) =>
+      save(({ thinking }) => ({ thinking: { ...thinking, [modelKey(model)]: level } })),
+  };
+}
+
+function wrongValueIn(stored: Record<string, unknown>, names: readonly SettingName[]) {
+  return names.find((name) => {
+    const { key, kind } = SETTINGS[name];
+    return stored[key] != null && !IS_VALID[kind](stored[key]);
+  });
+}
+
+function refuseWrongValues(stored: Record<string, unknown>, path: string): asserts stored is Stored {
+  const wrong = wrongValueIn(stored, settingNames);
+  if (!wrong) return;
+  const repair = `${spelled("settings")} ${wrong} ${replacementOf(wrong)}`;
+  const reason = `the value of "${SETTINGS[wrong].key}" is wrong`;
+  throw new Error(`${shownPath(path)} is damaged: ${reason}. Run ${repair} to replace it, or fix that key.`);
+}
+
+function replacementOf(name: SettingName) {
+  const setting: Setting = SETTINGS[name];
+  switch (setting.kind) {
+    case "switch":
+      return setting.default ? "on" : "off";
+    case "model":
+      return setting.default === "conversation" ? "conversation" : "<model>";
+    case "thinking":
+      return "<level>";
+    case "amount":
+      return "off";
+    case "tokens":
+      return "default";
+    default:
+      return setting satisfies never;
+  }
+}
+
+function isAmount(value: unknown) {
+  return typeof value === "number" && value > 0 && Number.isFinite(value);
+}
+
+function isTokens(value: unknown) {
+  return value === "off" || (typeof value === "number" && Number.isSafeInteger(value) && value >= FEWEST_TOKENS);
+}
+
+function isLevels(value: unknown) {
+  return isRecord(value) && Object.values(value).every((level) => typeof level === "string");
+}
+
+function isModelChoice(value: unknown) {
+  return isRecord(value) && typeof value.provider === "string" && typeof value.modelId === "string";
+}

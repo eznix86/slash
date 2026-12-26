@@ -1,0 +1,122 @@
+import type { Link } from "~/agent/remote-conversation.ts";
+import { Departed } from "~/support/interrupt.ts";
+import { type Connection, Ended, Refused, within } from "~/support/socket-messages.ts";
+import {
+  askOver,
+  type BecomeTask,
+  type Open,
+  readScreenUpdate,
+  type ScreenUpdate,
+  type Start,
+} from "~/tasks/protocol.ts";
+import { ENDED_EARLY, HostUnavailable } from "~/tasks/start-host.ts";
+
+const ANSWER_WAIT_MS = 5000;
+const LEAVE_WAIT_MS = 10_000;
+const NOT_IN_TIME = "No answer in time";
+
+export type JoinOptions = {
+  intro: (line: string) => void;
+  warn: (warning: string) => void;
+  lost: () => Error;
+};
+
+type Joined<Kind extends Start["kind"] | "attach"> = Extract<
+  ScreenUpdate,
+  { kind: Kind extends "start" ? "claimed" : "opened" }
+>;
+
+export async function joinHost<Request extends Start | { kind: "attach" }>(
+  connection: Connection,
+  request: Request,
+  { intro, warn, lost }: JoinOptions,
+) {
+  const joined = Promise.withResolvers<Joined<Request["kind"]>>();
+  const gone = new AbortController();
+  let leaving: Promise<void> | undefined;
+  let departing: Promise<void> | undefined;
+
+  function depart(reason: Error) {
+    gone.abort(reason);
+    void leave();
+  }
+
+  function leave() {
+    leaving ??= within(LEAVE_WAIT_MS, connection.ask({ kind: "detach" }))
+      .then(
+        () => {},
+        () => {},
+      )
+      .finally(connection.close);
+    return leaving;
+  }
+
+  async function through<T>(ask: () => Promise<T>) {
+    await departing;
+    gone.signal.throwIfAborted();
+    try {
+      return await ask();
+    } catch (error) {
+      if (error instanceof Ended) await attached.catch(() => {});
+      else if (!connection.isLost()) throw error;
+      if (!gone.signal.aborted) gone.abort(lost());
+      throw gone.signal.reason;
+    }
+  }
+
+  const attached = connection.ask(request, (body) => {
+    const update = readScreenUpdate(body);
+    if (update?.kind === "warning") warn(update.text);
+    else if (update?.kind === "intro") intro(update.text);
+    else if (update) joined.resolve(update as Joined<Request["kind"]>);
+  });
+  function ended() {
+    if (!leaving && !gone.signal.aborted) gone.abort(lost());
+  }
+  attached.then(ended, (error: unknown) => {
+    const isUnavailable = connection.isLost() || error instanceof Refused;
+    joined.reject(isUnavailable && request.kind === "start" ? new HostUnavailable(ENDED_EARLY) : error);
+    ended();
+  });
+
+  const link: Link = {
+    call: (call) => through(() => connection.ask({ kind: "call", call })),
+    watch: (watch, update, of) => through(() => connection.ask({ kind: "watch", watch, of }, update)),
+    unwatch: (watch) => through(() => connection.ask({ kind: "unwatch", watch })),
+  };
+
+  const late = setTimeout(() => {
+    const isStarting = request.kind === "start";
+    joined.reject(isStarting ? new HostUnavailable(NOT_IN_TIME) : new Error(NOT_IN_TIME));
+  }, ANSWER_WAIT_MS);
+
+  try {
+    return {
+      first: await joined.promise.finally(() => clearTimeout(late)),
+      link,
+      gone: gone.signal,
+      leave,
+      depart,
+      open: (opening: Omit<Open, "kind">) => through(() => askOver<"open">(connection, { kind: "open", ...opening })),
+      close: () => through(() => askOver<"close">(connection, { kind: "close" })),
+      background(leavingWith: Omit<BecomeTask, "kind">, line: (task: number) => string) {
+        const asked = askOver<"background">(connection, { kind: "background", ...leavingWith });
+        const departed = asked.then(({ task }) => {
+          depart(new Departed(line(task)));
+          return task;
+        });
+        departing = departed.then(
+          () => {},
+          () => {},
+        );
+        return departed;
+      },
+    };
+  } catch (error) {
+    leaving = Promise.resolve();
+    connection.close();
+    throw error;
+  }
+}
+
+export type HostLink = Awaited<ReturnType<typeof joinHost>>;

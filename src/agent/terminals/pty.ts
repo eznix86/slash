@@ -1,0 +1,98 @@
+import { type ShellExit, userEnvironment } from "~/agent/shell/process.ts";
+import { COLUMNS, type Front, frontOf } from "~/agent/terminals/foreground.ts";
+import type { ScreenSize } from "~/console/rendering/virtual-screen.ts";
+import { endGroups } from "~/support/process-group.ts";
+import { restoreOnExit } from "~/support/restore-on-exit.ts";
+
+const LAST_OUTPUT_WAIT_MS = 200;
+const ECHO = 0x8;
+const CANONICAL = { darwin: 0x100, other: 0x2 } satisfies Record<string, number>;
+
+export const SUPERVISED = [
+  "trap : HUP INT QUIT TERM",
+  'tty=$(ps -o tty= -p $$ | tr -d " ")',
+  "case $tty in",
+  '  "" | *"?"*) echo "No terminal to run this in" >&2; exit 1 ;;',
+  "esac",
+  'others() { ps -A -o pid=,ppid=,tty= | awk -v t="$tty" -v a=$$ -v b="$1" \'' +
+    "$3 == t && $1 != a && $1 != b && $2 != b { print $1 }'; }",
+  "( trap '' HUP INT QUIT TERM TSTP TTOU TTIN",
+  "  self=$(exec sh -c 'echo $PPID')",
+  '  while kill -0 "$PPID" 2>/dev/null; do sleep 0.5; done',
+  '  kill -KILL $(others "$self") $$ ) </dev/null >/dev/null 2>&1 &',
+  "watcher=$!",
+  '"$@"',
+  "code=$?",
+  "if kill -HUP $(others $watcher) 2>/dev/null; then",
+  "  kill -TERM $(others $watcher) 2>/dev/null",
+  "  sleep 0.1",
+  "  kill -KILL $(others $watcher) 2>/dev/null",
+  "fi",
+  "kill -KILL $watcher 2>/dev/null",
+  "exit $code",
+].join("\n");
+
+export type PtyOptions = { line?: string; cwd: string; size: ScreenSize; onOutput: (chunk: Uint8Array) => void };
+
+function userShell() {
+  return process.env.SHELL || "/bin/sh";
+}
+
+export function startPty({ line, cwd, size, onOutput }: PtyOptions) {
+  const command = line === undefined ? [userShell()] : [userShell(), "-c", line];
+  const { COLUMNS: _columns, LINES: _lines, ...env } = userEnvironment();
+  const drained = Promise.withResolvers<void>();
+  const child = Bun.spawn(["/bin/bash", "-c", SUPERVISED, "bash", ...command], {
+    cwd,
+    env: { ...env, TERM: "xterm-256color" },
+    terminal: {
+      cols: size.columns,
+      rows: size.rows,
+      name: "xterm-256color",
+      data: (_terminal, chunk) => onOutput(chunk),
+      exit: () => drained.resolve(),
+    },
+  });
+  const pty = child.terminal!;
+  const end = () => {
+    if (child.exitCode === null && child.signalCode === null) endSessionOf(child.pid);
+  };
+  const guard = restoreOnExit(end);
+
+  async function ended(): Promise<ShellExit> {
+    const code = await child.exited;
+    await Promise.race([drained.promise, Bun.sleep(LAST_OUTPUT_WAIT_MS)]);
+    guard[Symbol.dispose]();
+    pty.close();
+    return { code, signal: child.signalCode === null ? null : String(child.signalCode) };
+  }
+
+  return {
+    ended: ended(),
+    end,
+    async front(): Promise<Front> {
+      if (child.exitCode !== null) return { kind: "shell", running: [] };
+      const listing = Bun.spawn(["ps", "-A", "-o", COLUMNS], { stdout: "pipe", stderr: "ignore" });
+      return frontOf(await new Response(listing.stdout).text(), child.pid);
+    },
+    write: (bytes: string | Uint8Array) => void (pty.closed || pty.write(bytes)),
+    resize: ({ columns, rows }: ScreenSize) => void (pty.closed || pty.resize(columns, rows)),
+    hidesTyping() {
+      if (pty.closed) return false;
+      const flags = pty.localFlags;
+      const canonical = process.platform === "darwin" ? CANONICAL.darwin : CANONICAL.other;
+      return (flags & ECHO) === 0 && (flags & canonical) !== 0;
+    },
+  };
+}
+
+export type Pty = ReturnType<typeof startPty>;
+
+function endSessionOf(leader: number) {
+  const listed = Bun.spawnSync(["ps", "-A", "-o", "pid=,pgid=,tty="]).stdout.toString();
+  const processes = listed.split("\n").map((line) => line.trim().split(/\s+/));
+  const tty = processes.find(([pid]) => Number(pid) === leader)?.[2];
+  if (tty === undefined || tty.startsWith("?")) return;
+  const groups = processes.filter((one) => one[2] === tty).map(([, group]) => Number(group));
+  endGroups([...new Set(groups)]);
+}

@@ -1,0 +1,48 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { program: darwin-arm64, runner: macos-latest }
+          - { program: darwin-x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    env:
+      PROGRAM: ${{ matrix.program }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - run: scripts/check.sh
+      - run: tar -czf "slash-$PROGRAM.tar.gz" -C dist slash
+      - run: shasum -a 256 "slash-$PROGRAM.tar.gz" > "slash-$PROGRAM.tar.gz.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.program }}
+          path: slash-*.tar.gz*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes slash-*.tar.gz*
+        env:
+          GH_TOKEN: ${{ github.token }}

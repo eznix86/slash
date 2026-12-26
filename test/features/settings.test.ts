@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
+import { createProject, finished } from "~test/support/project.ts";
+import { startInTerminal } from "~test/support/terminal.ts";
+
+setDefaultTimeout(20_000);
+
+const DOWN = "\x1b[B";
+let project: Awaited<ReturnType<typeof createProject>>;
+beforeEach(async () => {
+  project = await createProject();
+});
+afterEach(() => project.remove());
+
+const save = (stored: object) => Bun.write(join(project.home, "settings.json"), JSON.stringify(stored));
+const saved = () => project.read("settings.json");
+const open = (args: string[], env: Record<string, string> = {}) =>
+  startInTerminal(project, args, { FAUX_SCRIPT: "chat", ...env });
+
+test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
+  const { stdout } = await project.run("report", ["settings"]);
+  expect(stdout).toBe(
+    "chat\toff\nmodel\talpha/small\nthinking\toff\ndetails\toff\nsubagent-model\tconversation\nrisky-actions\ton\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\n",
+  );
+  const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
+  const sender = Bun.spawn([...project.command, "g", "config"], {
+    env,
+    cwd: project.folder,
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  expect((await finished(sender)).stdout).toContain("details\toff\nnotifications\toff\n");
+});
+
+test("a script sets each setting by name and value", async () => {
+  const set = async (name: string, value: string) => (await project.run("report", ["settings", name, value])).stderr;
+  expect(await set("chat", "on")).toBe("chat: on\n");
+  expect(await set("details", "on")).toBe("details: on\n");
+  expect(await set("model", "big")).toBe("model: alpha/big\n");
+  expect(await set("subagent-model", "alpha/shared")).toBe("subagent-model: alpha/shared\n");
+  expect(await saved()).toEqual({
+    chatByDefault: true,
+    showDetails: true,
+    model: { provider: "alpha", modelId: "big" },
+    subagentModel: { provider: "alpha", modelId: "shared" },
+  });
+  await set("subagent-model", "conversation");
+  expect((await saved()).subagentModel).toBeNull();
+});
+
+test.each([
+  [
+    ["colour", "red"],
+    "No setting colour. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle.",
+  ],
+  [
+    ["notifications", "on"],
+    "No setting notifications. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle.",
+  ],
+  [["chat", "yes"], "chat is on or off, not yes."],
+  [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
+  [["thinking", "high"], "alpha/small has no thinking levels."],
+])("settings %j is refused and nothing is saved", async (args, reason) => {
+  const { stderr, exitCode } = await project.run("report", ["settings", ...args]);
+  expect(stderr).toBe(`/: ${reason}\n`);
+  expect(exitCode).toBe(1);
+  expect(await Bun.file(join(project.home, "settings.json")).exists()).toBe(false);
+});
+
+test("the screen shows every value, changes a switch with enter and space, and closes with esc", async () => {
+  const run = open(["settings"]);
+  await run.shows("esc close");
+  expect(run.display()).toBe(
+    [
+      "Settings",
+      "› Chat by default           off",
+      "    / <prompt> stays open as a chat. --once runs once",
+      "  Default model             alpha/small",
+      "  Thinking                  off",
+      "  Details (ctrl+o)          off",
+      "  Subagent model            conversation",
+      "  Ask before risky actions  on",
+      "  Cost limit per answer     off",
+      "  Compact at                default",
+      "  Compact when idle         150K",
+      "↑↓ select · enter or space change · esc close",
+    ].join("\n"),
+  );
+  run.type(" ");
+  await run.shows("› Chat by default           on");
+  run.type(DOWN + DOWN + DOWN);
+  run.type("\r");
+  await run.shows("› Details (ctrl+o)          on");
+  run.type("\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect(await saved()).toEqual({ chatByDefault: true, showDetails: true });
+});
+
+test("enter on the models opens their lists, and on the thinking the levels of the default model", async () => {
+  const run = open(["config"], { FAUX_THINKING: "1" });
+  await run.shows("esc close");
+  run.type(DOWN + "\r");
+  await run.shows("Choose the default model");
+  run.type(DOWN + "\r");
+  await run.shows("Thinking for big");
+  run.type(DOWN + "\r");
+  await run.shows("› Default model             alpha/big");
+  run.type(DOWN + "\r");
+  await run.shows("Thinking for big", 2);
+  run.type("\x1b");
+  await run.shows("› Thinking");
+  run.type(DOWN + DOWN + "\r");
+  await run.shows("Choose the model for subagents");
+  run.type(DOWN + "\r");
+  await run.shows("› Subagent model            alpha/small");
+  run.type("\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect(await saved()).toEqual({
+    model: { provider: "alpha", modelId: "big" },
+    thinking: { "alpha/big": "minimal" },
+    subagentModel: { provider: "alpha", modelId: "small" },
+  });
+});
+
+test("in a chat, /settings says what counts at once, and the chat goes on", async () => {
+  const run = open(["-i", "first"]);
+  await run.shows("Ask anything");
+  run.type("/settings\r");
+  await run.shows("esc close");
+  run.type(DOWN + "\r");
+  await run.shows("Choose the default model");
+  run.type(DOWN + "\r");
+  await run.shows("› Default model             alpha/big");
+  run.type(DOWN + DOWN + " ");
+  await run.shows("› Details (ctrl+o)          on");
+  run.type("\x1b");
+  await run.shows("Counts now: Details (ctrl+o) · From the next run: Default model");
+  run.type("second\r");
+  await run.shows("small has seen 2: second");
+  await run.shows("· CH ");
+  await run.shows("Ask anything", 3);
+  run.type("\x04");
+  expect(await run.child.exited).toBe(0);
+});
+
+test("with chat by default a prompt is answered and the chat stays open", async () => {
+  await save({ chatByDefault: true });
+  const run = open(["first"]);
+  await run.shows("small has seen 1: first");
+  await run.shows("Ask anything");
+  run.type("second\r");
+  await run.shows("small has seen 2: second");
+  await run.shows("· CH ");
+  await run.shows("Ask anything", 2);
+  run.type("\x04");
+  expect(await run.child.exited).toBe(0);
+});
+
+test.each([
+  ["--once", ["--once", "first"], {}],
+  ["a script", ["first"], { JOB_CONTROL: "off" }],
+])("with chat by default, %s still runs once", async (_name, args, env) => {
+  await save({ chatByDefault: true });
+  const run = open(args, env as Record<string, string>);
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toContain("small has seen 1: first");
+  expect(run.screen()).not.toContain("Ask anything");
+});
+
+test("with chat by default, piped output, piped input and no terminal stay single runs", async () => {
+  await save({ chatByDefault: true });
+  expect((await project.run("report", ["first"])).stdout).toBe("small has seen 1: first\n");
+  for (const redirect of ["| cat", "< /dev/null"]) {
+    const shell = ["sh", "-c", `"${process.execPath}" "${project.command[1]}" next ${redirect}`];
+    const run = startInTerminal({ ...project, command: shell }, [], { FAUX_SCRIPT: "chat" });
+    expect(await run.child.exited).toBe(0);
+    expect(run.screen()).not.toContain("Ask anything");
+  }
+});

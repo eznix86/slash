@@ -1,0 +1,171 @@
+#!/bin/sh
+set -eu
+
+REPOSITORY="https://github.com/eznix86/slash"
+BIN="${SLASH_INSTALL_DIR:-$HOME/.local/bin}"
+SETTINGS="${SLASH_HOME:-$HOME/.slash}"
+
+say() { printf '%s\n' "$*"; }
+
+fail() {
+  printf 'slash: %s\n' "$*" >&2
+  exit 1
+}
+
+release_url() {
+  if [ -n "${SLASH_DOWNLOAD_URL:-}" ]; then
+    say "$SLASH_DOWNLOAD_URL"
+  elif [ -n "${SLASH_VERSION:-}" ]; then
+    say "$REPOSITORY/releases/download/$SLASH_VERSION"
+  else
+    say "$REPOSITORY/releases/latest/download"
+  fi
+}
+
+find_archive() {
+  case "$(uname -s)" in
+    Darwin) system="darwin" ;;
+    Linux) system="linux" ;;
+    *) fail "slash runs on macOS and Linux only. On Windows, use it in WSL" ;;
+  esac
+  case "$(uname -m)" in
+    arm64 | aarch64) chip="arm64" ;;
+    x86_64 | amd64) chip="x64" ;;
+    *) fail "there is no ready program for the chip $(uname -m). Build it yourself: $REPOSITORY#build" ;;
+  esac
+  if [ "$system $chip" = "darwin x64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then chip="arm64"; fi
+  library=""
+  if [ "$system" = linux ] && ls /lib/ld-musl-* >/dev/null 2>&1; then library="-musl"; fi
+  ARCHIVE="slash-$system-$chip$library.tar.gz"
+}
+
+download() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q "$1" -O "$2"
+  else
+    fail "curl or wget is needed"
+  fi || fail "the download failed: $1"
+}
+
+checksum() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "$1"; else shasum -a 256 -c "$1"; fi
+}
+
+install_program() {
+  url="$(release_url)"
+  work="$(mktemp -d)"
+  trap 'rm -rf "$work"' EXIT
+  trap 'exit 130' INT TERM
+  say "Downloading slash"
+  download "$url/$ARCHIVE" "$work/$ARCHIVE"
+  download "$url/$ARCHIVE.sha256" "$work/$ARCHIVE.sha256"
+  (cd "$work" && checksum "$ARCHIVE.sha256" >/dev/null 2>&1) || fail "the download is damaged, nothing was installed"
+  tar -xzf "$work/$ARCHIVE" -C "$work" slash
+  chmod 755 "$work/slash"
+  "$work/slash" help >/dev/null || fail "the program does not start on this computer, nothing was installed"
+  mkdir -p "$BIN"
+  cp "$work/slash" "$BIN/.slash.new"
+  mv "$BIN/.slash.new" "$BIN/slash"
+  say "Installed $BIN/slash"
+}
+
+write_instructions() {
+  file="$SETTINGS/AGENTS.md"
+  if [ -e "$file" ] || [ -L "$file" ]; then return; fi
+  mkdir -p "$SETTINGS"
+  chmod 700 "$SETTINGS"
+  cat >"$file" <<'TEXT'
+# How to work with me
+
+- Answer in short, plain sentences. Start with the result.
+- Ask before you act when a request can mean two things.
+- Read a file before you change it, and follow the style of the project.
+- Change only what the task needs.
+- Run the tests or checks of the project after a change, and say what you did not check.
+- Commit and push only when I ask.
+TEXT
+  say "Wrote $file. It goes with every request, so change it to fit you."
+}
+
+is_on_path() {
+  case ":$PATH:" in
+    *":$BIN:"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+bash_file() {
+  if [ "$system" = linux ]; then
+    say "$HOME/.bashrc"
+    return
+  fi
+  for name in .bash_profile .bash_login .profile; do
+    if [ -e "$HOME/$name" ]; then
+      say "$HOME/$name"
+      return
+    fi
+  done
+  say "$HOME/.bash_profile"
+}
+
+put_line() {
+  file="$1" start="$2" line="$3"
+  touch "$file"
+  if grep -qxF -- "$line" "$file"; then return; fi
+  if START="$start" awk 'index($0, ENVIRON["START"]) == 1 { found = 1 } END { exit !found }' "$file"; then
+    changed="$(mktemp)"
+    START="$start" LINE="$line" awk '
+      index($0, ENVIRON["START"]) != 1 { print; next }
+      !done { print ENVIRON["LINE"]; done = 1 }
+    ' "$file" >"$changed"
+    cp "$file" "$file.before-slash"
+    cat "$changed" >"$file"
+    rm "$changed"
+    say "Updated / in $file. The old file is $file.before-slash"
+  else
+    if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >>"$file"; fi
+    printf '%s\n' "$line" >>"$file"
+    say "Added to $file: $line"
+  fi
+}
+
+put_path() {
+  is_on_path || put_line "$1" "export PATH=\"$BIN:" "export PATH=\"$BIN:\$PATH\""
+}
+
+set_up_shell() {
+  shell="$(basename "${SHELL:-}")"
+  case "$shell" in
+    zsh)
+      file="${ZDOTDIR:-$HOME}/.zshrc"
+      put_path "$file"
+      put_line "$file" "alias /=" "alias /='noglob slash'"
+      ;;
+    bash)
+      file="$(bash_file)"
+      put_path "$file"
+      put_line "$file" "function / {" 'function / { slash "$@"; }'
+      ;;
+    fish)
+      file="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/slash.fish"
+      mkdir -p "$(dirname "$file")"
+      is_on_path || put_line "$file" "fish_add_path " "fish_add_path \"$BIN\""
+      put_line "$file" "abbr -a -- / " "abbr -a -- / slash"
+      ;;
+    *)
+      say "I do not know the shell '$shell'. Make / run $BIN/slash in it yourself."
+      return
+      ;;
+  esac
+  say ""
+  say "Open a new terminal, then:"
+  say "  / providers    connect a model"
+  say "  / hello        ask something"
+}
+
+find_archive
+install_program
+write_instructions
+set_up_shell

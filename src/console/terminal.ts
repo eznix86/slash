@@ -1,0 +1,347 @@
+import { createQuestionPanel } from "~/console/question-panel.ts";
+import { createAnnouncements } from "~/console/announcements.ts";
+import { createAnswerOutput } from "~/console/answer-output.ts";
+import type { ActivityStatus } from "~/console/components/activity.ts";
+import { createStreamedAnswer } from "~/console/components/streamed-answer.ts";
+import type { AgentProgress } from "~/console/components/agent-progress.ts";
+import type { Output } from "~/console/components/command-output.ts";
+import { createToolGroup, ranCall, type ToolCall } from "~/console/components/tool-group.ts";
+import { createDetailsSwitch, createRecall } from "~/console/details.ts";
+import { decoratedReport } from "~/console/decorated-report.ts";
+import { createLiveStatus } from "~/console/live-status.ts";
+import { plainReport } from "~/console/plain-report.ts";
+import { createQuestions } from "~/console/questions.ts";
+import { barLine } from "~/console/work/bar.ts";
+import type { WorkCounts } from "~/console/work/kinds.ts";
+import { createOverlay } from "~/console/work/overlay.ts";
+import type { Page } from "~/console/work/page.ts";
+import { createPages } from "~/console/work/pages.ts";
+import { createKeyboard, type TypeAhead } from "~/console/prompts/keyboard.ts";
+import { clean } from "~/console/rendering/clean.ts";
+import { HIDE_CURSOR, SHOW_CURSOR } from "~/console/rendering/escapes.ts";
+import { oneLine } from "~/console/rendering/one-line.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
+import { isForeground } from "~/support/foreground.ts";
+import { createScreen } from "~/console/rendering/screen.ts";
+import { createSteeringControls } from "~/console/steering-controls.ts";
+import { createSteering } from "~/console/steering.ts";
+import { createThinkingSwitch } from "~/console/thinking-switch.ts";
+import { createWriters } from "~/console/writers.ts";
+import { withShortActivity, withShortPath } from "~/console/tool-paths.ts";
+import { createRunView } from "~/console/work/run-view.ts";
+import { restoreOnExit } from "~/support/restore-on-exit.ts";
+import type { Ran } from "~/support/user-command.ts";
+
+export type WorkSource = { counts: () => WorkCounts; open: () => void };
+
+export function createTerminal() {
+  const output = process.stderr;
+  const decorated = output.isTTY === true;
+  const rendered = process.stdout.isTTY === true;
+  const palette = createPalette(process.env);
+  const { toStderr, toStdout, keepBack } = createWriters(output, process.stdout);
+  const drawnOn = decorated ? output : process.stdout;
+  const size = () => ({
+    columns: drawnOn.columns || process.stdout.columns || 80,
+    rows: drawnOn.rows || process.stdout.rows || 24,
+  });
+  let isViewing = false;
+  const isLive = () => !isViewing && !keyboard.isLent() && isForeground(decorated ? 2 : 1) !== false;
+  let work: WorkSource | undefined;
+  const bar = (columns: number) => work && barLine(work.counts(), columns);
+  const details = { shown: false };
+  const screen = createScreen({
+    write: decorated ? toStderr : toStdout,
+    size,
+    status: (columns, quiet) => live.lines(columns, quiet),
+    keepsStatus: () => steering.isShown() || questionPanel.isShown() || bar(size().columns) !== undefined,
+    isLive,
+  });
+  const steering = createSteering({ palette, repaint: () => screen.paint() });
+  const questionPanel = createQuestionPanel({
+    palette,
+    repaint() {
+      screen.paint();
+      overlay.paint();
+    },
+    showsAll: () => details.shown,
+    isTyping: () => steering.draft() !== "" || keyboard.hasTypedAhead(),
+  });
+  const live = createLiveStatus({
+    palette,
+    steering,
+    questionPanel,
+    repaint: () => screen.paint(),
+    rows: () => size().rows,
+    detailsHint: () => (isInteractive ? detailsSwitch.hint() : undefined),
+    thinkingAside: () => thinking.chosen(),
+    bar: (columns) => bar(columns),
+  });
+
+  function openWork() {
+    if (!work || bar(size().columns) === undefined) return false;
+    work.open();
+    return true;
+  }
+  const { activity, notice } = live;
+  const thinking = createThinkingSwitch({
+    show: (text) => notice.show(text),
+    warn: (message) => report.warn(oneLine(clean(message))),
+  });
+  const recall = createRecall();
+  const tools = createToolGroup(palette, {
+    details,
+    height: () => size().rows,
+    onFreeze: (calls) => recall.keepCalls(details.shown ? [] : calls),
+  });
+  const streamed = createStreamedAnswer({
+    screen,
+    activity,
+    afterFrame: decorated ? activity.later : () => {},
+    onThought: recall.keepThought,
+    onFinished: () => detailsSwitch.printHeld(),
+    palette,
+    details,
+    write: rendered ? toStdout : toStderr,
+  });
+  const report = decorated
+    ? decoratedReport({ screen, activity, palette, tools, beforeTool: streamed.finish })
+    : plainReport(toStderr);
+  const detailsSwitch = createDetailsSwitch({
+    state: details,
+    screen,
+    streamed,
+    tools,
+    recall,
+    notice,
+    palette,
+    columns: () => size().columns,
+    warn: (message) => report.warn(oneLine(clean(message))),
+  });
+  const cursor = decorated ? toStderr : rendered ? toStdout : undefined;
+  const answers = createAnswerOutput({ screen, activity, streamed, details, decorated, rendered });
+  let sendAway: ((draft: string) => void) | undefined;
+  let stopWaiting: (() => void) | undefined;
+  const keyboard = createKeyboard((escape) => void output.write(escape), {
+    sendAway: () => sendAway?.(steering.draft()),
+    steer(key, isTypingAhead) {
+      const isIdle = !questionPanel.isShown() && !steering.isDrafting() && !isTypingAhead;
+      if (key.name === "down" && isIdle && openWork()) return true;
+      if (key.name !== "escape" || !stopWaiting) return questionPanel.press(key) || steering.press(key, isTypingAhead);
+      stopWaiting();
+      return true;
+    },
+    toggleDetails() {
+      detailsSwitch.toggle();
+      const cut = details.shown ? questionPanel.tooTallFor(size()) : undefined;
+      if (cut) report.aside(cut);
+    },
+    cycleThinking: thinking.press,
+    suspend() {
+      screen.suspend();
+      toStderr(SHOW_CURSOR);
+    },
+    resume() {
+      if (!isLive()) return;
+      toStderr(HIDE_CURSOR);
+      screen.paint();
+    },
+  });
+  const isInteractive = process.stdin.isTTY === true && decorated;
+  const opensScreens = isInteractive && process.stdout.isTTY === true;
+
+  let standing: ActivityStatus | undefined;
+
+  function rest() {
+    notice.clear();
+    activity.hide();
+    streamed.finish();
+    screen.commit();
+  }
+
+  const announcements = createAnnouncements({ report, rest, showAllText: streamed.showAllText });
+  const questions = createQuestions({
+    screen,
+    keyboard,
+    palette,
+    drawnOn,
+    write: toStderr,
+    rows: () => size().rows,
+    before: rest,
+    down: openWork,
+  });
+  const controls = createSteeringControls({
+    steering,
+    screen,
+    streamed,
+    keyboard,
+    report,
+    drawnOn,
+    isInteractive,
+    beforeSend: () => void thinking.flush(),
+  });
+
+  const ranShown = new Set<string>();
+
+  let ended: string | undefined;
+
+  function news() {
+    const questions = questionPanel.pending();
+    if (questions === 0) return ended;
+    return `${questions} ${questions === 1 ? "question" : "questions"} for you`;
+  }
+
+  function over(how: string) {
+    ended = how;
+    overlay.paint();
+  }
+
+  function leaveMain(): Disposable {
+    screen.suspend();
+    isViewing = true;
+    const kept = keepBack();
+    return {
+      [Symbol.dispose]() {
+        isViewing = false;
+        kept[Symbol.dispose]();
+        screen.paint();
+      },
+    };
+  }
+
+  const overlay = createOverlay({
+    keyboard,
+    palette,
+    write: (frame) => void output.write(frame),
+    size,
+    resizes: drawnOn,
+    leaveMain,
+    news,
+    details: () => details.shown,
+    left(shown) {
+      detailsSwitch.keep(shown);
+      questionPanel.pauseAgain();
+    },
+  });
+  const pages = createPages({ palette, size });
+
+  function showRan(ran: Ran, shown: "line" | "with output") {
+    ranShown.add(ran.id);
+    report.tool(ranCall(ran, shown));
+  }
+
+  return {
+    streamsAnswers: rendered,
+    isInteractive,
+    opensScreens,
+    holdKeyboard: (): Disposable => (isInteractive ? keyboard.hold() : { [Symbol.dispose]() {} }),
+    watchKeys: (typeAhead: TypeAhead, isDrafting?: boolean): Disposable =>
+      isInteractive ? keyboard.watch(typeAhead, isDrafting) : { [Symbol.dispose]() {} },
+    notice: notice.show,
+    restoreDraft: steering.restore,
+    onSendAway(action: (draft: string) => void): Disposable {
+      sendAway = action;
+      return { [Symbol.dispose]: () => void (sendAway = undefined) };
+    },
+    onStop(action: () => void): Disposable {
+      stopWaiting = action;
+      return { [Symbol.dispose]: () => void (stopWaiting = undefined) };
+    },
+    showAllText: streamed.showAllText,
+    ...questions,
+    ...controls,
+    ...announcements,
+    fail(text: string) {
+      announcements.fail(text);
+      over("the run failed");
+    },
+    measurements(...figures: Parameters<typeof announcements.measurements>) {
+      announcements.measurements(...figures);
+      over("the answer is ready");
+    },
+    rest,
+    pages,
+    forgetDetails: recall.reset,
+    dim: palette.dim,
+    wholePage: () => createRunView({ palette, details, size, repaint() {}, kept: Infinity }),
+    printPast(text: string) {
+      rest();
+      screen.print("past", text);
+    },
+    isViewing: () => isViewing,
+    showWork(source: WorkSource): Disposable {
+      if (!isInteractive) return { [Symbol.dispose]() {} };
+      work = source;
+      screen.paint();
+      return restoreOnExit(() => {
+        if (work !== source) return;
+        work = undefined;
+        screen.paint();
+      });
+    },
+    repaintWork(source: WorkSource) {
+      if (work === source) screen.paint();
+    },
+    look(page: Page) {
+      if (!overlay.isOpen()) ended = undefined;
+      overlay.open(page);
+    },
+    viewsClosed: overlay.closed,
+    closeViews: overlay.close,
+    hideCursor(): Disposable {
+      if (!cursor) return { [Symbol.dispose]() {} };
+      if (isLive()) cursor(HIDE_CURSOR);
+      return restoreOnExit(() => {
+        steering.showQueued([]);
+        steering.stop();
+        rest();
+        cursor(SHOW_CURSOR);
+      });
+    },
+    showRan,
+    replayRan(ran: Ran) {
+      if (!ranShown.delete(ran.id)) showRan(ran, "with output");
+      ranShown.delete(ran.id);
+    },
+    lend: keyboard.lend,
+    tool(call: ToolCall) {
+      report.tool(withShortPath(call));
+    },
+    toolProgress(id: string, progress: AgentProgress) {
+      report.toolProgress(id, withShortActivity(progress));
+    },
+    showsDetails: decorated,
+    showQuestions: questionPanel.show,
+    useDetails: detailsSwitch.use,
+    useThinking: thinking.use,
+    applyThinking: thinking.flush,
+    chooseThinking: thinking.choose,
+    startRun(startedAt: number) {
+      ended = undefined;
+      recall.reset();
+      activity.startRun(startedAt);
+    },
+    working(next: ActivityStatus) {
+      report.working(next);
+    },
+    toolOutput(id: string, output: Output) {
+      report.toolOutput(id, output);
+    },
+    thinking: answers.thinking,
+    answer: answers.answer,
+    endThought: answers.endThought,
+    textHasFlowedOut: answers.textHasFlowedOut,
+    endMessage: answers.endMessage,
+    standBy(status: ActivityStatus | undefined) {
+      standing = status;
+      if (status) report.working(status);
+    },
+    idle() {
+      if (standing) return report.working(standing);
+      activity.hide();
+      screen.paint();
+    },
+  };
+}
+
+export type Terminal = ReturnType<typeof createTerminal>;

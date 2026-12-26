@@ -1,0 +1,209 @@
+import { createCursor, isRemovalKey } from "~/console/prompts/item-list.ts";
+import { createPressAgain } from "~/console/prompts/press-again.ts";
+import type { Prompt } from "~/console/prompts/prompt.ts";
+import { clean } from "~/console/rendering/clean.ts";
+import { cut } from "~/console/rendering/cut.ts";
+import type { Palette } from "~/console/rendering/palette.ts";
+
+export type RowTarget =
+  | { kind: "task"; id: number }
+  | { kind: "job"; task: number; job: number }
+  | { kind: "terminal"; task: number; job: number; isHere: boolean }
+  | { kind: "schedule"; task: number; schedule: string }
+  | { kind: "saved"; schedule: string }
+  | { kind: "agent"; id: number }
+  | { kind: "command"; job: number };
+
+export type TaskRow = {
+  target: RowTarget;
+  title: string;
+  status: string;
+  state: "open" | "silent" | "ended" | "under";
+  heading?: string;
+  label?: string;
+  lead?: string;
+};
+
+export type RowKeys = { entry: "open" | "read" | "type"; removal: "stop" | "remove" | "close"; canContinue: boolean };
+
+export type TaskSource = {
+  title: string;
+  empty: string;
+  rows: () => readonly TaskRow[];
+  problem: () => string | undefined;
+  confirm: (target: RowTarget) => void;
+  leaving?: () => string | undefined;
+  keys?: (row: RowKeys | undefined) => string;
+  holdsChoice?: boolean;
+  fillsScreen?: boolean;
+  footnote?: () => string | undefined;
+};
+
+export type TaskAnswer = { kind: "read" | "open" | "continue"; target: RowTarget } | { kind: "closed" };
+
+const MOST_ROWS = 10;
+const ROWS_AROUND_TASKS = 4;
+const ROWS_AROUND_A_SCREEN = 5;
+const LONGEST_TITLE = 40;
+
+const keyOf = (target: RowTarget) => JSON.stringify(target);
+
+function removalOf({ target, state }: TaskRow): RowKeys["removal"] {
+  switch (target.kind) {
+    case "task":
+      return state === "ended" ? "remove" : "stop";
+    case "job":
+    case "agent":
+    case "command":
+      return "stop";
+    case "terminal":
+      return target.isHere ? "stop" : "close";
+    case "schedule":
+    case "saved":
+      return "remove";
+  }
+}
+
+function entryOf({ target, state }: TaskRow): RowKeys["entry"] {
+  switch (target.kind) {
+    case "task":
+      return state === "open" ? "open" : "read";
+    case "terminal":
+      return target.isHere ? "type" : "read";
+    case "saved":
+    case "agent":
+    case "command":
+      return "open";
+    case "job":
+    case "schedule":
+      return "read";
+  }
+}
+
+function labelOf({ target, label }: TaskRow) {
+  if (label !== undefined) return label;
+  switch (target.kind) {
+    case "task":
+      return String(target.id);
+    case "saved":
+      return target.schedule;
+    case "job":
+    case "terminal":
+    case "schedule":
+      return "└";
+    case "agent":
+    case "command":
+      return "";
+  }
+}
+
+const canContinue = ({ target, state }: TaskRow) => target.kind === "task" && state === "ended";
+
+export function taskListPrompt(source: TaskSource, palette: Palette, rows: () => number): Prompt<TaskAnswer> {
+  const cursor = createCursor(
+    () => source.rows(),
+    (row) => keyOf(row.target),
+  );
+  const marks = createPressAgain();
+  let repaint = () => {};
+  let warned: { key: string; question: string } | undefined;
+  const removalMark = (task: TaskRow) => `${removalOf(task)} ${keyOf(task.target)}`;
+
+  function selected() {
+    if (source.holdsChoice) cursor.keepIfNoneChosen();
+    return cursor.selected();
+  }
+
+  function pressRemoval() {
+    const { item: task } = selected();
+    if (!task) return;
+    cursor.keep();
+    marks.press(removalMark(task), () => {
+      source.confirm(task.target);
+      repaint();
+    });
+  }
+
+  function taskLines(columns: number) {
+    const { items: tasks, index } = selected();
+    if (tasks.length === 0) return [palette.dim(`  ${source.empty}`)];
+    const headings = tasks.filter((task) => task.heading !== undefined).length;
+    const room = rows() - ROWS_AROUND_A_SCREEN - headings - (source.footnote?.() ? 1 : 0);
+    const most = Math.max(1, source.fillsScreen ? room : Math.min(MOST_ROWS, rows() - ROWS_AROUND_TASKS));
+    const first = Math.max(0, Math.min(index - Math.floor(most / 2), tasks.length - most));
+    const widest = (texts: string[]) => Math.max(...texts.map((text) => Bun.stringWidth(text)));
+    const numbers = widest(tasks.map(labelOf));
+    const fitting = Math.min(LONGEST_TITLE, Math.max(1, columns - numbers - 4));
+    const titleOf = ({ lead, title }: TaskRow, room: number) => {
+      const before = lead ? `${lead}  ` : "";
+      return `${before}${cut(clean(title), room - before.length)}`;
+    };
+    const titles = Math.min(fitting, widest(tasks.map((task) => titleOf(task, fitting))));
+    const lines = tasks.slice(first, first + most).flatMap((task, at) => {
+      const title = titleOf(task, titles);
+      const label = numbers > 0 ? `${labelOf(task).padStart(numbers)}  ` : "";
+      const name = `${label}${title}${" ".repeat(titles - Bun.stringWidth(title))}`;
+      const status = marks.marked() === removalMark(task) ? `press x again to ${removalOf(task)}` : clean(task.status);
+      const shown = first + at === index ? palette.strong(`› ${name}`) : palette.muted(`  ${name}`);
+      const room = columns - Bun.stringWidth(name) - 4;
+      const row = room > 1 ? `${shown}  ${palette.dim(cut(status, room))}` : shown;
+      return task.heading === undefined ? [row] : [palette.muted(`  ${cut(clean(task.heading), columns - 2)}`), row];
+    });
+    if (tasks.length > most) lines.push(palette.dim(`  … ${tasks.length - most} more`));
+    return lines;
+  }
+
+  function choose(kind: "read" | "open" | "continue", target: RowTarget) {
+    const staysHere =
+      kind === "read" || target.kind === "agent" || target.kind === "command" || target.kind === "terminal";
+    const question = staysHere ? undefined : source.leaving?.();
+    const key = `${kind} ${keyOf(target)}`;
+    if (question !== undefined && warned?.key !== key) {
+      warned = { key, question };
+      return undefined;
+    }
+    return { answer: { kind, target } };
+  }
+
+  function keysFor(task: TaskRow | undefined) {
+    const row = task && { entry: entryOf(task), removal: removalOf(task), canContinue: canContinue(task) };
+    if (source.keys) return source.keys(row);
+    const onward = row?.canContinue ? " · c continue" : "";
+    return `↑↓ select · enter ${row?.entry ?? "read"}${onward} · x ${row?.removal ?? "remove"} · esc close`;
+  }
+
+  return {
+    takesEscape: true,
+    opens(take) {
+      repaint = () => take(undefined);
+      return marks;
+    },
+    lines(columns) {
+      const problem = source.problem();
+      const { item: task } = selected();
+      const footnote = source.footnote?.();
+      return [
+        ...(source.title ? [palette.text(source.title)] : []),
+        ...taskLines(columns),
+        ...(footnote ? [palette.dim(cut(footnote, columns))] : []),
+        ...(problem ? [palette.text(cut(problem, columns))] : []),
+        ...(warned ? [palette.text(cut(warned.question, columns))] : []),
+        palette.dim(cut(keysFor(task), columns)),
+      ];
+    },
+    press(key) {
+      marks.hold();
+      if (key.name !== "enter" && !(key.name === "text" && key.text === "c")) warned = undefined;
+      if (isRemovalKey(key)) return void pressRemoval();
+      marks.forget();
+      const { item: task } = selected();
+      if (key.name === "escape") return { answer: { kind: "closed" } };
+      if (key.name === "enter" && task) return choose(entryOf(task) === "read" ? "read" : "open", task.target);
+      if (key.name === "text" && !key.isPasted && key.text === "c" && task && canContinue(task)) {
+        return choose("continue", task.target);
+      }
+      if (key.name === "up" || key.name === "down") cursor.move(key.name === "up" ? -1 : 1);
+      return undefined;
+    },
+  };
+}

@@ -1,0 +1,39 @@
+import { fauxAssistantMessage, fauxToolCall, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
+import { join } from "node:path";
+import { runCli } from "~/kernel.ts";
+import { HOST_FLAG } from "~/tasks/start-host.ts";
+import { appendFileSync } from "node:fs";
+import { alpha, beta, gamma } from "~test/support/providers.ts";
+
+const calling = (name: string, args: Record<string, unknown>) =>
+  fauxAssistantMessage(fauxToolCall(name, args as never), { stopReason: "toolUse" });
+
+const heard: FauxResponseFactory = ({ messages }) =>
+  fauxAssistantMessage(
+    JSON.stringify(messages.flatMap((message) => (message.role === "user" ? [message.content] : []))),
+  );
+
+const command = process.env.CHANGE ?? "true";
+const done = fauxAssistantMessage("Done with it.");
+
+const scripts = {
+  shell: [calling("bash", { command }), done, calling("bash", { command }), done],
+  write: [calling("write", { path: "written.txt", content: "from the tool\n" }), done],
+  worker: [
+    calling("agent", { kind: "worker", title: "change", task: "change the file" }),
+    calling("bash", { command }),
+    done,
+    done,
+  ],
+  heard: [heard],
+};
+
+if (process.argv.includes(HOST_FLAG)) appendFileSync(join(process.env.SLASH_HOME!, "host-pids"), `${process.pid}\n`);
+
+alpha.setResponses(scripts[(process.env.FAUX_SCRIPT ?? "heard") as keyof typeof scripts] ?? []);
+
+process.exitCode = await runCli({
+  argv: process.argv.slice(2),
+  providers: [alpha.provider, beta.provider, gamma],
+  defaultModel: { provider: "alpha", modelId: "small" },
+});

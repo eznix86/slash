@@ -1,0 +1,139 @@
+import { valuedBy } from "~/agent/risk/flags.ts";
+import { ASSIGNMENT, moved, type Scope, unsure } from "~/agent/risk/scope.ts";
+import type { Simple, Word } from "~/agent/risk/shell.ts";
+import { afterFlags, literal, programOf, texts } from "~/agent/risk/words.ts";
+
+export type Peeled = Scope & { words: Word[]; scripts: string[]; folders: ReadonlySet<string> | undefined };
+
+const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "while", "until", "do", "done", "{", "}", "!", "esac"]);
+const HEADERS = new Set(["for", "select", "case", "function"]);
+
+const WRAPPERS = {
+  nohup: [],
+  setsid: [],
+  time: [],
+  command: [],
+  builtin: [],
+  exec: [],
+  caffeinate: ["-t", "-w"],
+  stdbuf: [],
+  nice: ["-n"],
+  ionice: ["-c", "-n"],
+  timeout: ["-s", "-k", "--signal", "--kill-after"],
+  gtimeout: ["-s", "-k", "--signal", "--kill-after"],
+  env: ["-u"],
+  sshpass: ["-p", "-f", "-d", "-P"],
+  sudo: ["-u", "-g", "-h", "-p", "-C", "-r", "-t", "-U"],
+  doas: ["-u", "-C"],
+  xargs: ["-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"],
+} satisfies Record<string, string[]>;
+
+const RUNNERS = [
+  ["ekconf", "exec"],
+  ["mise", "exec"],
+  ["mise", "x"],
+  ["aws-vault", "exec"],
+  ["doppler", "run"],
+  ["op", "run"],
+];
+
+const PREFIXES = [
+  ["npx"],
+  ["bunx"],
+  ["pnpm", "exec"],
+  ["pnpm", "dlx"],
+  ["yarn", "exec"],
+  ["yarn", "dlx"],
+  ["npm", "exec"],
+  ["bun", "x"],
+  ["uv", "run"],
+  ["poetry", "run"],
+  ["pipenv", "run"],
+  ["bundle", "exec"],
+  ["python", "-m"],
+  ["python3", "-m"],
+];
+
+export function peel(command: Simple, scope: Scope, folders: ReadonlySet<string> | undefined): Peeled {
+  const peeled: Peeled = { ...scope, words: [...command.words], scripts: [], folders };
+  const { words } = peeled;
+  for (;;) {
+    const first = words[0];
+    if (!first) return peeled;
+    if (KEYWORDS.has(first.text)) words.shift();
+    else if (HEADERS.has(first.text)) {
+      const counter = words[1]?.text;
+      if ((first.text === "for" || first.text === "select") && counter) scope.variables.set(counter, unsure(counter));
+      words.length = 0;
+    } else if (ASSIGNMENT.test(first.text)) {
+      words.shift();
+      const [, name] = ASSIGNMENT.exec(first.text)!;
+      const value = { ...first, text: first.text.slice(first.text.indexOf("=") + 1) };
+      scope.variables.set(name!, first.text.startsWith(`${name}+=`) ? unsure(name!) : value);
+      peeled.prefix = [...peeled.prefix, first];
+      peeled.around = [...peeled.around, first.text];
+    } else if (!unwrap(peeled)) return peeled;
+  }
+}
+
+function strip(peeled: Peeled, count: number) {
+  peeled.prefix = [...peeled.prefix, ...peeled.words.splice(0, count)];
+}
+
+function unwrap(peeled: Peeled) {
+  const { words } = peeled;
+  const program = programOf(words[0]);
+  if (first(words, RUNNERS)) {
+    const dashes = words.findIndex((word) => word.text === "--");
+    if (dashes < 0) return false;
+    peeled.around = [...peeled.around, ...texts(words.slice(0, dashes + 1))];
+    strip(peeled, dashes + 1);
+    return true;
+  }
+  const prefixed = prefixLength(words);
+  if (prefixed) {
+    strip(peeled, prefixed);
+    while (words[0]?.text.startsWith("-")) strip(peeled, 1);
+    return words.length > 0;
+  }
+  if (!Object.hasOwn(WRAPPERS, program)) return false;
+  const valued: readonly string[] = WRAPPERS[program as keyof typeof WRAPPERS];
+  if (program === "command" && words[1]?.text.startsWith("-v")) return false;
+  strip(peeled, 1);
+  peeled.isSudo ||= program === "sudo" || program === "doas";
+  while (words[0]?.text.startsWith("-") && words[0].text !== "--") {
+    const { text } = words[0];
+    strip(peeled, 1);
+    const folder = program === "env" ? /^(?:-C|--chdir=?)(.*)$/.exec(text) : null;
+    if (folder) {
+      const target = folder[1] ? literal(folder[1]) : words[0];
+      peeled.cwd = moved(peeled, target, { folders: peeled.folders });
+      if (!folder[1]) strip(peeled, 1);
+      continue;
+    }
+    if (program === "env" && text === "-S") peeled.scripts.push(words[0]?.text ?? "");
+    if ((program === "env" && text === "-S") || valued.includes(text)) strip(peeled, 1);
+  }
+  if (words[0]?.text === "--") strip(peeled, 1);
+  if (program === "timeout" || program === "gtimeout") strip(peeled, 1);
+  if (program === "xargs" && words.length > 0) words.push({ ...literal("$input"), isDynamic: true });
+  return true;
+}
+
+function first(words: Word[], starts: string[][]) {
+  return starts.find((start) =>
+    start.every((part, at) => (at === 0 ? programOf(words[at]) : words[at]?.text) === part),
+  );
+}
+
+function prefixLength(words: Word[]) {
+  const program = programOf(words[0]);
+  const verbAt = 1 + afterFlags(words.slice(1), valuedBy(program));
+  for (const [name, verb] of PREFIXES) {
+    if (name !== program) continue;
+    if (verb === undefined) return 1;
+    const at = verb.startsWith("-") ? 1 : verbAt;
+    if (words[at]?.text === verb) return at + 1;
+  }
+  return 0;
+}

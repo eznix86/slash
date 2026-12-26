@@ -1,0 +1,169 @@
+import type { App } from "~/app.ts";
+import {
+  named,
+  type SettingName,
+  settingNames,
+  SETTINGS,
+  type Setting,
+  type TokensName,
+} from "~/config/setting-table.ts";
+import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts";
+import type { SettingRow } from "~/console/prompts/settings-list.ts";
+import { listModels } from "~/models/choose-default.ts";
+import { thinkingFor } from "~/models/thinking.ts";
+import { compactCount, dollars } from "~/console/measurements.ts";
+
+const CONVERSATION = "conversation";
+const UNITS: Record<string, number> = { "": 1, k: 1000, m: 1_000_000 };
+
+function offeredSettings({ notifies }: App) {
+  return settingNames.filter((name) => notifies || !("needsNotifier" in SETTINGS[name]));
+}
+
+export async function defaultModelOf({ settings, defaultModel }: App) {
+  return (await settings.savedModel()) ?? defaultModel;
+}
+
+export async function askDefaultModel(app: App) {
+  const { provider } = await defaultModelOf(app);
+  if (app.catalog.isLocal(provider)) await app.catalog.refresh(provider);
+}
+
+export async function thinkingOfDefault(app: App) {
+  const model = await defaultModelOf(app);
+  return { model, ...thinkingFor(app.catalog, model, await app.settings.thinkingLevels()) };
+}
+
+export async function settingRows(app: App): Promise<SettingRow<SettingName>[]> {
+  return Promise.all(offeredSettings(app).map((name) => rowOf(app, name)));
+}
+
+async function rowOf(app: App, name: SettingName): Promise<SettingRow<SettingName>> {
+  const setting: Setting = SETTINGS[name];
+  const { text, note } = setting;
+  const kind = setting.kind === "switch" ? "switch" : "choice";
+  return { kind, name, text, note, value: await valueOf(app, name) };
+}
+
+async function valueOf(app: App, name: SettingName) {
+  const setting = named(name);
+  switch (setting.kind) {
+    case "switch":
+      return (await app.settings.isOn(setting.name)) ? "on" : "off";
+    case "model": {
+      const saved = await app.settings.savedModelOf(setting.name);
+      if (saved) return modelKey(saved);
+      return SETTINGS[setting.name].default === "builtIn" ? modelKey(app.defaultModel) : CONVERSATION;
+    }
+    case "thinking":
+      return (await thinkingOfDefault(app)).inEffect ?? "none";
+    case "amount": {
+      const limit = await app.settings.costLimit();
+      return limit === undefined ? "off" : dollars(limit);
+    }
+    case "tokens": {
+      const stored = await storedTokens(app, setting.name);
+      if (stored === undefined) return "default";
+      return stored === "off" ? "off" : compactCount(stored);
+    }
+  }
+}
+
+function offeredNamed(app: App, typed: string) {
+  const offered = offeredSettings(app);
+  const name = offered.find((one) => one === typed.toLowerCase());
+  if (!name) throw new Error(`No setting ${typed}. The settings are ${offered.join(", ")}.`);
+  return name;
+}
+
+export async function shownSetting(app: App, typed: string) {
+  const name = offeredNamed(app, typed);
+  if (name === "thinking") await askDefaultModel(app);
+  return rowOf(app, name);
+}
+
+export async function setFromText(given: App, typed: string, value: string) {
+  const name = offeredNamed(given, typed);
+  const app = { ...given, settings: { ...given.settings, ...given.settings.replacing(name) } };
+  const setting = named(name);
+  switch (setting.kind) {
+    case "switch":
+      if (value !== "on" && value !== "off") throw new Error(`${name} is on or off, not ${value}.`);
+      await app.settings.setOn(setting.name, value === "on");
+      break;
+    case "model": {
+      const isUnset = SETTINGS[setting.name].default === CONVERSATION && value === CONVERSATION;
+      await app.settings.saveModelOf(setting.name, isUnset ? null : await connectedModel(app, value));
+      break;
+    }
+    case "thinking":
+      await askDefaultModel(app);
+      await setThinking(app, value);
+      break;
+    case "amount":
+      await app.settings.saveCostLimit(amountIn(name, value));
+      break;
+    case "tokens":
+      await app.settings.saveTokens(setting.name, tokensIn(setting.name, value));
+      break;
+    default:
+      setting satisfies never;
+  }
+  return rowOf(app, name);
+}
+
+async function connectedModel(app: App, value: string): Promise<ModelChoice> {
+  const models = await listModels(app);
+  const matches = models.filter(({ key, choice }) => key === value || choice.modelId === value);
+  const exact = matches.find(({ key }) => key === value) ?? (matches.length === 1 ? matches[0] : undefined);
+  if (exact) return exact.choice;
+  if (matches.length > 1) {
+    throw new Error(`The model ${value} is ambiguous. Use one of: ${matches.map(({ key }) => key).join(", ")}`);
+  }
+  const keys = models.map(({ key }) => key).join(", ");
+  throw new Error(`No connected model ${value}.${keys ? ` The connected models are ${keys}.` : ""}`);
+}
+
+async function setThinking(app: App, value: string) {
+  const { model, levels } = await thinkingOfDefault(app);
+  if (levels.length < 2) throw new Error(`${modelKey(model)} has no thinking levels.`);
+  if (!levels.some((level) => level === value)) {
+    throw new Error(`The thinking level of ${modelKey(model)} is one of ${levels.join(", ")}, not ${value}.`);
+  }
+  await app.settings.saveThinking(model, value);
+}
+
+function storedTokens({ settings }: App, name: TokensName) {
+  switch (name) {
+    case "compact-at":
+      return settings.compactAt();
+    case "compact-idle":
+      return settings.compactWhenIdle();
+    default:
+      return name satisfies never;
+  }
+}
+
+export function tokensIn(name: TokensName, value: string) {
+  const setting: Setting = SETTINGS[name];
+  const turnsOff = setting.kind === "tokens" && setting.turnsOff === true;
+  if (value === "default" || value === "") return null;
+  if (value === "off" && turnsOff) return "off";
+  const [, digits, unit = ""] = /^(\d+(?:\.\d+)?)([km])?$/i.exec(value) ?? [];
+  const tokens = Math.round(Number(digits) * (UNITS[unit.toLowerCase()] ?? 1));
+  if (!(tokens >= FEWEST_TOKENS) || !Number.isSafeInteger(tokens)) {
+    const others = turnsOff ? "default or off" : "or default";
+    const fewest = compactCount(FEWEST_TOKENS);
+    throw new Error(`${name} is an amount of tokens from ${fewest}, such as 300K, ${others}, not ${value}.`);
+  }
+  return tokens;
+}
+
+export function amountIn(name: string, value: string) {
+  if (value === "off" || value === "") return null;
+  const amount = Number(value.replace(/^\$/, ""));
+  if (!(amount >= 0.01) || !Number.isFinite(amount)) {
+    throw new Error(`${name} is an amount in dollars, such as 2 or 0.50, or off, not ${value}.`);
+  }
+  return amount;
+}

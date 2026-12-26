@@ -1,0 +1,73 @@
+import { isNumber, isOptionalText, isRecord, isText } from "~/support/guards.ts";
+
+export type Choice = { label: string; explanation: string };
+
+export type FormRow = { label: string; value: string };
+
+export type Asked = { by?: string } & (
+  | {
+      kind: "approval";
+      verb: "Run" | "Write" | "Edit";
+      machine?: string;
+      host?: string;
+      reason: string;
+      subject: string;
+      terminal?: string;
+      covers?: string;
+      folder?: string;
+    }
+  | { kind: "choice"; question: string; choices: Choice[]; several: boolean; form?: FormRow[] }
+  | { kind: "cost"; spent: number; limit: number; next: number }
+);
+
+export type Question = Asked & { id: number };
+
+export type Reply =
+  | { kind: "once" }
+  | { kind: "always" }
+  | { kind: "refused"; reason?: string }
+  | { kind: "chosen"; labels: string[]; other?: string }
+  | { kind: "dismissed" }
+  | { kind: "goOn" }
+  | { kind: "nobody" };
+
+const isChoice = (value: unknown) => isRecord(value) && isText(value.label) && isText(value.explanation);
+
+const isFormRow = (value: unknown) => isRecord(value) && isText(value.label) && isText(value.value);
+
+const isOptionalForm = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(isFormRow));
+
+const ASKED = {
+  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder }) =>
+    [verb, reason, subject].every(isText) && [machine, host, terminal, covers, folder].every(isOptionalText),
+  choice: ({ question, choices, several, form }) =>
+    isText(question) &&
+    Array.isArray(choices) &&
+    choices.every(isChoice) &&
+    typeof several === "boolean" &&
+    isOptionalForm(form),
+  cost: ({ spent, limit, next }) => [spent, limit, next].every(isNumber),
+} satisfies Record<Asked["kind"], (value: Record<string, unknown>) => boolean>;
+
+const REPLIES = {
+  once: () => true,
+  always: () => true,
+  refused: ({ reason }) => isOptionalText(reason),
+  chosen: ({ labels, other }) => Array.isArray(labels) && labels.every(isText) && isOptionalText(other),
+  dismissed: () => true,
+  goOn: () => true,
+  nobody: () => true,
+} satisfies Record<Reply["kind"], (value: Record<string, unknown>) => boolean>;
+
+function isOneOf<Kind extends string>(
+  table: Record<Kind, (value: Record<string, unknown>) => boolean>,
+  value: unknown,
+): value is Record<string, unknown> {
+  if (!isRecord(value) || !isText(value.kind) || !Object.hasOwn(table, value.kind)) return false;
+  return table[value.kind as Kind](value);
+}
+
+export const isReply = (value: unknown): value is Reply => isOneOf(REPLIES, value);
+
+export const isQuestions = (value: unknown): value is Question[] =>
+  Array.isArray(value) && value.every((item) => isOneOf(ASKED, item) && isNumber(item.id) && isOptionalText(item.by));

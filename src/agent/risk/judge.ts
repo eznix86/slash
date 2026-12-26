@@ -1,0 +1,101 @@
+import { existsSync, lstatSync } from "node:fs";
+import { dirname } from "node:path";
+import { containersStartedBy } from "~/agent/risk/containers.ts";
+import type { Finding, Judged, Place, ToolUse } from "~/agent/risk/finding.ts";
+import { type Grant, grantFor } from "~/agent/risk/grant.ts";
+import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
+import { judgeOnMachine, reachingProduction } from "~/agent/risk/machines.ts";
+import { replacedPaths } from "~/agent/risk/overwrites.ts";
+import {
+  type At,
+  areBroughtBack,
+  followed,
+  type Folders,
+  isInside,
+  isSink,
+  placesOf,
+  toolPath,
+} from "~/agent/risk/place.ts";
+import { foldersOutside } from "~/agent/risk/outside.ts";
+import { RISKY_WORD, type Rule, RULES, unreadableSays } from "~/agent/risk/rules.ts";
+import type { Word } from "~/agent/risk/shell.ts";
+import { operands } from "~/agent/risk/words.ts";
+import { copyOf, replacedBy } from "~/agent/risk/written.ts";
+import { underHome } from "~/config/home.ts";
+
+const folderGrant = (program: string, folder: string): Grant => ({
+  key: JSON.stringify(["outside", program, folder]),
+  covers: `${program === "any" ? "any change" : program} in ${folder}`,
+});
+
+async function ofInvocation(invocation: Invocation, folders: Folders) {
+  const { cwd } = invocation;
+  const elsewhere = cwd === undefined || cwd === folders.cwd ? {} : { folder: underHome(cwd) };
+  const found: Finding[] = [];
+  for (const [rule, { says, matches }] of Object.entries(RULES) as [keyof typeof RULES, Rule][]) {
+    if (!(await matches(invocation, folders))) continue;
+    const outside = rule === "outside" && folders.isGlobal ? foldersOutside(invocation, folders) : [];
+    const grant = rule === "remoteScript" ? undefined : grantFor(rule, invocation, folders.cwd);
+    const grants = outside.length > 0 ? outside.map((folder) => folderGrant("any", folder)) : [grant];
+    found.push(...grants.map((one) => ({ rule, says, ...(one ? { grant: one } : {}), ...elsewhere })));
+  }
+  return found;
+}
+
+function createdBy(invocation: Invocation) {
+  const { program, args, outputs, isRemote } = invocation;
+  if (isRemote) return [];
+  const copy = program === "cp" ? copyOf(invocation) : undefined;
+  const touched = program === "touch" ? operands(args) : [];
+  const words = [...outputs, ...replacedBy(invocation), ...touched, ...(copy ? [copy.into] : [])];
+  const pathsOf = (named: Word[]) => placesOf(named, invocation).map((target) => followed(target.path));
+  const replaced = program === "mv" ? pathsOf(replacedBy(invocation)) : replacedPaths(invocation);
+  return [
+    ...containersStartedBy(invocation),
+    ...pathsOf(words).filter((path) => !existsSync(path) && !isSink(path)),
+    ...replaced.filter((path) => existsSync(path) && lstatSync(path).isFile()),
+  ];
+}
+
+export async function judgeCommand(command: string, folders: Place, at?: At): Promise<Judged> {
+  const from = !at ? folders.cwd : at.kind === "known" ? at.folder : undefined;
+  const isElsewhere = at?.kind === "elsewhere";
+  const { invocations, unreadable } = readInvocations(command, from, { isElsewhere });
+  const found = new Map<string, Finding>();
+  for (const invocation of invocations) {
+    for (const finding of await ofInvocation(invocation, folders)) {
+      found.set(finding.grant?.key ?? `${finding.rule} ${found.size}`, finding);
+    }
+    for (const finding of folders.reach ? await reachingProduction(invocation, folders.reach) : []) {
+      found.set(finding.says, finding);
+    }
+  }
+  if (unreadable !== undefined && RISKY_WORD.test(command)) {
+    found.set("unreadable", { rule: "unreadable", says: unreadableSays(unreadable) });
+  }
+  const creates = from === undefined ? [] : [...new Set(invocations.flatMap(createdBy))];
+  const findings = [...found.values()];
+  return { findings: isElsewhere ? findings.map(({ grant: _here, ...finding }) => finding) : findings, creates };
+}
+
+async function ofFile(name: string, path: string, folders: Folders): Promise<Judged> {
+  const whole = followed(toolPath(path, folders.cwd));
+  if (!isInside(whole, folders)) {
+    const grant = folderGrant(folders.isGlobal ? "any" : name, underHome(dirname(whole)));
+    return { findings: [{ rule: "outside", says: RULES.outside.says, grant }], creates: [] };
+  }
+  const isNew = !existsSync(whole);
+  if (!isNew && !lstatSync(whole).isFile()) return { findings: [], creates: [] };
+  const isKept = isNew || (await areBroughtBack([whole], folders));
+  const isReplacing = name === "write";
+  const findings: Finding[] = isReplacing && !isKept ? [{ rule: "overwrites", says: RULES.overwrites.says }] : [];
+  return { findings, creates: isReplacing || (isKept && !isNew) ? [whole] : [] };
+}
+
+export async function judge(call: ToolUse, folders: Place): Promise<Judged> {
+  const { machine } = folders;
+  if (machine) return judgeOnMachine(call, { ...folders, machine });
+  const { name, arguments: args } = call;
+  if (name === "bash") return judgeCommand(String(args.command ?? ""), folders);
+  return ofFile(name, String(args.path ?? ""), folders);
+}

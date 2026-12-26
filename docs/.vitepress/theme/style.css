@@ -1,0 +1,244 @@
+:root {
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --vp-font-family-base: var(--mono);
+  --vp-font-family-mono: var(--mono);
+
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #ffffff;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f6f7f8;
+  --vp-c-divider: #e3e5e8;
+  --vp-c-gutter: #e3e5e8;
+  --vp-c-border: #c9cdd3;
+  --vp-c-text-1: #14171c;
+  --vp-c-text-2: #434a54;
+  --vp-c-text-3: #636b76;
+
+  --vp-c-brand-1: #116b47;
+  --vp-c-brand-2: #0d5639;
+  --vp-c-brand-3: #116b47;
+  --vp-c-brand-soft: rgba(28, 154, 104, 0.12);
+
+  --vp-code-font-size: 13px;
+  --vp-code-line-height: 1.6;
+  --vp-code-color: var(--vp-c-text-1);
+  --vp-code-link-color: var(--vp-c-brand-1);
+  --vp-code-block-bg: var(--vp-c-bg-soft);
+  --vp-nav-height: 56px;
+  --vp-layout-max-width: 1376px;
+  --vp-sidebar-width: 256px;
+  --vp-local-search-highlight-bg: var(--vp-c-brand-1);
+  --vp-local-search-highlight-text: var(--vp-c-bg);
+}
+
+.dark {
+  --vp-c-bg: #10131a;
+  --vp-c-bg-alt: #10131a;
+  --vp-c-bg-elv: #161a23;
+  --vp-c-bg-soft: #171b24;
+  --vp-c-divider: #252a35;
+  --vp-c-gutter: #252a35;
+  --vp-c-border: #3a4150;
+  --vp-c-text-1: #e8eaee;
+  --vp-c-text-2: #b4bac5;
+  --vp-c-text-3: #8b93a1;
+
+  --vp-c-brand-1: #35d491;
+  --vp-c-brand-2: #1c9a68;
+  --vp-c-brand-3: #1c9a68;
+  --vp-c-brand-soft: rgba(53, 212, 145, 0.14);
+}
+
+body {
+  font-size: 14px;
+}
+
+.VPNavBarTitle .title {
+  font-size: 14px;
+}
+
+.VPNavBarTitle .VPImage {
+  height: 18px;
+  margin-right: 10px;
+}
+
+.VPNavBarMenuLink {
+  font-size: 14px !important;
+  font-weight: 400 !important;
+}
+
+@media (min-width: 960px) {
+  .VPNavBar .divider,
+  .VPNavBarTitle .title {
+    border-bottom-color: transparent !important;
+  }
+  .VPNavBar .divider-line {
+    background-color: transparent !important;
+  }
+}
+
+.VPSidebarItem.level-0 {
+  padding-bottom: 14px !important;
+}
+
+.VPSidebarItem.level-0 > .item > .text,
+.VPSidebarItem.level-0.has-active > .item > .text {
+  color: var(--vp-c-text-3) !important;
+  font-weight: 400 !important;
+}
+
+.VPSidebarItem .text {
+  font-size: 13px !important;
+  line-height: 20px !important;
+  padding: 3px 0 !important;
+}
+
+.VPSidebarItem.level-1 .link > .text {
+  color: var(--vp-c-text-2);
+}
+
+.VPSidebarItem.level-1 .link:hover > .text {
+  color: var(--vp-c-text-1);
+}
+
+.VPSidebarItem.level-1.is-active .link > .text {
+  color: var(--vp-c-brand-1);
+  font-weight: 700;
+}
+
+.VPSidebarItem.level-0 + .VPSidebarItem.level-0,
+.group + .group {
+  border-top: 0 !important;
+}
+
+.VPDocAsideOutline .outline-title {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--vp-c-text-3);
+}
+
+.VPDocAsideOutline .outline-link {
+  font-size: 13px;
+  line-height: 26px;
+}
+
+.vp-doc {
+  line-height: 1.7;
+}
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+.vp-doc h1 {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.vp-doc h2 {
+  font-size: 15px;
+  line-height: 24px;
+  margin: 32px 0 12px;
+  padding-top: 24px;
+}
+
+.vp-doc h3 {
+  font-size: 14px;
+  line-height: 22px;
+  margin: 24px 0 8px;
+}
+
+.vp-doc p,
+.vp-doc ul,
+.vp-doc ol,
+.vp-doc div[class*="language-"],
+.vp-doc table {
+  margin: 14px 0;
+}
+
+.vp-doc a {
+  font-weight: 400;
+  text-underline-offset: 3px;
+}
+
+.vp-doc :not(pre) > code {
+  padding: 1px 5px;
+  border-radius: 2px;
+  font-size: 13px;
+}
+
+.vp-doc div[class*="language-"] {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 4px;
+}
+
+.vp-doc div[class*="language-"] > span.lang {
+  display: none;
+}
+
+.vp-doc div[class*="language-"] pre {
+  padding: 12px 0;
+}
+
+.vp-doc table {
+  font-size: 13px;
+  border-collapse: collapse;
+}
+
+.vp-doc th,
+.vp-doc td {
+  padding: 6px 12px;
+  vertical-align: top;
+}
+
+.vp-doc th {
+  text-align: left;
+  font-weight: 700;
+  color: var(--vp-c-text-2);
+}
+
+.vp-doc tr:nth-child(2n) {
+  background-color: transparent;
+}
+
+.vp-doc td code {
+  white-space: nowrap;
+}
+
+.pager-link {
+  border-radius: 4px !important;
+}
+
+.mark {
+  display: block;
+  margin: 0 0 20px;
+}
+
+@media (max-width: 640px) {
+  .vp-doc table {
+    font-size: 12px;
+  }
+
+  .vp-doc th,
+  .vp-doc td {
+    padding: 6px 8px;
+  }
+
+  .vp-doc td code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 1280px) {
+  .VPDoc.has-aside .content-container {
+    max-width: 800px !important;
+  }
+
+  .VPDoc.has-aside .content {
+    max-width: 864px;
+  }
+}

@@ -1,0 +1,125 @@
+import type { Provider } from "@earendil-works/pi-ai/models";
+import { type App, openApp } from "~/app.ts";
+import { agentHost } from "~/commands/host/agent-host.ts";
+import { backgroundCommand } from "~/commands/tasks/background.ts";
+import { chatCommand } from "~/commands/chat/chat.ts";
+import { compactCommand } from "~/commands/compaction/compact.ts";
+import { staysOpen } from "~/commands/chat/chat-by-default.ts";
+import type { Action } from "~/commands/command-line/action.ts";
+import { HELP, readAction } from "~/commands/command-line/command-line.ts";
+import { announceEnded } from "~/commands/tasks/ended-tasks.ts";
+import { machinesCommand } from "~/commands/machines.ts";
+import { memoryCommand } from "~/commands/stored/memory.ts";
+import { modelsCommand } from "~/commands/models.ts";
+import { settingsCommand } from "~/commands/settings/settings.ts";
+import { readPipedText } from "~/commands/command-line/piped-text.ts";
+import { promptCommand } from "~/commands/run/prompt.ts";
+import { providersCommand } from "~/commands/providers.ts";
+import { historyCommand } from "~/commands/sessions/history.ts";
+import { cronCommand, removeScheduleCommand } from "~/commands/schedules/cron.ts";
+import { deleteSessionCommand, sessionsCommand } from "~/commands/sessions/sessions.ts";
+import { readTaskCommand, stopTaskCommand, tasksCommand } from "~/commands/tasks/tasks.ts";
+import { todosCommand } from "~/commands/stored/todos.ts";
+import { undoCommand } from "~/commands/undo.ts";
+import { openHome } from "~/config/home.ts";
+import type { ModelChoice } from "~/config/settings.ts";
+import { drawLogo } from "~/console/logo.ts";
+import { createTerminal } from "~/console/terminal.ts";
+import type { Notifier } from "~/support/alert.ts";
+import { Departed, describeFailure, Interrupted } from "~/support/interrupt.ts";
+import { type Clock, systemClock } from "~/support/clock.ts";
+import { HOST_FLAG } from "~/tasks/start-host.ts";
+
+export type CliOptions = {
+  argv: string[];
+  providers: readonly Provider[];
+  defaultModel: ModelChoice;
+  clock?: Clock;
+  notifier?: Notifier;
+};
+
+export async function runCli(options: CliOptions): Promise<number> {
+  const { argv, providers, defaultModel, clock = systemClock, notifier } = options;
+  const terminal = createTerminal();
+  try {
+    const [flag, socket] = argv;
+    if (flag === HOST_FLAG && socket !== undefined) {
+      await agentHost({ home: await openHome(), providers, defaultModel, terminal, clock, notifier }, socket);
+      return 0;
+    }
+    const readPiped = () => readPipedText(() => terminal.note("Waiting for the piped text to end"));
+    const action = await readAction(argv, { readPiped, stdinIsTerminal: process.stdin.isTTY === true });
+    if (action.kind === "misused") {
+      if (action.reason) terminal.fail(action.reason);
+      else process.stderr.write(HELP);
+      return 1;
+    }
+    const home = await openHome();
+    if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
+    if (action.kind === "help") {
+      process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\n${HELP}` : HELP);
+      return 0;
+    }
+
+    const app = openApp({ home, providers, defaultModel, terminal, clock, notifier });
+    await runCommand(app, action);
+    return 0;
+  } catch (error) {
+    if (error instanceof Departed) {
+      terminal.note(error.message);
+      return 0;
+    }
+    terminal.fail(describeFailure(error));
+    return error instanceof Interrupted ? 130 : 1;
+  }
+}
+
+function runCommand(app: App, action: Exclude<Action, { kind: "help" | "misused" }>): Promise<void> {
+  switch (action.kind) {
+    case "prompt":
+      return promptOrChat(app, action);
+    case "shell":
+      return promptCommand(app, action);
+    case "chat":
+      return chatCommand(app, action);
+    case "models":
+      return modelsCommand(app);
+    case "compact":
+      return compactCommand(app, action);
+    case "settings":
+      return settingsCommand(app, action);
+    case "sessions":
+      return sessionsCommand(app, action);
+    case "history":
+      return historyCommand(app, action);
+    case "todos":
+      return todosCommand(app, action);
+    case "undo":
+      return undoCommand(app, action);
+    case "memory":
+      return memoryCommand(app, action);
+    case "machines":
+      return machinesCommand(app, action);
+    case "deleteSession":
+      return deleteSessionCommand(app, action);
+    case "providers":
+      return providersCommand(app);
+    case "background":
+      return backgroundCommand(app, action);
+    case "tasks":
+      return tasksCommand(app);
+    case "cron":
+      return cronCommand(app);
+    case "removeSchedule":
+      return removeScheduleCommand(app, action);
+    case "readTask":
+      return readTaskCommand(app, action);
+    case "stopTask":
+      return stopTaskCommand(app, action);
+  }
+}
+
+async function promptOrChat(app: App, action: Extract<Action, { kind: "prompt" }>) {
+  if (await staysOpen(app, action)) return chatCommand(app, { ...action, kind: "chat" });
+  return promptCommand(app, action);
+}

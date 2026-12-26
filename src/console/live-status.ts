@@ -1,0 +1,55 @@
+import { createActivity } from "~/console/components/activity.ts";
+import { createNotice } from "~/console/components/notice.ts";
+import { cut } from "~/console/rendering/cut.ts";
+import type { Palette } from "~/console/rendering/palette.ts";
+import type { Steering } from "~/console/steering.ts";
+import type { QuestionPanel } from "~/console/question-panel.ts";
+
+export type LiveStatusOptions = {
+  palette: Palette;
+  steering: Steering;
+  questionPanel: QuestionPanel;
+  repaint: () => void;
+  rows: () => number;
+  detailsHint: () => string | undefined;
+  thinkingAside: () => string | undefined;
+  bar: (columns: number) => string | undefined;
+};
+
+export function createLiveStatus(options: LiveStatusOptions) {
+  const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, bar } = options;
+  const activity = createActivity({ repaint, palette });
+  const notice = createNotice(repaint);
+
+  function activityLine(columns: number) {
+    const note = notice.current();
+    const standing = [thinkingAside(), detailsHint(), steering.hint()];
+    const asides = note ? [note] : standing.filter((aside) => aside !== undefined);
+    return activity.line(columns, asides) ?? (note && palette.dim(cut(note, columns)));
+  }
+
+  const steeredRows = (columns: number, height: number) => (steering.isShown() ? steering.rows(columns, height) : []);
+
+  function askedRows(columns: number, height: number) {
+    const draft =
+      !questionPanel.isArmed() && steering.isDrafting() ? steering.rows(columns, Math.min(3, height - 1)) : [];
+    return [...questionPanel.rows(columns, height - draft.length), ...draft];
+  }
+
+  return {
+    activity,
+    notice,
+    lines(columns: number, { isQuiet }: { isQuiet: boolean }) {
+      const counted = bar(columns);
+      const below = counted === undefined ? [] : [palette.dim(counted)];
+      if (isQuiet) return below[0];
+      const height = rows() - 1 - below.length;
+      const most = Math.max(1, rows() - 3 - below.length);
+      const above = activityLine(columns);
+      const steered = questionPanel.isShown() ? askedRows(columns, most) : steeredRows(columns, most);
+      const fits = above !== undefined && (steered.length === 0 || steered.length + 2 <= height);
+      const lines = [...(fits ? [above] : []), ...steered, ...below];
+      return lines.length > 0 ? lines.join("\n") : undefined;
+    },
+  };
+}

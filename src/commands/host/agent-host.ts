@@ -1,0 +1,143 @@
+import { rmSync } from "node:fs";
+import { performCall } from "~/agent/conversation-calls.ts";
+import { partialAnswer } from "~/agent/partial-answer.ts";
+import type { AppOptions } from "~/app.ts";
+import { createHostLife } from "~/commands/host/host-life.ts";
+import { createHostRun } from "~/commands/host/host-run.ts";
+import { createHostScreen } from "~/commands/host/host-screen.ts";
+import { Ended, type Peer, serveMessages, within } from "~/support/socket-messages.ts";
+import { PROTOCOL_VERSION, readRequest, type Request } from "~/tasks/protocol.ts";
+import { holdSocket } from "~/tasks/store.ts";
+
+const START_WAIT_MS = 10_000;
+
+const REFUSED_WHILE_ENDING: readonly Request["kind"][] = [
+  "open",
+  "background",
+  "attach",
+  "call",
+  "watch",
+  "removeSchedule",
+];
+
+export async function agentHost(options: AppOptions, socket: string) {
+  using _socket = holdSocket(socket);
+  const life = createHostLife();
+  const finished = Promise.withResolvers<void>();
+  const stop = () => life.end("stopped");
+  const screen = createHostScreen(() => {
+    if (run.task() === undefined) return life.end("abandoned");
+    run.stopWatches();
+    run.sayAsking();
+    run.compactWhileWaiting();
+    endWhenLeft();
+  });
+  const run = createHostRun({ options, screen, socket, onIdle: () => endWhenLeft() });
+
+  function endWhenLeft() {
+    const isIdle = !run.isBusy() && !run.isScheduled();
+    if (run.task() !== undefined && !screen.isTaken() && isIdle) life.end("left");
+  }
+
+  function held(peer: Peer) {
+    if (!screen.holds(peer)) throw new Error("This screen has not opened the task");
+    return run;
+  }
+
+  async function answer(request: Request, update: (body: unknown) => Promise<void>, peer: Peer) {
+    if (life.isEnding() && REFUSED_WHILE_ENDING.includes(request.kind)) {
+      const task = run.task();
+      throw new Ended(`${task === undefined ? "The run" : `Task ${task}`} has ended`);
+    }
+    switch (request.kind) {
+      case "start": {
+        life.start();
+        try {
+          const claimed = await run.claim(request);
+          life.started();
+          await screen.take(peer, update, claimed);
+          return {};
+        } catch (error) {
+          setImmediate(() => life.end("left"));
+          throw error;
+        }
+      }
+      case "open":
+        return held(peer).open(request);
+      case "close":
+        await held(peer).close();
+        return {};
+      case "background": {
+        const starting = held(peer);
+        screen.leaving();
+        const task = await starting.background(request);
+        process.on("SIGTERM", stop);
+        return { task };
+      }
+      case "ping":
+        if (run.task() === undefined) return {};
+        return {
+          state: run.isBusy() && !run.isAsking() ? "running" : "waiting",
+          asking: run.isAsking(),
+          ...(await run.work()),
+        };
+      case "output":
+        return { text: await run.conversation().jobOutput(request.job) };
+      case "stopJob":
+        await run.conversation().stopJobs("user", request.job);
+        return {};
+      case "removeSchedule":
+        await run.conversation().removeSchedule(request.id);
+        return {};
+      case "partial":
+        return { answer: run.isRunning() ? await partialAnswer(run.conversation()) : undefined };
+      case "stop":
+        if (run.task() !== undefined) stop();
+        return {};
+      case "attach": {
+        const task = run.task();
+        if (task === undefined) throw new Error("This task has not started yet");
+        if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        await screen.take(peer, update, run.opening());
+        return {};
+      }
+      case "detach":
+        if (!screen.holds(peer)) return {};
+        if (run.task() === undefined) {
+          life.end("left");
+          await finished.promise;
+        }
+        screen.release(peer);
+        return {};
+      case "call":
+        return performCall(held(peer).conversation(), request.call);
+      case "watch":
+        await held(peer).watches().serve(request.watch, update, request.of);
+        return {};
+      case "unwatch":
+        await held(peer).watches().stop(request.watch);
+        return {};
+      default:
+        return request satisfies never;
+    }
+  }
+
+  const server = serveMessages({ path: socket, version: PROTOCOL_VERSION, read: readRequest, handle: answer });
+  within(START_WAIT_MS, life.asked).catch(() => life.end("abandoned"));
+  const ending = await life.over;
+  if (ending === "abandoned") exitNow(socket);
+  try {
+    await run.finish(ending);
+  } catch {
+    exitNow(socket);
+  }
+  finished.resolve();
+  screen.release();
+  await server.close();
+}
+
+function exitNow(socket: string): never {
+  rmSync(socket, { force: true });
+  rmSync(`${socket}.lock`, { force: true });
+  process.exit(0);
+}
