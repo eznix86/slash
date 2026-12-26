@@ -714,7 +714,7 @@ test.each([
 });
 
 test.each([
-  "d=dist; time d=/etc; rm -rf $d/x*",
+  "d=dist; time d=/etc; rm -rf $d/host*",
   "d=dist; time -p d=/usr; rm -rf $d/local",
   "d=dist; ! d=/usr; rm -rf $d/local",
   "d=dist; { d=/usr; }; rm -rf $d/local",
