@@ -1,7 +1,6 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { until } from "~test/support/background.ts";
+import { inAnyFolder } from "~test/support/copies.ts";
 import { background, comparable, openFirst, shown, useProjects } from "~test/support/open-task.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -27,7 +26,7 @@ test.each([40, 80, 120])("at %d columns a streamed answer is drawn so far at onc
 test("an exchange whose start left the view is shown from its question", async () => {
   const project = await newProject();
   await background(project, "endless");
-  await until(() => existsSync(join(project.folder, "reached")) || undefined);
+  await until(() => inAnyFolder(project, "reached"));
   const size = { columns: 120, rows: 40 };
   const opened = await openFirst(project, size);
   const screen = await shown(opened, "touch reached");

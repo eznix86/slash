@@ -17,6 +17,7 @@ const NOT_IN_TIME = "No answer in time";
 
 export type JoinOptions = {
   intro: (line: string) => void;
+  delivered?: (line: string) => void;
   warn: (warning: string) => void;
   lost: () => Error;
 };
@@ -29,7 +30,7 @@ type Joined<Kind extends Start["kind"] | "attach"> = Extract<
 export async function joinHost<Request extends Start | { kind: "attach" }>(
   connection: Connection,
   request: Request,
-  { intro, warn, lost }: JoinOptions,
+  { intro, delivered = intro, warn, lost }: JoinOptions,
 ) {
   const joined = Promise.withResolvers<Joined<Request["kind"]>>();
   const gone = new AbortController();
@@ -68,6 +69,7 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
     const update = readScreenUpdate(body);
     if (update?.kind === "warning") warn(update.text);
     else if (update?.kind === "intro") intro(update.text);
+    else if (update?.kind === "delivered") delivered(update.text);
     else if (update) joined.resolve(update as Joined<Request["kind"]>);
   });
   function ended() {
@@ -101,9 +103,9 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
       close: () => through(() => askOver<"close">(connection, { kind: "close" })),
       background(leavingWith: Omit<BecomeTask, "kind">, line: (task: number) => string) {
         const asked = askOver<"background">(connection, { kind: "background", ...leavingWith });
-        const departed = asked.then(({ task }) => {
-          depart(new Departed(line(task)));
-          return task;
+        const departed = asked.then((became) => {
+          depart(new Departed(line(became.task)));
+          return became;
         });
         departing = departed.then(
           () => {},

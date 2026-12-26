@@ -70,9 +70,9 @@ export async function agentHost(options: AppOptions, socket: string) {
       case "background": {
         const starting = held(peer);
         screen.leaving();
-        const task = await starting.background(request);
+        const became = await starting.background(request);
         process.on("SIGTERM", stop);
-        return { task };
+        return became;
       }
       case "ping":
         if (run.task() === undefined) return {};
@@ -98,6 +98,7 @@ export async function agentHost(options: AppOptions, socket: string) {
         const task = run.task();
         if (task === undefined) throw new Error("This task has not started yet");
         if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        await run.ready();
         await screen.take(peer, update, run.opening());
         return {};
       }

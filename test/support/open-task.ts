@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openTaskStore } from "~/tasks/store.ts";
 import { isAlive, killIfAlive, until } from "~test/support/background.ts";
+import { writeInEveryFolder } from "~test/support/copies.ts";
 import { createProject } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -35,7 +36,7 @@ export function hostPids(project: Project) {
 }
 
 export const store = (project: Project) => openTaskStore({ directory: project.home });
-export const release = (project: Project, gate = "go") => Bun.write(join(project.folder, gate), "");
+export const release = (project: Project, gate = "go") => writeInEveryFolder(project, gate);
 export const ended = (project: Project, id = 1) => until(() => store(project).read(id)?.end);
 export const hostsOver = (project: Project) => until(() => (hostPids(project).some(isAlive) ? undefined : true));
 export const asked = (project: Project) => until(() => existsSync(join(project.folder, "requests")) || undefined);

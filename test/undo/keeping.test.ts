@@ -68,7 +68,7 @@ async function changesKept(name: string, args: Record<string, unknown>) {
     jobs: () => ({ status: async () => quiet }),
   });
   await kept.beforePrompt("change a.txt");
-  const { beforeTool, afterTool } = kept.hook.handlers as Partial<HooksOf<typeof ToolTask>>;
+  const { beforeTool, afterTool } = kept.hooks[0]!.handlers as Partial<HooksOf<typeof ToolTask>>;
   const call = { id: "1", name, arguments: args } as never;
   const api = { conversationId: 1, agent: async () => ({ cwd: project.folder }) } as never;
   await beforeTool!(call, api, undefined as never);

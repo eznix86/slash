@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hasCode } from "~/support/files.ts";
 import { openTaskStore } from "~/tasks/store.ts";
+import { inAnyFolder, writeInEveryFolder } from "~test/support/copies.ts";
 import { createProject } from "~test/support/project.ts";
 
 type Project = Awaited<ReturnType<typeof createProject>>;
@@ -31,15 +32,15 @@ export function useBackground() {
     project: () => project,
     store,
     hostPids,
-    release: () => Bun.write(inProject("go"), ""),
+    release: () => writeInEveryFolder(project, "go"),
     start: (script: string, ...words: string[]) => project.run(script, ["-b", ...(words.length ? words : ["go"])]),
     tasks: (...args: string[]) => project.run("report", ["tasks", ...args]),
     asked: () => until(() => existsSync(inProject("requests")) || undefined),
     ended: (id: number) => until(() => store().read(id)?.end),
     async commandPids() {
       return until(() => {
-        const file = inProject("pids");
-        const lines = existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+        const file = inAnyFolder(project, "pids");
+        const lines = file ? readFileSync(file, "utf8").trim().split("\n") : [];
         return lines.length === 2 ? lines.map(Number) : undefined;
       });
     },

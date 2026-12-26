@@ -22,9 +22,14 @@ import { openTaskStore, type TaskStore } from "~/tasks/store.ts";
 const LONGEST_TITLE = 60;
 const LONGEST_ANSWER = 4000;
 
-type Conversation = { session: string; place: PlaceKind };
+type Conversation = { session: string; place: PlaceKind; projectFolder?: (folder: string) => string };
 
-export function agentTasks({ home, terminal }: App, { session, place }: Conversation): TaskControls {
+const unchanged = (folder: string) => folder;
+
+export function agentTasks(
+  { home, terminal }: App,
+  { session, place, projectFolder = unchanged }: Conversation,
+): TaskControls {
   let starting: Promise<unknown> = Promise.resolve();
 
   const isOwn = (record: TaskRecord) => record.startedBy?.session === session;
@@ -47,8 +52,8 @@ export function agentTasks({ home, terminal }: App, { session, place }: Conversa
     if (own.filter((record) => !record.end && store.isAlive(record.id)).length >= MOST_STARTED) {
       throw new Error(`${MOST_STARTED} tasks that this conversation started still run. Stop one or wait for the user.`);
     }
-    const id = await startTask(store, {
-      folder: folder === undefined ? cwd : existingFolder(resolve(cwd, fromHome(folder))),
+    const { task: id } = await startTask(store, {
+      folder: projectFolder(folder === undefined ? cwd : existingFolder(resolve(cwd, fromHome(folder)))),
       place: folder === undefined ? place : "folder",
       model,
       prompt,
@@ -80,14 +85,15 @@ export function agentTasks({ home, terminal }: App, { session, place }: Conversa
       starting = next.catch(() => {});
       return next;
     },
-    async list(cwd) {
+    async list(at) {
+      const cwd = projectFolder(at);
       const tasks = await listTasks(openTaskStore(home));
       const shown = tasks.filter(({ record }) => record.folder === cwd || isOwn(record));
       return shown.length === 0 ? "No tasks" : shown.map(described).join("\n");
     },
-    async read(id, cwd) {
+    async read(id, at) {
       const store = openTaskStore(home);
-      const task = await taskOf(store, visible(store, id, cwd));
+      const task = await taskOf(store, visible(store, id, projectFolder(at)));
       const answer = await lastAnswer(store, task);
       return { title: `task ${id}`, text: `${described(task)}\n${answer ? endOf(answer) : "No answer yet"}` };
     },

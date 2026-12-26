@@ -22,6 +22,7 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `<directory>/undo/`           | the [undo](./undo) store                                              |
 | `_global/memory.md`           | the global notes                                                      |
 | `_tasks/`                     | the background runs and their state                                   |
+| `_copies/<name>/`             | the [copy](./background-runs#its-own-copy) a job works in             |
 
 ## Folder names
 

@@ -80,6 +80,13 @@ export function createTerminal() {
     bar: (columns) => bar(columns),
   });
 
+  let isAnswering = false;
+  let afterwards: string[] = [];
+  function answered() {
+    isAnswering = false;
+    for (const line of afterwards.splice(0)) announcements.intro(line);
+  }
+
   function openWork() {
     if (!work || barLine(work.counts(), size().columns) === undefined) return false;
     work.open();
@@ -256,10 +263,20 @@ export function createTerminal() {
     fail(text: string) {
       announcements.fail(text);
       over("the run failed");
+      answered();
     },
     measurements(...figures: Parameters<typeof announcements.measurements>) {
       announcements.measurements(...figures);
       over("the answer is ready");
+      answered();
+    },
+    startMeter() {
+      isAnswering = true;
+      return announcements.startMeter();
+    },
+    afterAnswer(line: string) {
+      if (isAnswering) afterwards.push(line);
+      else announcements.intro(line);
     },
     rest,
     pages,

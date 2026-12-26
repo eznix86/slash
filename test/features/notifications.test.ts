@@ -43,9 +43,9 @@ async function ran(prompt: string) {
   await hostsOver(project);
 }
 
-test("a background task that ends is told with its title, and not with its answer", async () => {
+test("a background job that ends is told with the first line of its report", async () => {
   await ran("go");
-  expect(alertsIn(alerts)).toEqual([{ title: "/ task 1 finished", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "/ task 1 finished", line: "Started." }]);
 });
 
 const held = { HOLD_ANSWER: "1", ...calls(["bash", { command: "true" }]) };

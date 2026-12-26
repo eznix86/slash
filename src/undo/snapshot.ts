@@ -20,7 +20,13 @@ export type Snapshot = Place & { tree: string; skipped: Skipped; modes: Modes; c
 
 export type Taken = { kind: "taken"; snapshot: Snapshot } | { kind: "tooMany" } | { kind: "tooSlow" };
 
-export type SnapshotRequest = { folder: string; hidden: string; limits: Limits; startedAt?: Place };
+export type SnapshotRequest = {
+  folder: string;
+  hidden: string;
+  limits: Limits;
+  startedAt?: Place;
+  tracked?: readonly string[];
+};
 
 const inside = (folder: string, path: string) => path === folder || path.startsWith(`${folder}${sep}`);
 
@@ -167,7 +173,7 @@ export async function takeSnapshot(repository: Repository, request: SnapshotRequ
 }
 
 async function snapshotWithin(repository: Repository, request: SnapshotRequest): Promise<Taken> {
-  const { folder, hidden, limits, startedAt } = request;
+  const { folder, hidden, limits, startedAt, tracked = [] } = request;
   const { workTree, prefix } = startedAt ?? (await workTreeOf(repository, folder));
   const index = await indexFor(repository, workTree);
   const git = timed(repository, limits.milliseconds);
@@ -191,6 +197,10 @@ async function snapshotWithin(repository: Repository, request: SnapshotRequest):
       paths.add(path);
       if (!line.startsWith("H")) changed.add(path);
     }
+  }
+  for (const path of tracked) {
+    paths.add(path);
+    changed.add(path);
   }
   if (paths.size > limits.files) return { kind: "tooMany" };
   const { added, removed, skipped, modes } = await sortOut(workTree, paths, changed);

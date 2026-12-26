@@ -18,7 +18,7 @@ const dataOf = ({ lines, places }: Notice) => ({ lines, ...(places && { places }
 
 const LEFT_PROCESSES = "It left processes running, which were stopped. Run the command without &.";
 
-const FROM_THE_PROGRAM = "[A message from the program, not from the user]";
+export const FROM_THE_PROGRAM = "[A message from the program, not from the user]";
 
 const contentOf = ({ text }: Notice) => `${FROM_THE_PROGRAM}\n${text}`;
 

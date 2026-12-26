@@ -12,10 +12,11 @@ export type NewRun = Pick<JoinOptions, "intro" | "warn"> & {
   prompt: string;
   title?: string;
   startedBy?: Starter;
+  asJob?: boolean;
 };
 
 export async function startTask(store: TaskStore, run: NewRun) {
-  const { folder, place, model, prompt, title, startedBy, intro, warn } = run;
+  const { folder, place, model, prompt, title, startedBy, asJob, intro, warn } = run;
   const connection = await startHost(store.newSocketPath(), folder);
   const joined = await joinHost(
     connection,
@@ -23,7 +24,7 @@ export async function startTask(store: TaskStore, run: NewRun) {
     { intro, warn, lost: () => new Error(ENDED_EARLY) },
   );
   try {
-    await joined.open({ model, announce: true });
+    await joined.open({ model, announce: true, asJob });
     return await joined.background({ draft: "", pending: prompt, title, startedBy }, (task) => `Task ${task} goes on`);
   } finally {
     await joined.leave();

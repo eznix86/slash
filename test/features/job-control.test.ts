@@ -1,5 +1,5 @@
+import { writeInEveryFolder } from "~test/support/copies.ts";
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
 import { HIDE_CURSOR } from "~/console/rendering/escapes.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 import { until } from "~test/support/background.ts";
@@ -69,14 +69,14 @@ test("ctrl+z in an opened task stops only the screen", async () => {
   const run = shell("held");
   const tasks = openTaskStore({ directory: project.home });
   run.type(`${CLI} -b go\r`);
-  await run.shows("Task 1 started");
+  await run.shows("Task 1 works in its own copy");
   run.type(`${CLI} tasks\r`);
   await run.shows("↑↓ select");
   run.type("\r");
   await run.shows("Thinking");
   run.type("\x1a");
   await run.shows("Stopped");
-  await Bun.write(join(project.folder, "go"), "");
+  await writeInEveryFolder(project, "go");
   await Bun.sleep(500);
   expect(tasks.read(1)?.end).toBeUndefined();
   const stopped = run.raw().length;
