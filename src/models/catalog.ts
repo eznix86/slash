@@ -3,6 +3,13 @@ import { createModels, type Provider } from "@earendil-works/pi-ai/models";
 
 type Warn = (message: string) => void;
 
+const COMMON = ["anthropic", "openai", "openai-codex", "google", "github-copilot", "openrouter", "ollama"];
+
+function listRank({ provider, connected }: { provider: { id: string }; connected: boolean }) {
+  const common = COMMON.indexOf(provider.id);
+  return (connected ? 0 : COMMON.length + 1) + (common < 0 ? COMMON.length : common);
+}
+
 export type LocalProvider = Provider & {
   load(modelId: string, warn: Warn): Promise<void>;
   think(modelId: string, level: string | undefined): void;
@@ -56,7 +63,7 @@ export function openCatalog(providers: readonly Provider[], credentials: Credent
         .getProviders()
         .filter((provider) => loginMethods(provider).length > 0)
         .map((provider) => ({ provider, connected: connected.has(provider.id) }))
-        .sort((left, right) => Number(right.connected) - Number(left.connected));
+        .sort((left, right) => listRank(left) - listRank(right));
     },
     async availableModels() {
       const connected = [...(await connectedIds())];

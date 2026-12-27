@@ -6,7 +6,7 @@ slash needs a model provider. Connect one with:
 / providers
 ```
 
-Choose a provider, then sign in with a subscription or paste an API key. The list shows which ways each provider has. After the first sign-in, slash offers the model list.
+Choose a provider, then sign in with a subscription or paste an API key. The list starts with the connected providers, then the common ones. It shows which ways each provider has. After the first sign-in, slash offers the model list.
 
 With nothing connected, `/`, a prompt and a chat start with this list. Without a terminal, they stop and say to run `/ providers`.
 
