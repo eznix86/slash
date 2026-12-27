@@ -1,6 +1,6 @@
 import { editInput, emptyInput } from "~/console/prompts/input.ts";
 import { isRemovalKey } from "~/console/prompts/item-list.ts";
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
 import { createList, editList, type List, matching, type Option, renderList } from "~/console/prompts/list.ts";
 import { createPressAgain } from "~/console/prompts/press-again.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
@@ -56,9 +56,9 @@ export function deletableListPrompt<T extends string>(
   }
 
   function edit(key: Key) {
-    const typed = key.name === "text" && !key.isPasted ? key.text : undefined;
-    if (marks.marked() !== undefined && isMarkedByX && typed !== undefined) {
-      list = { filter: editInput(emptyInput, { name: "text", text: `x${typed}` }), selected: 0 };
+    const text = typed(key);
+    if (marks.marked() !== undefined && isMarkedByX && text !== undefined) {
+      list = { filter: editInput(emptyInput, { name: "text", text: `x${text}` }), selected: 0 };
     } else list = editList(shown, list, key);
     marks.forget();
   }

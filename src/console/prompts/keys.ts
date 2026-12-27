@@ -29,6 +29,10 @@ export type Key =
         | "pageDown";
     };
 
+export function typed(key: Key) {
+  return key.name === "text" && !key.isPasted ? key.text : undefined;
+}
+
 type Named = Exclude<Key, { name: "text" }>["name"];
 
 const CONTROLS: Record<string, Named> = {

@@ -1,4 +1,6 @@
+import { typed } from "~/console/prompts/keys.ts";
 import { createCursor, isRemovalKey } from "~/console/prompts/item-list.ts";
+import { windowAt } from "~/console/prompts/list.ts";
 import { createPressAgain } from "~/console/prompts/press-again.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -132,7 +134,7 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
     const headings = tasks.filter((task) => task.heading !== undefined).length;
     const room = rows() - ROWS_AROUND_A_SCREEN - headings - (source.footnote?.() ? 1 : 0);
     const most = Math.max(1, source.fillsScreen ? room : Math.min(MOST_ROWS, rows() - ROWS_AROUND_TASKS));
-    const first = Math.max(0, Math.min(index - Math.floor(most / 2), tasks.length - most));
+    const first = windowAt(index, tasks.length, most);
     const widest = (texts: string[]) => Math.max(...texts.map((text) => Bun.stringWidth(text)));
     const numbers = widest(tasks.map(labelOf));
     const fitting = Math.min(LONGEST_TITLE, Math.max(1, columns - numbers - 4));
@@ -203,7 +205,7 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
       const { item: task } = selected();
       if (key.name === "escape") return { answer: { kind: "closed" } };
       if (key.name === "enter" && task) return choose(entryOf(task) === "read" ? "read" : "open", task.target);
-      if (key.name === "text" && !key.isPasted && key.text === "c" && task && canContinue(task)) {
+      if (typed(key) === "c" && task && canContinue(task)) {
         return choose("continue", task.target);
       }
       if (key.name === "up" || key.name === "down") cursor.move(key.name === "up" ? -1 : 1);

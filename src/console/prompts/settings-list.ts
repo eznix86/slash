@@ -1,3 +1,5 @@
+import { typed } from "~/console/prompts/keys.ts";
+import { step } from "~/console/prompts/list.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
@@ -57,10 +59,10 @@ export function settingsPrompt<Name extends string>(
       const rows = source.rows();
       if (key.name === "escape") return { answer: { kind: "closed" } };
       if (key.name === "up" || key.name === "down") {
-        selected = (selected + (key.name === "up" ? -1 : 1) + rows.length) % rows.length;
+        selected = step(selected, key.name === "up" ? -1 : 1, rows.length);
       }
       const row = rows[selected]!;
-      const isSpace = key.name === "text" && !key.isPasted && key.text === " ";
+      const isSpace = typed(key) === " ";
       if (key.name !== "enter" && !isSpace) return undefined;
       if (row.kind === "choice") return { answer: { kind: "open", name: row.name } };
       source.toggle(row.name);

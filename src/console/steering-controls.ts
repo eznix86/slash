@@ -25,10 +25,6 @@ export function createSteeringControls(options: SteeringControlsOptions) {
       steering.taken(text);
       report.sent(clean(text));
     },
-    showNotice(lines: string[]) {
-      streamed.finish();
-      report.aside(clean(lines.join("\n")));
-    },
     showQueued: steering.showQueued,
     showBeside: steering.showBeside,
     isQueued: steering.isQueued,
