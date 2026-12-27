@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   fauxAssistantMessage,
   fauxProvider,
@@ -7,7 +7,8 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import * as agents from "~/agent/open-agent.ts";
 import type { AppOptions } from "~/app.ts";
 import { createHostRun, type HostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
@@ -356,6 +357,26 @@ test("a run that is not a task yet can open again with another model", async () 
   await host.open({ chosen: OTHER });
 
   expect(host.run.opening().model).toEqual(OTHER);
+});
+
+test.each([
+  ["address of the host", (session: string) => join(session, "host")],
+  ["current session", (session: string) => join(dirname(session), "current")],
+])("an agent is closed when the %s cannot be saved", async (_, fileOf) => {
+  const host = await hosted();
+  const { session } = await host.claim();
+  await mkdir(fileOf(session), { recursive: true });
+  const closed: string[] = [];
+  const open = agents.openAgent;
+  using _opening = spyOn(agents, "openAgent").mockImplementation(async (...asked) => {
+    const agent = await open(...asked);
+    const close = () => agent[Symbol.asyncDispose]();
+    return { ...agent, [Symbol.asyncDispose]: () => close().then(() => void closed.push(asked[0].session)) };
+  });
+
+  await expect(host.open()).rejects.toThrow(/EISDIR|ENOTEMPTY|EEXIST/);
+
+  expect(closed).toEqual([session]);
 });
 
 test("a task refuses to open with another model", async () => {

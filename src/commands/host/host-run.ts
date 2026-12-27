@@ -144,7 +144,9 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     const { claim, start } = present(claimed);
     const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
     const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
+    await using opening = new AsyncDisposableStack();
     const { thinking, conversation: agent } = await openLocal(app, claim, model, how);
+    opening.use(agent);
     saveHostAddress(claim.session.path, basename(socket));
     const { levels, chosen, inEffect } = thinking;
     const offered = { levels, chosen, inEffect };
@@ -157,6 +159,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       },
     });
     resident = { agent, runs, watches: serveWatches(runs.conversation), model };
+    opening.move();
     void followAsked(agent).catch(() => {});
     const { jobs, isTelling } = await agent.status();
     if (jobs.length > 0 || isTelling) runs.followJobs();

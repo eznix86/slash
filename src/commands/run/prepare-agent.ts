@@ -47,6 +47,7 @@ export async function openLocal(
   await useSavedDetails(app);
 
   const machines = await openMachines(app.home, terminal.warn);
+  await using opening = new AsyncDisposableStack();
   const agent = await openAgent(
     {
       session: claim.session.path,
@@ -82,12 +83,14 @@ export async function openLocal(
     },
     context,
   );
+  opening.use(agent);
   if (claim.session.becomesCurrent) saveCurrentSession(place.sessions, basename(claim.session.path));
   const conversation = localConversation(agent, {
     contextWindow: app.catalog.models.getModel(model.provider, model.modelId)?.contextWindow,
     think: (level) => app.catalog.think(model, level),
     warn: terminal.warn,
   });
+  opening.move();
   return { thinking, conversation };
 }
 
