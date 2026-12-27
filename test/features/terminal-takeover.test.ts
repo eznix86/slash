@@ -59,7 +59,7 @@ for (const [name, env] of places) {
 
     const from = run.raw().length;
     run.type("/tasks\r");
-    await until(() => run.raw().slice(from).includes("enter types in it") || undefined);
+    await until(() => Bun.stripANSI(run.raw().slice(from)).includes("enter types in it") || undefined);
     run.type("\r");
     await run.writes("\x1b[?1049h", from);
     run.type("Bo\r");

@@ -6,6 +6,7 @@ import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type RowTarget =
   | { kind: "task"; id: number }
@@ -194,7 +195,7 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
         ...(problem ? [palette.text(cut(problem, columns))] : []),
         ...(warned ? [palette.text(cut(warned.question, columns))] : []),
         ...(isLosing ? [palette.text(cut(LOSING, columns))] : []),
-        palette.dim(cut(keysFor(task), columns)),
+        keyed(cut(keysFor(task), columns), palette),
       ];
     },
     press(key) {

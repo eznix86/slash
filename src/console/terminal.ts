@@ -102,7 +102,7 @@ export function createTerminal() {
   const recall = createRecall();
   const tools = createToolGroup(palette, {
     details,
-    height: () => size().rows,
+    height: () => size().rows - live.inputHeight(size().columns),
     onFreeze: (calls) => recall.keepCalls(details.shown ? [] : calls),
   });
   const streamed = createStreamedAnswer({

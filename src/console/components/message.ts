@@ -19,7 +19,6 @@ export type MessageOptions = {
 const BLANK: Row = { text: "", continued: false };
 
 export function createMessage({ palette, details, now, write }: MessageOptions) {
-  const { colors } = palette;
   const thought = createThought({ palette, now, frameMs: FRAME_MS, maxLagMs: MAX_LAG_MS });
   let text = "";
   let above = 0;
@@ -34,7 +33,7 @@ export function createMessage({ palette, details, now, write }: MessageOptions) 
     if (shown <= frozen) return [];
     const visible = text.slice(above, shown);
     const source = isComplete ? visible : closeOpenSyntax(visible);
-    return toRows(renderMarkdown(source, { columns, colors }), columns);
+    return toRows(renderMarkdown(source, { columns, palette }), columns);
   }
 
   const hasText = () => text.length > 0 || thoughtRows(80).length > 0;

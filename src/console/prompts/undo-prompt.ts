@@ -3,6 +3,7 @@ import type { Prompt } from "~/console/prompts/prompt.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { counted } from "~/support/counted.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type UndoRow = { what: string; path: string; detail: string } & (
   { kind: "ready" | "leftAlone" } | { kind: "doubted"; effect: string }
@@ -101,7 +102,7 @@ export function undoPrompt(pages: UndoPages, palette: Palette, rows: () => numbe
             ...current.notes.map((note) => palette.dim(cut(note, columns))),
           ]
         : [palette.text(cut(pages.empty, columns))];
-      return [...body, palette.dim(cut(footer(), columns))];
+      return [...body, keyed(cut(footer(), columns), palette)];
     },
   };
 }

@@ -9,6 +9,7 @@ export type CommandDetails = {
   output?: Output;
   branch: string;
   trunk: string;
+  paint?: (verb: string) => string;
 };
 
 function wrap(text: string, width: number) {
@@ -20,10 +21,10 @@ function wrap(text: string, width: number) {
 }
 
 export function commandRows(details: CommandDetails, columns: number, palette: Palette) {
-  const { verb, command, mark, branch, trunk } = details;
+  const { verb, command, mark, branch, trunk, paint = palette.text } = details;
   const [first = "", ...rest] = wrap(`${verb} ${clean(command).trimEnd()}${mark}`, columns - trunk.length - 2);
   const painted = first.startsWith(verb)
-    ? `${palette.text(verb)}${palette.muted(first.slice(verb.length))}`
+    ? `${paint(verb)}${palette.muted(first.slice(verb.length))}`
     : palette.text(first);
   return [`${branch}${painted}`, ...rest.map((line) => `${trunk}  ${palette.muted(line)}`)];
 }

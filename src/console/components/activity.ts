@@ -1,4 +1,5 @@
 import { cut } from "~/console/rendering/cut.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { formatTokens } from "~/console/measurements.ts";
 
@@ -50,7 +51,7 @@ export function createActivity({ repaint, palette }: { repaint: () => void; pale
     line(columns: number, asides: string[] = []) {
       if (!isVisible) return undefined;
       const elapsed = Date.now() - startedAt;
-      const bullet = Math.floor(elapsed / BLINK_MS) % 2 === 0 ? palette.text("•") : " ";
+      const bullet = Math.floor(elapsed / BLINK_MS) % 2 === 0 ? palette.accent("•") : " ";
       const seconds = ` (${Math.floor(elapsed / 1000)}s)`;
       const { tokens, context } = status;
       const size = formatTokens(context ?? {});
@@ -66,7 +67,7 @@ export function createActivity({ repaint, palette }: { repaint: () => void; pale
         const longer = `${added} · ${aside}`;
         if (Bun.stringWidth(line) + Bun.stringWidth(longer) <= columns) added = longer;
       }
-      return added ? `${line}${palette.dim(added)}` : line;
+      return added ? `${line}${keyed(added, palette)}` : line;
     },
   };
 }

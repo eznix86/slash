@@ -2,6 +2,7 @@ import type { Input } from "~/console/prompts/input.ts";
 import { type Key, typed } from "~/console/prompts/keys.ts";
 import { draftText, editDraft, sendable } from "~/console/prompts/message.ts";
 import { cut } from "~/console/rendering/cut.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { toRows } from "~/console/rendering/rows.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
@@ -129,9 +130,15 @@ export function createSteering({ palette, repaint, isTypingAhead }: SteeringOpti
     rows(columns: number, height: number) {
       const input = state.kind === "drafting" ? state.input : undefined;
       const isShellLine = input !== undefined && shellLineIn(input.before + input.after) !== undefined;
-      const help = input && height > 1 ? [palette.dim(cut(isShellLine ? SHELL_HELP : HELP, columns))] : [];
+      const help = input && height > 1 ? [keyed(cut(isShellLine ? SHELL_HELP : HELP, columns), palette)] : [];
       const room = Math.max(0, height - help.length - (input ? 1 : 0));
-      const marked = (text: string, mark: string) => palette.dim(`${cut(text, columns - mark.length)}${mark}`);
+      const marked = (text: string, mark: string) => {
+        const shown = cut(text, columns - mark.length);
+        const lead = shown.startsWith("› ")
+          ? `${palette.accent("›")}${palette.dim(shown.slice(1))}`
+          : palette.dim(shown);
+        return `${lead}${keyed(mark, palette)}`;
+      };
       const listed = [
         ...beside.map((command) => marked(asTyped(flatten(command)), RUNNING)),
         ...queued.map(({ text, sendsNow }) => {

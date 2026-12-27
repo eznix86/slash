@@ -5,6 +5,7 @@ import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import type { Steering } from "~/console/steering.ts";
 import type { QuestionPanel } from "~/console/question-panel.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type LiveStatusOptions = {
   palette: Palette;
@@ -38,20 +39,25 @@ export function createLiveStatus(options: LiveStatusOptions) {
     return [...questionPanel.rows(columns, height - draft.length), ...draft];
   }
 
+  function inputRows(columns: number) {
+    const most = Math.max(1, rows() - 3 - (bar(columns) === undefined ? 0 : 1));
+    return questionPanel.isShown() ? askedRows(columns, most) : steeredRows(columns, most);
+  }
+
   return {
     activity,
     notice,
     hint,
+    inputHeight: (columns: number) => inputRows(columns).length,
     lines(columns: number, { isQuiet }: { isQuiet: boolean }) {
       const counted = bar(columns);
       const below = counted === undefined ? [] : [palette.dim(counted)];
       if (isQuiet) return below[0];
       const height = rows() - 1 - below.length;
-      const most = Math.max(1, rows() - 3 - below.length);
       const above = activityLine(columns);
-      const steered = questionPanel.isShown() ? askedRows(columns, most) : steeredRows(columns, most);
+      const steered = inputRows(columns);
       const fits = above !== undefined && (steered.length === 0 || steered.length + 2 <= height);
-      const hinted = questionPanel.isShown() ? [] : hint.rows(columns).map((row) => palette.dim(row));
+      const hinted = questionPanel.isShown() ? [] : hint.rows(columns).map((row) => keyed(row, palette));
       const hasRoom = hinted.length + steered.length + 2 <= height;
       const lines = [...(fits ? [above] : []), ...(hasRoom ? hinted : []), ...steered, ...below];
       return lines.length > 0 ? lines.join("\n") : undefined;

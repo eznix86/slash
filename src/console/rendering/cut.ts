@@ -4,6 +4,10 @@ export function cut(text: string, room: number) {
   const flat = Bun.stripANSI(text)
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim();
+  return clip(flat, room);
+}
+
+export function clip(flat: string, room: number) {
   if (Bun.stringWidth(flat) <= room) return flat;
   const characters: string[] = [];
   let width = 0;

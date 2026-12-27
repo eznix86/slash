@@ -4,6 +4,7 @@ import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type SettingRow<Name extends string = string> = {
   kind: "switch" | "choice";
@@ -52,7 +53,7 @@ export function settingsPrompt<Name extends string>(
         palette.text("Settings"),
         ...rows.flatMap((row, index) => shown(row, index, widest, columns)),
         ...(problem ? [palette.text(cut(clean(problem), columns))] : []),
-        palette.dim(cut(HELP, columns)),
+        keyed(cut(HELP, columns), palette),
       ];
     },
     press(key) {
