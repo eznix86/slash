@@ -45,7 +45,7 @@ test("the bar counts the work, the list groups it, and a subagent and a command 
   run.type(ESC);
   await run.shown(/enter opens|Nothing is running[\s\S]*esc back/);
   run.type(ESC);
-  await run.shown(/^(?![\s\S]*esc back)[\s\S]*Ask anything/);
+  await run.shown(new RegExp(`login code ended[\\s\\S]*ended · exit 0[\\s\\S]*${ANSWERED}[\\s\\S]*Ask anything`));
   run.type("\x04");
   expect(await run.child.exited).toBe(0);
 });
