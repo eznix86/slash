@@ -16,6 +16,7 @@ export function manualClock() {
       listeners.clear();
       return { [Symbol.dispose]: () => void alarms.delete(alarm) };
     },
+    alarmCount: () => alarms.size,
     async alarmSet() {
       while (alarms.size === 0) await new Promise<void>((resolve) => listeners.add(resolve));
       return Math.min(...[...alarms].map((alarm) => alarm.due)) - now();

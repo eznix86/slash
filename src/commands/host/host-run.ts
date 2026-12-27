@@ -2,17 +2,17 @@ import { basename, dirname } from "node:path";
 import { eachChange } from "~/agent/changes.ts";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
 import { ticking } from "~/agent/schedules/status.ts";
-import type { CompactionOutcome } from "~/agent/compaction-outcome.ts";
 import type { Conversation } from "~/agent/conversation.ts";
 import { serveWatches } from "~/agent/serve-conversation.ts";
 import { type AppOptions, openApp } from "~/app.ts";
 import { claimPlace, type PlaceClaim } from "~/commands/run/place-claim.ts";
 import { prepareAgent } from "~/commands/run/prepare-agent.ts";
-import { askingTaskAlert, endedTaskAlert, waitingTaskAlert } from "~/commands/host/alerts.ts";
-import { idleCompaction } from "~/commands/compaction/idle-compaction.ts";
+import { endedTaskAlert } from "~/commands/host/alerts.ts";
 import type { HostEnding } from "~/commands/host/host-life.ts";
 import type { HostScreen } from "~/commands/host/host-screen.ts";
 import { type HostedConversation, hostedConversation } from "~/commands/host/hosted-conversation.ts";
+import { taskAlerts } from "~/commands/host/task-alerts.ts";
+import { waitingCompaction } from "~/commands/host/waiting-compaction.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { markStartedByAgent, markStartedInBackground } from "~/sessions/background-sessions.ts";
 import { saveHostAddress } from "~/sessions/host-address.ts";
@@ -48,6 +48,12 @@ type Resident = {
   model: ModelChoice;
 };
 
+type Ending = Exclude<HostEnding, "abandoned">;
+
+type Figures = { cost?: number } | undefined;
+
+type Shutdown = { ending: Ending; last: Resident | undefined; figures: Figures };
+
 export type HostRunOptions = {
   options: AppOptions;
   screen: HostScreen;
@@ -68,61 +74,33 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   let resident: Resident | undefined;
   let task: OwnedTask | undefined;
   let draft = "";
-  let isWatched = false;
-  let hasSaidWaiting = false;
-  let asked: number[] = [];
-  const saidAsking = new Set<number>();
-  let waiting: AbortController | undefined;
-  let unseen: CompactionOutcome | undefined;
   let plan: JobPlan | undefined;
   let job: HostJob | undefined;
   let broken: string | undefined;
+  const titleOf = (id: number) => store.read(id)?.title ?? "";
+  const alerts = taskAlerts({ alert: app.alert, titleOf });
+  const compaction = waitingCompaction({ clock: app.clock, isWatched: screen.isWatched });
 
   function compactWhileWaiting() {
-    waiting?.abort();
-    if (!resident || !task || screen.isWatched()) return;
-    waiting = new AbortController();
-    const compaction = idleCompaction({
-      conversation: keepingUnseen(resident.agent),
-      clock: app.clock,
-      draft: () => "",
-    });
-    void compaction(waiting.signal).catch(() => {});
-  }
-
-  function keepingUnseen({ idleDue, compact }: Conversation): Pick<Conversation, "idleDue" | "compact"> {
-    return {
-      idleDue,
-      async compact(request) {
-        const outcome = await compact(request);
-        if (outcome.kind === "compacted" && !screen.isWatched()) unseen = outcome;
-        return outcome;
-      },
-    };
+    if (!resident || !task || screen.isWatched()) return compaction.stop();
+    compaction.start(resident.agent);
   }
 
   function sayAsking() {
-    if (!task || screen.isTaken()) return;
-    const unsaid = asked.filter((question) => !saidAsking.has(question));
-    for (const question of unsaid) saidAsking.add(question);
-    if (unsaid.length > 0) void app.alert(askingTaskAlert(task.id, titleOf(task.id)));
+    if (task && !screen.isTaken()) alerts.sayAsking(task.id);
   }
 
   const followAsked = (agent: Conversation) =>
     eachChange(
       (...after) => agent.questions(...after),
       (questions) => {
-        asked = questions.map((question) => question.id);
+        alerts.asks(questions.map((question) => question.id));
         sayAsking();
       },
     );
 
-  const titleOf = (id: number) => store.read(id)?.title ?? "";
-
   function sayWaiting({ isBusy, isScheduled }: HostedConversation) {
-    if (!task || hasSaidWaiting || isBusy() || !isScheduled()) return;
-    hasSaidWaiting = true;
-    if (!isWatched) void app.alert(waitingTaskAlert(task.id, titleOf(task.id)));
+    if (task && !isBusy() && isScheduled()) alerts.sayWaiting(task.id);
   }
 
   function present<T>(value: T | undefined) {
@@ -131,10 +109,10 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   }
 
   async function closeAgent() {
-    waiting?.abort();
+    compaction.stop();
     const closing = resident;
     resident = undefined;
-    asked = [];
+    alerts.asks([]);
     if (!closing) return;
     await closing.watches.stopAll().catch(() => {});
     await closing.agent[Symbol.asyncDispose]();
@@ -187,7 +165,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   }
 
   function rest(runs: HostedConversation) {
-    isWatched = screen.isWatched();
+    alerts.rest(screen.isWatched());
     sayWaiting(runs);
     compactWhileWaiting();
     onIdle();
@@ -216,6 +194,14 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     });
   }
 
+  function startCopying(owned: OwnedTask, copy: CopyPlan, pending: string | undefined) {
+    job = jobFor(owned, copy);
+    void job.start(async (failure) => {
+      if (failure !== undefined) await reopenInPlace();
+      if (pending !== undefined) await submitPrompt(present(resident).runs, pending);
+    });
+  }
+
   async function reopenInPlace() {
     const { model } = present(resident);
     await closeAgent();
@@ -237,11 +223,38 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     }
   }
 
+  async function stopAgent(last: Resident, ending: Ending): Promise<Figures> {
+    await within(CLEAN_UP_WAIT_MS, last.runs.conversation.pauseSchedules());
+    if (ending === "stopped") await within(CLEAN_UP_WAIT_MS, last.runs.stop());
+    await within(CLEAN_UP_WAIT_MS, last.agent.stopJobs(ending === "stopped" ? "user" : "end"));
+    return costOf(last);
+  }
+
+  async function endTask(owned: OwnedTask, { ending, last, figures }: Shutdown) {
+    if (broken !== undefined) return endBroken(owned, broken);
+    if (!last) return;
+    const outcome = ending === "stopped" ? ({ kind: "stopped" } as const) : last.runs.outcome();
+    await job?.conclude();
+    if (alerts.wasWatched() || ending === "stopped") store.markSeen(owned.id);
+    owned.end({ ...outcome, at: Date.now(), figures });
+    if (!alerts.wasWatched() && outcome.kind !== "stopped") {
+      const said = plan && outcome.kind === "finished" ? firstReportLine(present(claimed).claim.session.path) : "";
+      await app.alert(endedTaskAlert(owned.id, outcome.kind, said || titleOf(owned.id)));
+    }
+    owned[Symbol.dispose]();
+  }
+
+  async function endBroken(owned: OwnedTask, reason: string) {
+    owned.end({ kind: "failed", reason, at: Date.now() });
+    if (!alerts.wasWatched()) await app.alert(endedTaskAlert(owned.id, "failed", titleOf(owned.id)));
+    owned[Symbol.dispose]();
+  }
+
   return {
     task: () => task?.id,
     isRunning: () => resident?.runs.isRunning() === true,
     isBusy: () => resident?.runs.isBusy() === true || job?.isBusy() === true,
-    isAsking: () => asked.length > 0,
+    isAsking: alerts.isAsking,
     sayAsking,
     compactWhileWaiting,
     notifies: async () => app.notifies && (await app.settings.isOn("notifications")),
@@ -256,12 +269,11 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     stopWatches: () => void resident?.watches.stopAll().catch(() => {}),
 
     opening() {
-      waiting?.abort();
+      compaction.stop();
       const { model, runs } = present(resident);
       const kept = draft ? { text: draft, isRunning: runs.isRunning() } : undefined;
       draft = "";
-      const compacted = unseen;
-      unseen = undefined;
+      const compacted = compaction.takeUnseen();
       return { kind: "opened", model, thinking: runs.thinking(), firstLine, draft: kept, compacted } as const;
     },
 
@@ -291,15 +303,9 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       const copying = plan?.kind === "copy" && !task ? plan : undefined;
       if (pending !== undefined && !copying) await submitPrompt(runs, pending);
       draft = unsent;
-      if (pending === undefined && !runs.isBusy() && runs.isScheduled()) hasSaidWaiting = true;
+      if (pending === undefined && !runs.isBusy() && runs.isScheduled()) alerts.skipWaiting();
       task ??= await becomeTask(current, { title: title ?? pending, startedBy });
-      if (copying) {
-        job = jobFor(task, copying);
-        void job.start(async (failure) => {
-          if (failure !== undefined) await reopenInPlace();
-          if (pending !== undefined) await submitPrompt(present(resident).runs, pending);
-        });
-      }
+      if (copying) startCopying(task, copying, pending);
       sayAsking();
       sayWaiting(runs);
       compactWhileWaiting();
@@ -310,38 +316,18 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     doing: () => job?.doing(),
     ready: async () => void (await job?.settled()),
 
-    async finish(ending: Exclude<HostEnding, "abandoned">) {
+    async finish(ending: Ending) {
       if (ending === "stopped") job?.abort();
       await job?.settled();
       const last = resident;
       const owned = task;
-      let figures: Awaited<ReturnType<typeof costOf>>;
+      let figures: Figures;
       try {
-        if (last) await within(CLEAN_UP_WAIT_MS, last.runs.conversation.pauseSchedules());
-        if (ending === "stopped" && last) await within(CLEAN_UP_WAIT_MS, last.runs.stop());
-        if (last) {
-          await within(CLEAN_UP_WAIT_MS, last.agent.stopJobs(ending === "stopped" ? "user" : "end"));
-          figures = await costOf(last);
-        }
+        if (last) figures = await stopAgent(last, ending);
         await within(CLEAN_UP_WAIT_MS, closeAgent());
         claimed?.claim[Symbol.dispose]();
       } finally {
-        if (owned && broken !== undefined) {
-          owned.end({ kind: "failed", reason: broken, at: Date.now() });
-          if (!isWatched) await app.alert(endedTaskAlert(owned.id, "failed", titleOf(owned.id)));
-          owned[Symbol.dispose]();
-        } else if (owned && last) {
-          const outcome = ending === "stopped" ? ({ kind: "stopped" } as const) : last.runs.outcome();
-          await job?.conclude();
-          if (isWatched || ending === "stopped") store.markSeen(owned.id);
-          owned.end({ ...outcome, at: Date.now(), figures });
-          if (!isWatched && outcome.kind !== "stopped") {
-            const said =
-              plan && outcome.kind === "finished" ? firstReportLine(present(claimed).claim.session.path) : "";
-            await app.alert(endedTaskAlert(owned.id, outcome.kind, said || titleOf(owned.id)));
-          }
-          owned[Symbol.dispose]();
-        }
+        if (owned) await endTask(owned, { ending, last, figures });
       }
     },
   };
