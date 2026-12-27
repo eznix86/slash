@@ -75,7 +75,7 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
       try {
         isLeftUnfinished = (await finishEarlier(unfinished, following, interrupt)) !== undefined;
       } catch (error) {
-        if (!ran && prompt !== undefined) terminal.giveBack(prompt);
+        returnUnsent(terminal, prompt, ran);
         throw error;
       }
     }
@@ -92,6 +92,10 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
     terminal.standBy(undefined);
     if (waits && !isAway && !goneOf(opened)?.aborted) await conversation.stopJobs("end").catch(() => {});
   }
+}
+
+function returnUnsent(terminal: Terminal, prompt: string | undefined, ran: Ran | undefined) {
+  if (!ran && prompt !== undefined) terminal.giveBack(prompt);
 }
 
 function keepingOwnLines(terminal: Terminal): Terminal {

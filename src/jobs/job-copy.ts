@@ -200,19 +200,23 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     return { ...now, tree, modes, skipped: base.skipped, nested: base.nested, ignored: base.ignored };
   }
 
+  async function keepTip(tip: Tip, wanted: string) {
+    const bringing = { original: plan.original, copy: plan.copy, wanted, tip, earlier: branchOf.get(tip.name) };
+    if (tip.kind === "tag") {
+      const tag = await keepTag(bringing);
+      if (tag !== undefined) tags.push(tag);
+      return;
+    }
+    const branch = await keepCommit(bringing);
+    if (branch !== undefined) branchOf.set(tip.name, branch);
+  }
+
   async function commits(wanted: string) {
     const complaints: string[] = [];
     for (const tip of await tipsOf(plan.copy)) {
       if (seen.has(keyOf(tip))) continue;
-      const bringing = { original: plan.original, copy: plan.copy, wanted, tip, earlier: branchOf.get(tip.name) };
       try {
-        if (tip.kind === "tag") {
-          const tag = await keepTag(bringing);
-          if (tag !== undefined) tags.push(tag);
-        } else {
-          const branch = await keepCommit(bringing);
-          if (branch !== undefined) branchOf.set(tip.name, branch);
-        }
+        await keepTip(tip, wanted);
         seen.add(keyOf(tip));
       } catch (error) {
         complaints.push(messageOf(error));
