@@ -1,6 +1,7 @@
 import { applyImmutable } from "@earendil-works/chord/delta";
 import type { ConversationView, EntryId, EntryRecord } from "@earendil-works/pi-durable";
 import type { Conversation } from "~/agent/conversation.ts";
+import { watchedEntries } from "~/agent/current-entries.ts";
 import type { Beside } from "~/agent/shell/beside.ts";
 import { narrate, type Surface } from "~/agent/transcript/narrate.ts";
 import type { Terminal } from "~/console/terminal.ts";
@@ -20,9 +21,7 @@ export type Following = {
 };
 
 export async function newestEntry(conversation: Conversation) {
-  const watch = await conversation.watch();
-  await watch.stop();
-  return watch.value.entries.at(-1)?.id;
+  return (await watchedEntries(conversation.watch())).at(-1)?.id;
 }
 
 type Shown = Omit<Following, "terminal" | "conversation"> & {

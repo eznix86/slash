@@ -1,26 +1,18 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
 import { getPromptCacheTtlMs } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
-import {
-  CompactionTask,
-  type Conversation,
-  type EntryId,
-  type Harness,
-  LiveDoc,
-  type SubmissionId,
-  type TaskId,
-} from "@earendil-works/pi-durable";
+import { CompactionTask, type EntryId, LiveDoc, type SubmissionId, type TaskId } from "@earendil-works/pi-durable";
 import type { createConversationJobs } from "~/agent/jobs/conversation-jobs.ts";
 import type { CompactionOutcome, CompactionRequest } from "~/agent/compaction-outcome.ts";
 import { type CompactionSize, compactionSize, latestRequest } from "~/agent/context-size.ts";
+import { watchedEntries } from "~/agent/current-entries.ts";
 import { type IdlePlan, planIdle } from "~/agent/idle-plan.ts";
 import type { QuestionDesk } from "~/agent/questions/desk.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import type { Clock } from "~/support/clock.ts";
+import type { Live } from "~/agent/live.ts";
 
-export type CompactorOptions = {
-  harness: () => Harness;
-  root: () => Conversation;
+export type CompactorOptions = Live & {
   jobs: () => ReturnType<typeof createConversationJobs>;
   desk: QuestionDesk;
   models: Models;
@@ -43,12 +35,7 @@ export function createCompactor(options: CompactorOptions) {
   let unclaimed: { dollars: number; after: EntryId }[] = [];
   const prices = new Map<EntryId, number>();
 
-  async function entriesNow(context: Context) {
-    const watch = await root().watch(context);
-    const { entries } = watch.value;
-    await watch.stop();
-    return entries;
-  }
+  const entriesNow = (context: Context) => watchedEntries(root().watch(context));
 
   async function isBusy(context: Context) {
     if (running) return true;

@@ -1,10 +1,8 @@
 import type { QuestionDesk } from "~/agent/questions/desk.ts";
 import type { Context } from "@earendil-works/chord/context";
 import {
-  type Conversation,
   type ConversationId,
   defineExtension,
-  type Harness,
   type SubmissionId,
   type ToolExecutionApi,
   type Tx,
@@ -35,6 +33,7 @@ import { cut } from "~/console/rendering/cut.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";
+import type { Live } from "~/agent/live.ts";
 
 const MOST_SCHEDULES = 20;
 const LONGEST_TITLE = 60;
@@ -50,11 +49,9 @@ const NOT_STARTED =
 
 export type ScheduleRun = { title: string; failed: boolean; isLast: boolean };
 
-export type SchedulesOptions = {
+export type SchedulesOptions = Live & {
   session: string;
   clock: Clock;
-  harness: () => Harness;
-  root: () => Conversation;
   warn: (message: string) => void;
   ran?: (run: ScheduleRun) => void;
   desk: Pick<QuestionDesk, "spent" | "answerStarts">;

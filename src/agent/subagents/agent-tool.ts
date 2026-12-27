@@ -19,14 +19,13 @@ import { SubagentCard } from "~/agent/subagents/card.ts";
 import { type Kind, KINDS } from "~/agent/subagents/kinds.ts";
 import type { ModelRequest, RequestedModel, SubagentDefault } from "~/agent/subagents/model.ts";
 import { countSteps, followSteps } from "~/agent/subagents/progress.ts";
-import { limitReport } from "~/agent/subagents/report.ts";
+import { reportFrom } from "~/agent/subagents/report.ts";
 import { usedTheWeb } from "~/agent/web/use.ts";
 import { AGENT_TOOL, type AgentProgress } from "~/console/components/agent-progress.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import { messageOf } from "~/support/message-of.ts";
-import { textOf } from "~/support/message-text.ts";
 
 const DESCRIPTION =
   "Hand one task to a subagent and get its short report back. The subagent starts fresh: it has the folder and the " +
@@ -151,16 +150,9 @@ export function agentTool(options: AgentToolOptions) {
         } finally {
           await progress.stop();
         }
-        if (settled.status === "unanswered") {
-          const detail = typeof settled.detail === "string" ? `: ${settled.detail}` : "";
-          return await failed(`${settled.reason}${detail}`);
-        }
-        const report =
-          settled.status === "done" && settled.type === "input"
-            ? await reportIn(conversation, settled.answer, context)
-            : "";
-        if (!report) return await failed("it ended without a report");
-        return { output: [{ type: "text", text: limitReport(report) }], details: await ended() };
+        const report = await reportFrom(settled, (answer) => entryAt(conversation!, answer, context));
+        if (report.kind === "failed") return await failed(report.reason);
+        return { output: [{ type: "text", text: report.text }], details: await ended() };
       } catch (error) {
         context.abortSignal?.throwIfAborted();
         await conversation?.abort(context);
@@ -170,8 +162,7 @@ export function agentTool(options: AgentToolOptions) {
   });
 }
 
-async function reportIn(conversation: Conversation, answer: EntryId, context: Context) {
+async function entryAt(conversation: Conversation, answer: EntryId, context: Context) {
   const only = { minEntryId: answer, maxEntryId: answer };
-  const [entry] = (await conversation.entries(only, 1, undefined, context)).items;
-  return textOf(entry?.model?.[0]).trim();
+  return (await conversation.entries(only, 1, undefined, context)).items[0];
 }

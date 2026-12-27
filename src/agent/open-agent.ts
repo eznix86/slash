@@ -48,6 +48,7 @@ import type { TodoStore } from "~/todos/store.ts";
 import type { Memory } from "~/memory/store.ts";
 import type { MachineStore } from "~/machines/store.ts";
 import { type Machines, machinesFrom } from "~/agent/machines/open-machines.ts";
+import type { Live } from "~/agent/live.ts";
 
 function introduction(cwd: string | undefined) {
   return `You are a coding agent working in ${cwd}. Use the tools to read, change and run code. Be concise.`;
@@ -128,6 +129,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   if (contextWindow === undefined) {
     throw new Error(`Unknown model: ${model.provider}/${model.modelId}. See ${spelled("models")}.`);
   }
+  const opened: Live = { harness: () => harness, root: () => root };
   const registry = createRegistry();
   const instructions = instructionFiles({ homeFile: homeInstructions, warn });
   const envs = executionEnvs(cwd);
@@ -140,7 +142,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
           isGlobal: followsCwd,
           warn,
           env: envs.at,
-          root: () => root,
+          ...opened,
           jobs: () => jobs,
         });
   const memory = options.memory && (await keptMemoryNote(options.memory, warn));
@@ -151,8 +153,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     guard,
     folder: cwd,
     isGlobal: followsCwd,
-    harness: () => harness,
-    root: () => root,
+    ...opened,
     terminals: () => terminals,
     isScheduledRun: (context) => schedules.isAnswering(context),
     machines,
@@ -162,8 +163,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   let compactAt: number | undefined;
   let usersSession: string | undefined;
   const compactor = createCompactor({
-    harness: () => harness,
-    root: () => root,
+    ...opened,
     jobs: () => jobs,
     desk: asking.desk,
     models,
@@ -177,21 +177,19 @@ export async function openAgent(options: AgentOptions, context: Context) {
     clock,
     warn,
     ran: options.scheduleRan,
-    harness: () => harness,
-    root: () => root,
+    ...opened,
   });
   const beside = () => terminals.infos();
   const reach = machineTools(machines);
   const jobs = createConversationJobs({
     session,
     schedules,
-    harness: () => harness,
-    root: () => root,
+    ...opened,
     machines,
     working: undo.working,
     beside,
   });
-  const terminals = createTerminals({ harness: () => harness, root: () => root, changed: jobs.changed, warn });
+  const terminals = createTerminals({ ...opened, changed: jobs.changed, warn });
   const web = webTools({ network: options.network ?? systemNetwork, clock });
   const lookup = options.modelList && modelTools(options.modelList);
   const { offered, ownToSubagents } = subagents({

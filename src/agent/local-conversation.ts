@@ -11,6 +11,7 @@ import { SubagentCard } from "~/agent/subagents/card.ts";
 import { createStepReader } from "~/agent/subagents/progress.ts";
 import { runningSubagents, stopSubagent, subagentSteps } from "~/agent/subagents/running.ts";
 import { noteOpenTodos } from "~/agent/todo-note.ts";
+import { userWrite } from "~/agent/user-write.ts";
 import { queuedInputs, readDoc } from "~/agent/view-docs.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { asTyped, type Ran, RAN_ENTRY } from "~/support/user-command.ts";
@@ -60,8 +61,7 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
     hasUnfinishedRun: agent.hasUnfinishedRun,
     async submit(sent) {
       if (sent.delivery === "record") {
-        const message = { role: "user" as const, content: sent.text, timestamp: Date.now() };
-        return (await root.submit({ type: "write", entry: { ...ranEntry(sent.ran), model: [message] } }, context)).id;
+        return (await root.submit(userWrite(ranEntry(sent.ran), sent.text), context)).id;
       }
       const { text, delivery, ran } = sent;
       const entry = ran && ranEntry(ran);

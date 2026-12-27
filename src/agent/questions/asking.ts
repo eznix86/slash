@@ -1,5 +1,5 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import { type Conversation, type Harness, recordUsage } from "@earendil-works/pi-durable";
+import { recordUsage } from "@earendil-works/pi-durable";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import { approvals } from "~/agent/questions/approval.ts";
 import { askTool } from "~/agent/questions/ask-tool.ts";
@@ -8,6 +8,7 @@ import { createDesk } from "~/agent/questions/desk.ts";
 import { judgeModel } from "~/agent/questions/judge-model.ts";
 import type { ModelRequest } from "~/agent/subagents/model.ts";
 import type { Terminals } from "~/agent/terminals/terminals.ts";
+import type { Live } from "~/agent/live.ts";
 
 export type Guard = {
   person: boolean;
@@ -17,12 +18,10 @@ export type Guard = {
   lookWithinMs?: number;
 };
 
-export type AskingOptions = {
+export type AskingOptions = Live & {
   guard: Guard;
   folder: string;
   isGlobal: boolean;
-  harness: () => Harness;
-  root: () => Conversation;
   terminals: () => Terminals;
   isScheduledRun: (context: Context) => Promise<boolean>;
   machines: Machines;

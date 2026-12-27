@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { Conversation, EntryRecord } from "@earendil-works/pi-durable";
 import { currentEntries } from "~/agent/current-entries.ts";
 import { todoLine } from "~/agent/todo-tool.ts";
+import { userWrite } from "~/agent/user-write.ts";
 import type { Todo } from "~/todos/list.ts";
 import type { TodoStore } from "~/todos/store.ts";
 
@@ -16,8 +17,7 @@ export async function noteOpenTodos(conversation: Conversation, todos: TodoStore
   if (open.length === 0 && before === undefined) return;
   const content = open.length === 0 ? NONE_OPEN : note(open);
   if (content === before) return;
-  const entry = { kind: KIND, model: [{ role: "user" as const, content, timestamp: Date.now() }] };
-  await conversation.submit({ type: "write", entry }, context);
+  await conversation.submit(userWrite({ kind: KIND }, content), context);
 }
 
 function latestNote(entries: readonly EntryRecord[]) {

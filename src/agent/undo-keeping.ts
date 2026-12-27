@@ -1,24 +1,24 @@
 import { dirname } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
-import { type Conversation, hook, ToolTask } from "@earendil-works/pi-durable";
+import { hook, ToolTask } from "@earendil-works/pi-durable";
 import { eachChange } from "~/agent/changes.ts";
 import { type ConversationStatus, isQuiet } from "~/agent/jobs/status.ts";
 import { noteUndone } from "~/agent/undo-note.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { undoStore } from "~/undo/history.ts";
 import { createRecorder } from "~/undo/recorder.ts";
+import type { Live } from "~/agent/live.ts";
 
 const PROGRAM_STARTED = "started by the program";
 const CHANGING = ["write", "edit", "bash", "terminal"];
 
-export type UndoOptions = {
+export type UndoOptions = Pick<Live, "root"> & {
   session: string;
   folder: string;
   isGlobal: boolean;
   warn: (message: string) => void;
   env: (cwd: string | undefined) => ExecutionEnv;
-  root: () => Conversation;
   jobs: () => { status(after: string | undefined, context_: typeof context): Promise<ConversationStatus> };
 };
 

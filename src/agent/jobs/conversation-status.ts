@@ -1,12 +1,5 @@
 import type { Context } from "@earendil-works/chord/context";
-import {
-  AssistantEntry,
-  type Conversation,
-  type EntryRecord,
-  type Harness,
-  LiveDoc,
-  type TaskId,
-} from "@earendil-works/pi-durable";
+import { AssistantEntry, type EntryRecord, LiveDoc, type TaskId } from "@earendil-works/pi-durable";
 import { createChanges } from "~/agent/changes.ts";
 import { currentMachine, CurrentMachineDoc } from "~/agent/machines/current.ts";
 import { type Job, JobsDoc } from "~/agent/jobs/jobs.ts";
@@ -14,10 +7,9 @@ import { SCHEDULE_NOTE, WAKING_NOTICE } from "~/agent/jobs/notices.ts";
 import { type ConversationStatus, infoOf, type JobInfo } from "~/agent/jobs/status.ts";
 import type { Schedules } from "~/agent/schedules/schedules.ts";
 import { isSessionFailure } from "~/agent/session-failure.ts";
+import type { Live } from "~/agent/live.ts";
 
-export type ConversationStatusOptions = {
-  harness: () => Harness;
-  root: () => Conversation;
+export type ConversationStatusOptions = Live & {
   schedules: Pick<Schedules, "status" | "observe">;
   beside: () => JobInfo[];
   allJobs: (context: Context) => Promise<Job[]>;

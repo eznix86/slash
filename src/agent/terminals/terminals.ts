@@ -1,5 +1,5 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import { type Conversation, defineDoc, type Harness, type ToolExecutionApi, type Tx } from "@earendil-works/pi-durable";
+import { defineDoc, type ToolExecutionApi, type Tx } from "@earendil-works/pi-durable";
 import { jobsOf, type Stopper } from "~/agent/jobs/jobs.ts";
 import { quietNotice } from "~/agent/jobs/notices.ts";
 import type { JobInfo } from "~/agent/jobs/status.ts";
@@ -12,6 +12,7 @@ import { cut } from "~/console/rendering/cut.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { oneAtATime } from "~/support/one-at-a-time.ts";
+import type { Live } from "~/agent/live.ts";
 
 const NAMES = ["t1", "t2", "t3"];
 const LONGEST_TITLE = 50;
@@ -36,9 +37,7 @@ const TerminalsDoc = defineDoc<Kept>({
   checkpointWhen: () => true,
 });
 
-export type TerminalsOptions = {
-  harness: () => Harness;
-  root: () => Conversation;
+export type TerminalsOptions = Live & {
   changed: () => void;
   warn: (message: string) => void;
 };

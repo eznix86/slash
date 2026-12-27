@@ -3,6 +3,7 @@ import type { Conversation, EntryRecord } from "@earendil-works/pi-durable";
 import { currentEntries } from "~/agent/current-entries.ts";
 import type { SessionName } from "~/agent/name-tool.ts";
 import { detailsOf } from "~/agent/transcript/entries.ts";
+import { userWrite } from "~/agent/user-write.ts";
 import { NAME_SESSION_TOOL } from "~/console/components/tool-words.ts";
 
 const KIND = "app.session-name";
@@ -16,12 +17,7 @@ export async function noteSessionName(conversation: Conversation, sessionName: S
   if (name === undefined) return;
   const entries = await currentEntries(conversation, context);
   if (entries.map(nameIn).findLast((known) => known !== undefined) === name) return;
-  const entry = {
-    kind: KIND,
-    data: { title: name },
-    model: [{ role: "user" as const, content: note(name), timestamp: Date.now() }],
-  };
-  await conversation.submit({ type: "write", entry }, context);
+  await conversation.submit(userWrite({ kind: KIND, data: { title: name } }, note(name)), context);
 }
 
 function nameIn(entry: EntryRecord) {
