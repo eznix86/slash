@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { claimAgent } from "~/commands/run/claim.ts";
 import { askSession } from "~/commands/sessions/session-list.ts";
 import { followThinking, noteWhatCounts, showSettings } from "~/commands/settings/settings.ts";
-import type { Stay, Visit } from "~/commands/chat/stay.ts";
+import type { Present, Stay, Visit } from "~/commands/chat/stay.ts";
 import { chooseSchedule } from "~/commands/schedules/schedule-picker.ts";
 import { visitSchedule } from "~/commands/schedules/schedule-visit.ts";
 import { carryOut } from "~/commands/tasks/task-actions.ts";
@@ -13,35 +13,46 @@ import { showMachines } from "~/commands/machines.ts";
 import { showMemory } from "~/commands/stored/memory.ts";
 import { showTodos } from "~/commands/stored/todos.ts";
 import { showUndo } from "~/commands/undo.ts";
-import { type ChatWord, chatWordTable } from "~/commands/command-line/words.ts";
+import { showHistory } from "~/commands/sessions/history.ts";
+import { updateCommand } from "~/commands/updates/update.ts";
+import { sayFailure } from "~/commands/say-failure.ts";
+import type { RunOptions } from "~/commands/command-line/action.ts";
+import { type SlashCommand, slashCommandTable } from "~/commands/command-line/words.ts";
 import type { App } from "~/app.ts";
 import { chooseDefaultModel } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
 import { modelKey } from "~/config/settings.ts";
 import { saveCurrentSession } from "~/sessions/current-session.ts";
-import { describeFailure, Interrupted } from "~/support/interrupt.ts";
+import type { PlaceKind } from "~/sessions/place.ts";
 import { listTasks } from "~/tasks/state.ts";
 
-type SwitchWord = Exclude<ChatWord, "compact" | "history" | "update">;
+export type Chat = { app: App; stay: Stay; work: Work };
 
-export function reopenedForMachines(
-  app: App,
-  { present, seen }: Stay,
-): Extract<Visit, { kind: "session" }> | undefined {
-  if (present.kind === "hosted") {
-    app.terminal.note("This task sees new machines when it starts again");
-    return undefined;
-  }
-  const { claim, options, sessionId } = present;
-  const session = { kind: "named", id: sessionId } as const;
-  return { kind: "session", claim, options: { ...options, session }, shows: "nothing", seen };
+type SessionVisit = Extract<Visit, { kind: "session" }>;
+
+const SLASH_COMMANDS = {
+  help: async ({ app }) => app.terminal.print(slashCommandTable()),
+  todos: ({ app, stay }) => showTodos(app, stay.present.place),
+  machines: async ({ app, stay }) => ((await showMachines(app)) ? reopenedForMachines(app, stay) : undefined),
+  undo: ({ app, stay }) => showUndo(app, stay.present.place),
+  memory: ({ app, stay }) => showMemory(app, stay.present.place),
+  settings: async ({ app, stay }) => noteWhatCounts(app, stay.model, await showSettings(app, stay.model)),
+  history: ({ app, stay }) => showHistory(app.terminal, stay),
+  update: ({ app }) => updateCommand(app),
+  new: startNew,
+  sessions: chooseSession,
+  global: leaveFolder,
+  models: chooseModels,
+  cron: openSchedule,
+  tasks: ({ app, work }) => showWorkList(app, work),
+  b: ({ app, work }) => showWorkList(app, work),
+} satisfies Record<Exclude<SlashCommand, "compact">, (chat: Chat) => Promise<Visit | void>>;
+
+export function runCommand(chat: Chat, command: keyof typeof SLASH_COMMANDS) {
+  return reported(chat.app, async () => (await SLASH_COMMANDS[command](chat)) || undefined);
 }
 
-export function switchFor(app: App, word: SwitchWord, stay: Stay, work: Work) {
-  return reported(app, () => switched(app, word, stay, work));
-}
-
-export function visitChosen(app: App, chosen: Chosen, stay: Stay, work: Work) {
+export function visitChosen({ app, stay, work }: Chat, chosen: Chosen) {
   return reported(app, async () => {
     const tasks = await listTasks(work.tasks());
     const task = await carryOut(
@@ -54,87 +65,67 @@ export function visitChosen(app: App, chosen: Chosen, stay: Stay, work: Work) {
   });
 }
 
+export function sameSession({ claim, options, sessionId }: Extract<Present, { kind: "here" }>): SessionVisit {
+  const session = { kind: "named", id: sessionId } as const;
+  return { kind: "session", claim, options: { ...options, session }, shows: "nothing" };
+}
+
+export function reopenedForMachines(app: App, { present, seen }: Stay): SessionVisit | undefined {
+  if (present.kind === "hosted") {
+    app.terminal.note("This task sees new machines when it starts again");
+    return undefined;
+  }
+  return { ...sameSession(present), seen };
+}
+
 async function reported(app: App, switching: () => Promise<Visit | undefined>) {
   try {
     return await switching();
   } catch (error) {
-    if (!(error instanceof Interrupted)) app.terminal.fail(describeFailure(error));
+    sayFailure(app.terminal, error);
     return undefined;
   }
 }
 
-async function switched(app: App, word: SwitchWord, stay: Stay, work: Work): Promise<Visit | undefined> {
-  const { present, conversation, model, seen } = stay;
-  const { terminal } = app;
-  const { place, options, sessionId } = present;
-  switch (word) {
-    case "help":
-      terminal.print(chatWordTable());
-      return undefined;
-    case "todos":
-      await showTodos(app, place);
-      return undefined;
-    case "machines":
-      return (await showMachines(app)) ? reopenedForMachines(app, stay) : undefined;
-    case "undo":
-      await showUndo(app, place);
-      return undefined;
-    case "memory":
-      await showMemory(app, place);
-      return undefined;
-    case "settings":
-      await noteWhatCounts(app, model, await showSettings(app, model));
-      return undefined;
-    case "new": {
-      const session = { kind: "new" } as const;
-      const claim = await claimAgent(app, place.kind, session, { measures: "turns" });
-      return { kind: "session", claim, options: { ...options, session }, shows: "conversation" };
-    }
-    case "sessions": {
-      const id = (await askSession(app, place, sessionId))?.id;
-      if (id === undefined) return undefined;
-      if (id === sessionId) {
-        saveCurrentSession(place.sessions, id);
-        return undefined;
-      }
-      const session = { kind: "named", id } as const;
-      const claim = await claimAgent(app, place.kind, session, { measures: "turns" });
-      const onArrival = () => saveCurrentSession(place.sessions, id);
-      return { kind: "session", claim, options: { ...options, session }, shows: "conversation", onArrival };
-    }
-    case "global": {
-      const kind = place.kind === "global" ? "folder" : "global";
-      const session = { kind: "current" } as const;
-      const claim = await claimAgent(app, kind, session, { measures: "turns" });
-      return { kind: "session", claim, options: { ...options, place: kind, session }, shows: "conversation" };
-    }
-    case "models": {
-      const chosen = await chooseDefaultModel(app);
-      if (!chosen) return undefined;
-      await chooseThinking(app, chosen);
-      if (present.kind === "hosted") {
-        terminal.note("This task keeps its model");
-        return undefined;
-      }
-      if (modelKey(chosen) === modelKey(model)) {
-        await followThinking(app, chosen, model);
-        return undefined;
-      }
-      const session = { kind: "named", id: sessionId } as const;
-      const same = { ...options, requestedModel: undefined, session };
-      return { kind: "session", claim: present.claim, options: same, shows: "nothing", seen };
-    }
-    case "cron": {
-      const stopsOnLeaving = present.kind === "here";
-      const chosen = await chooseSchedule(app, { sessionId, sessions: place.sessions, conversation, stopsOnLeaving });
-      const isHere = chosen?.session === join(place.sessions, sessionId);
-      return chosen && !isHere ? visitSchedule(app, chosen) : undefined;
-    }
-    case "tasks":
-    case "b":
-      await showWorkList(app, work);
-      return undefined;
-    default:
-      return word satisfies never;
-  }
+async function switchedTo(app: App, kind: PlaceKind, options: RunOptions): Promise<SessionVisit> {
+  const claim = await claimAgent(app, kind, options.session, { measures: "turns" });
+  return { kind: "session", claim, options, shows: "conversation" };
+}
+
+function startNew({ app, stay }: Chat) {
+  const { place, options } = stay.present;
+  return switchedTo(app, place.kind, { ...options, session: { kind: "new" } });
+}
+
+async function chooseSession({ app, stay }: Chat) {
+  const { place, options, sessionId } = stay.present;
+  const id = (await askSession(app, place, sessionId))?.id;
+  if (id === undefined) return undefined;
+  if (id === sessionId) return saveCurrentSession(place.sessions, id);
+  const visit = await switchedTo(app, place.kind, { ...options, session: { kind: "named", id } });
+  return { ...visit, onArrival: () => saveCurrentSession(place.sessions, id) };
+}
+
+function leaveFolder({ app, stay }: Chat) {
+  const { place, options } = stay.present;
+  const kind = place.kind === "global" ? "folder" : "global";
+  return switchedTo(app, kind, { ...options, place: kind, session: { kind: "current" } });
+}
+
+async function chooseModels({ app, stay: { present, model, seen } }: Chat) {
+  const chosen = await chooseDefaultModel(app);
+  if (!chosen) return undefined;
+  await chooseThinking(app, chosen);
+  if (present.kind === "hosted") return app.terminal.note("This task keeps its model");
+  if (modelKey(chosen) === modelKey(model)) return followThinking(app, chosen, model);
+  const again = sameSession(present);
+  return { ...again, options: { ...again.options, requestedModel: undefined }, seen };
+}
+
+async function openSchedule({ app, stay: { present, conversation } }: Chat) {
+  const { place, sessionId } = present;
+  const stopsOnLeaving = present.kind === "here";
+  const chosen = await chooseSchedule(app, { sessionId, sessions: place.sessions, conversation, stopsOnLeaving });
+  const isHere = chosen?.session === join(place.sessions, sessionId);
+  return chosen && !isHere ? visitSchedule(app, chosen) : undefined;
 }

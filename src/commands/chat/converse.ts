@@ -9,20 +9,19 @@ import { goneOf } from "~/commands/run/opened.ts";
 import { type Next, nextInput, sendingAway } from "~/commands/chat/idle-prompt.ts";
 import { runInForeground } from "~/commands/run/foreground-command.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
-import { reopenedForMachines, switchFor, visitChosen } from "~/commands/chat/chat-switch.ts";
+import { type Chat, reopenedForMachines, runCommand, visitChosen } from "~/commands/chat/chat-switch.ts";
 import { watchFirstMachine } from "~/commands/chat/first-machine.ts";
 import { createWork } from "~/commands/work/work.ts";
 import { compactNow } from "~/commands/compaction/compact.ts";
 import { showCompaction } from "~/commands/compaction/compaction-line.ts";
-import { idleCompaction } from "~/commands/compaction/idle-compaction.ts";
+import { type IdleCompaction, idleCompaction } from "~/commands/compaction/idle-compaction.ts";
 import type { Action } from "~/commands/command-line/action.ts";
-import { type Printed, showHistory } from "~/commands/sessions/history.ts";
+import type { Printed } from "~/commands/sessions/history.ts";
 import { workIn } from "~/commands/chat/leaving.ts";
 import { sayUndoCoverage } from "~/commands/undo.ts";
-import { updateInChat } from "~/commands/updates/update.ts";
 import type { Present, Stay, Turn, Visit } from "~/commands/chat/stay.ts";
 import { settingInChat } from "~/commands/settings/settings.ts";
-import { backgroundPromptIn, chatWordIn, compactionIn, settingLineIn } from "~/commands/command-line/words.ts";
+import { type TypedLine, typedLine } from "~/commands/command-line/words.ts";
 import type { App } from "~/app.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { emptyInput } from "~/console/prompts/input.ts";
@@ -31,6 +30,23 @@ import { shellLineIn } from "~/support/user-command.ts";
 import type { Draft as InputDraft } from "~/console/prompts/message.ts";
 
 export type Opening = Pick<Extract<Action, { kind: "chat" }>, "prompt" | "command">;
+
+type Pending = Turn & Pick<AnswerOptions, "replay">;
+
+type Step =
+  | { kind: "ask" }
+  | { kind: "turn"; turn: Pending; noticed?: EntryId }
+  | { kind: "visit"; visit: Visit }
+  | { kind: "left" };
+
+type Talk = Chat & {
+  draft: InputDraft;
+  compaction: IdleCompaction;
+  isFirstMachineDue: Awaited<ReturnType<typeof watchFirstMachine>>;
+};
+
+const ASK = { kind: "ask" } satisfies Step;
+const LEFT = { kind: "left" } satisfies Step;
 
 export async function converse(app: App, stay: Stay, opening: Opening, printed: Printed): Promise<Visit | undefined> {
   const { prompt, command } = opening;
@@ -41,13 +57,6 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
     clock: app.clock,
     draft: () => draft.input.before + draft.input.after,
   });
-  let typed: string | undefined;
-  let turn: Turn & Pick<AnswerOptions, "replay"> = {
-    ...stay.arrival,
-    ...(printed.replay && { replay: printed.replay }),
-  };
-  if (command !== undefined) typed = `!${command}`;
-  else if (prompt !== undefined) turn = { ...turn, prompt, beforePrompt: () => terminal.showSent(prompt) };
   const { present } = stay;
   using work = createWork(app, {
     conversation: stay.conversation,
@@ -59,78 +68,115 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
   stay.seen = printed.seen ?? (await newestEntry(stay.conversation));
   await startSchedules(app, stay);
   const isFirstMachineDue = await watchFirstMachine(app.home);
-  let noticed: EntryId | undefined;
-  const sawThrough = (entry: EntryId | undefined) => {
-    if (entry !== undefined && (stay.seen === undefined || entry > stay.seen)) stay.seen = entry;
+  const talk = { app, stay, work, draft, compaction, isFirstMachineDue };
+  const sends = command === undefined && prompt !== undefined;
+  const first = { ...stay.arrival, ...(printed.replay && { replay: printed.replay }) };
+  let step: Step = {
+    kind: "turn",
+    turn: sends ? { ...first, prompt, beforePrompt: () => terminal.showSent(prompt) } : first,
   };
-  for (;;) {
-    if (turn.unfinished || turn.prompt !== undefined) {
-      const { before, after } = draft.input;
-      const shown = { shownThrough: sawThrough, isDrafting: before + after !== "" };
-      await takeTurn(app, stay, { replay: sinceSeen(stay), ...turn, ...shown });
-      sawThrough(noticed);
-      const reopened = (await isFirstMachineDue(stay.conversation)) && reopenedForMachines(app, stay);
-      const text = draft.input.before + draft.input.after;
-      if (reopened) return { ...reopened, ...(text && { draft: { text, isRunning: false } }) };
+  let typed = command === undefined ? undefined : `!${command}`;
+
+  async function input(): Promise<Next> {
+    if (typed === undefined) {
+      return nextInput(terminal, stay, { seen: stay.seen, draft, compaction, work }, goneOf(stay));
     }
-    if (typed !== undefined) terminal.showSent(typed);
-    const next: Next =
-      typed !== undefined
-        ? { kind: "sent", text: typed }
-        : await nextInput(terminal, stay, { seen: stay.seen, draft, compaction, work }, goneOf(stay));
+    const text = typed;
     typed = undefined;
-    noticed = next.kind === "woken" ? next.noticed : undefined;
-    turn = {};
-    switch (next.kind) {
+    terminal.showSent(text);
+    return { kind: "sent", text };
+  }
+
+  for (;;) {
+    switch (step.kind) {
+      case "turn":
+        step = await runTurn(talk, step.turn, step.noticed);
+        break;
+      case "ask":
+        step = await act(talk, await input());
+        break;
+      case "visit":
+        return step.visit;
       case "left":
         return void stay.leftFinished?.();
-      case "compacted":
-        showCompaction(terminal, next.outcome);
-        break;
-      case "asked":
-        if ((await answerAskedAtPrompt(terminal, stay, draft)) === "left") return void stay.leftFinished?.();
-        break;
-      case "woken":
-        turn = { unfinished: "woken" };
-        break;
-      case "chosen": {
-        const visit = await visitChosen(app, next.chosen, stay, work);
-        if (visit) return visit;
-        break;
-      }
-      case "noted": {
-        const replay = sinceSeen(stay);
-        const following = { conversation: stay.conversation, terminal, replay, shownThrough: sawThrough };
-        await followTranscript(following, async () => {});
-        break;
-      }
-      case "sent": {
-        draft.input = emptyInput;
-        const line = shellLineIn(next.text);
-        if (line !== undefined) {
-          turn = await runTyped(app, stay, line);
-          break;
-        }
-        const background = backgroundPromptIn(next.text);
-        const word = chatWordIn(next.text);
-        const setting = settingLineIn(next.text);
-        const asked = compactionIn(next.text);
-        if (background !== undefined) await startInBackground(app, stay.present, background);
-        else if (setting) await settingInChat(app, setting, stay.model);
-        else if (asked) await compactInChat(terminal, stay, asked.instructions);
-        else if (word === "history") await showHistory(terminal, stay);
-        else if (word === "update") await updateInChat(app);
-        else if (!word || word === "compact") turn = { prompt: next.text };
-        else {
-          const visit = await switchFor(app, word, stay, work);
-          if (visit) return visit;
-        }
-        break;
-      }
       default:
-        next satisfies never;
+        step satisfies never;
     }
   }
+}
+
+async function runTurn(talk: Talk, turn: Pending, noticed: EntryId | undefined): Promise<Step> {
+  if (!turn.unfinished && turn.prompt === undefined) return ASK;
+  const { app, stay, draft } = talk;
+  const { before, after } = draft.input;
+  const shown = { shownThrough: seeThrough(stay), isDrafting: before + after !== "" };
+  await takeTurn(app, stay, { replay: sinceSeen(stay), ...turn, ...shown });
+  seeThrough(stay)(noticed);
+  const reopened = (await talk.isFirstMachineDue(stay.conversation)) && reopenedForMachines(app, stay);
+  if (!reopened) return ASK;
+  const text = draft.input.before + draft.input.after;
+  return { kind: "visit", visit: { ...reopened, ...(text && { draft: { text, isRunning: false } }) } };
+}
+
+async function act(talk: Talk, next: Next): Promise<Step> {
+  const { app, stay, draft } = talk;
+  const { terminal } = app;
+  switch (next.kind) {
+    case "left":
+      return LEFT;
+    case "compacted":
+      showCompaction(terminal, next.outcome);
+      return ASK;
+    case "asked":
+      return (await answerAskedAtPrompt(terminal, stay, draft)) === "left" ? LEFT : ASK;
+    case "woken":
+      return { kind: "turn", turn: { unfinished: "woken" }, noticed: next.noticed };
+    case "chosen":
+      return stepTo(await visitChosen(talk, next.chosen));
+    case "noted":
+      await showNoted(terminal, stay);
+      return ASK;
+    case "sent":
+      draft.input = emptyInput;
+      return send(talk, typedLine(next.text));
+    default:
+      return next satisfies never;
+  }
+}
+
+async function send(talk: Talk, typed: TypedLine): Promise<Step> {
+  const { app, stay } = talk;
+  switch (typed.kind) {
+    case "shell":
+      return { kind: "turn", turn: await runTyped(app, stay, typed.line) };
+    case "background":
+      await startInBackground(app, stay.present, typed.prompt);
+      return ASK;
+    case "setting":
+      await settingInChat(app, typed.setting, stay.model);
+      return ASK;
+    case "compact":
+      await compactInChat(app.terminal, stay, typed.instructions);
+      return ASK;
+    case "command":
+      return stepTo(await runCommand(talk, typed.command));
+    case "prompt":
+      return { kind: "turn", turn: { prompt: typed.prompt } };
+    default:
+      return typed satisfies never;
+  }
+}
+
+const stepTo = (visit: Visit | undefined): Step => (visit ? { kind: "visit", visit } : ASK);
+
+const seeThrough = (stay: Stay) => (entry: EntryId | undefined) => {
+  if (entry !== undefined && (stay.seen === undefined || entry > stay.seen)) stay.seen = entry;
+};
+
+async function showNoted(terminal: Terminal, stay: Stay) {
+  const { conversation } = stay;
+  const following = { conversation, terminal, replay: sinceSeen(stay), shownThrough: seeThrough(stay) };
+  await followTranscript(following, async () => {});
 }
 
 const sinceSeen = ({ seen }: Stay) => (seen === undefined ? undefined : ({ kind: "since", entry: seen } as const));

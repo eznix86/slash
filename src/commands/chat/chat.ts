@@ -9,7 +9,8 @@ import type { App } from "~/app.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import { modelKey } from "~/config/settings.ts";
 import type { Terminal } from "~/console/terminal.ts";
-import { describeFailure, Interrupted } from "~/support/interrupt.ts";
+import { sameSession } from "~/commands/chat/chat-switch.ts";
+import { sayFailure } from "~/commands/say-failure.ts";
 import type { Draft } from "~/tasks/protocol.ts";
 import { converse, type Opening } from "~/commands/chat/converse.ts";
 import { keepRunningProgram } from "~/updates/programs.ts";
@@ -35,22 +36,6 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
   if (app.program) keepRunningProgram(app.program, app.home.directory, app.program.version);
   await using _updates = checkInBackground(app);
 
-  async function leave(left: Stay | undefined, { isLastOne = false, keepsSchedules = false } = {}) {
-    if (!left) return;
-    if (isLastOne || left.present.kind === "here") {
-      const work = await left.conversation
-        .status()
-        .then(workIn)
-        .catch(() => NO_WORK);
-      const paused = keepsSchedules ? [] : work.schedules;
-      const stopped = await left.conversation.stopJobs("leave").catch(() => []);
-      if (paused.length > 0) await left.conversation.pauseSchedules().catch(() => {});
-      const behind = { jobs: stopped, schedules: paused };
-      if (hasWork(behind)) terminal.note(leftBehind(behind.jobs, behind.schedules));
-    }
-    await left.conversation[Symbol.asyncDispose]();
-  }
-
   try {
     for (;;) {
       let arrived: Stay;
@@ -65,7 +50,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
         continue;
       }
       if (back?.visit.kind === "back" && back.visit.stay.conversation !== arrived.conversation) {
-        await leave(back.visit.stay);
+        await leave(terminal, back.visit.stay);
       }
       stay = arrived;
       back = undefined;
@@ -82,7 +67,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
       const next = await converse(app, stay, unsent, printed);
       if (!next) return;
       back = { visit: wayBack(stay), folder: stay.present.place.cwd };
-      if (claim) await leave(stay, { keepsSchedules: next.kind === "session" && next.claim === claim });
+      if (claim) await leave(terminal, stay, { keepsSchedules: next.kind === "session" && next.claim === claim });
       stay = undefined;
       visit = next;
       unsent = {};
@@ -90,11 +75,27 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
   } finally {
     terminal.closeViews();
     keyboard?.[Symbol.dispose]();
-    await leave(stay, { isLastOne: true });
-    if (back?.visit.kind === "back") await leave(back.visit.stay);
+    await leave(terminal, stay, { isLastOne: true });
+    if (back?.visit.kind === "back") await leave(terminal, back.visit.stay);
     if (visit.kind === "session" && visit.claim !== held) await visit.claim[Symbol.asyncDispose]();
     await held?.[Symbol.asyncDispose]();
   }
+}
+
+async function leave(terminal: Terminal, left: Stay | undefined, { isLastOne = false, keepsSchedules = false } = {}) {
+  if (!left) return;
+  if (isLastOne || left.present.kind === "here") {
+    const work = await left.conversation
+      .status()
+      .then(workIn)
+      .catch(() => NO_WORK);
+    const paused = keepsSchedules ? [] : work.schedules;
+    const stopped = await left.conversation.stopJobs("leave").catch(() => []);
+    if (paused.length > 0) await left.conversation.pauseSchedules().catch(() => {});
+    const behind = { jobs: stopped, schedules: paused };
+    if (hasWork(behind)) terminal.note(leftBehind(behind.jobs, behind.schedules));
+  }
+  await left.conversation[Symbol.asyncDispose]();
 }
 
 function restoreDraft(terminal: Terminal, { text, isRunning }: Draft) {
@@ -128,13 +129,11 @@ function claimOf({ present }: Stay) {
 function wayBack(stay: Stay): Visit {
   const { present } = stay;
   if (present.kind === "hosted") return { kind: "back", stay: { ...stay, arrival: {}, schedules: "silent" } };
-  const { claim } = present;
-  const options = { ...present.options, session: { kind: "named", id: present.sessionId } as const };
   const { model, leftFinished, seen } = stay;
-  return { kind: "session", claim, options, model, shows: "nothing", seen, leftFinished };
+  return { ...sameSession(present), model, seen, leftFinished };
 }
 
 function returnTo(app: App, { folder }: Return, error: unknown) {
-  if (!(error instanceof Interrupted)) app.terminal.fail(describeFailure(error));
+  sayFailure(app.terminal, error);
   process.chdir(folder);
 }

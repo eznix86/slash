@@ -1,4 +1,5 @@
 import { settingNames } from "~/config/setting-table.ts";
+import { shellLineIn } from "~/support/user-command.ts";
 
 type Word = {
   aliases: readonly string[];
@@ -107,7 +108,7 @@ export type WordName = keyof typeof WORDS;
 type NamesOf<Kind> = { [Name in WordName]: (typeof WORDS)[Name] extends Kind ? Name : never }[WordName];
 export type FirstWord = NamesOf<{ position: "first" }>;
 export type AloneWord = NamesOf<{ position: "alone" }>;
-export type ChatWord = NamesOf<{ inChat: true }>;
+export type SlashCommand = NamesOf<{ inChat: true }>;
 
 export function wordNamed(text: string): WordName | undefined {
   const wanted = text.toLowerCase();
@@ -142,20 +143,20 @@ export function settingLineIn(message: string) {
   return isKnown ? settingWordsIn(words) : undefined;
 }
 
-export function chatWordIn(message: string): ChatWord | undefined {
+export function slashCommandIn(message: string): SlashCommand | undefined {
   const [, text = ""] = /^\/[ \t]*([a-z]+)$/i.exec(message.trim()) ?? [];
   const name = wordNamed(text);
-  return name !== undefined && WORDS[name].inChat ? (name as ChatWord) : undefined;
+  return name !== undefined && WORDS[name].inChat ? (name as SlashCommand) : undefined;
 }
 
 export function switchesIn(message: string) {
-  const name = chatWordIn(message);
+  const name = slashCommandIn(message);
   const word: Word | undefined = name && WORDS[name];
   return word?.switches === true;
 }
 
 export function isOwnLine(message: string) {
-  const isCommand = chatWordIn(message) !== undefined || settingLineIn(message) !== undefined;
+  const isCommand = slashCommandIn(message) !== undefined || settingLineIn(message) !== undefined;
   return isCommand || backgroundPromptIn(message) !== undefined || compactionIn(message) !== undefined;
 }
 
@@ -174,6 +175,28 @@ export function backgroundPromptIn(message: string) {
   return wordNamed(word) === "b" ? prompt : undefined;
 }
 
+export type TypedLine =
+  | { kind: "shell"; line: string }
+  | { kind: "background"; prompt: string }
+  | { kind: "setting"; setting: SettingWords }
+  | { kind: "compact"; instructions: string | undefined }
+  | { kind: "command"; command: Exclude<SlashCommand, "compact"> }
+  | { kind: "prompt"; prompt: string };
+
+export function typedLine(message: string): TypedLine {
+  const line = shellLineIn(message);
+  if (line !== undefined) return { kind: "shell", line };
+  const background = backgroundPromptIn(message);
+  if (background !== undefined) return { kind: "background", prompt: background };
+  const setting = settingLineIn(message);
+  if (setting) return { kind: "setting", setting };
+  const compaction = compactionIn(message);
+  if (compaction) return { kind: "compact", ...compaction };
+  const command = slashCommandIn(message);
+  if (command && command !== "compact") return { kind: "command", command };
+  return { kind: "prompt", prompt: message };
+}
+
 export function wordTable() {
   const words = names().map((name): Row => [
     spellings(name).join(", "),
@@ -189,7 +212,7 @@ export function wordTable() {
   ]);
 }
 
-export function chatWordTable() {
+export function slashCommandTable() {
   const words = names()
     .filter((name) => WORDS[name].inChat)
     .map((name): Row => [
