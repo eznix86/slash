@@ -4,10 +4,10 @@ import type { Current } from "~/agent/machines/current.ts";
 export type Stopper = "agent" | "user" | "leave" | "end";
 
 export type Ending =
-  | { kind: "exited"; code: number; leftProcesses?: boolean }
-  | { kind: "timedOut" }
+  | { kind: "exited"; code: number; leftProcesses?: boolean; fullOutput?: string }
+  | { kind: "timedOut"; fullOutput?: string }
   | { kind: "reported"; report: string }
-  | { kind: "failed"; reason: string }
+  | { kind: "failed"; reason: string; fullOutput?: string }
   | { kind: "stopped"; by: Stopper }
   | { kind: "interrupted" };
 

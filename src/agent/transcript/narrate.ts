@@ -185,7 +185,15 @@ export function narrate(start: ConversationView, terminal: Surface, options: Nar
         announcedRetry = generation.retry.at;
         terminal.warn(`Retrying after: ${generation.retry.error}`);
       }
-      terminal.showQueued(queuedInputs(readDoc(view, InboxDoc)).map(({ text }) => text));
+      const isMovable = tools.some(
+        ({ callId, name, status }) => name === "bash" && status === "running" && calls.get(callId)?.background !== true,
+      );
+      terminal.showQueued(
+        queuedInputs(readDoc(view, InboxDoc)).map(({ text, mode }) => ({
+          text,
+          sendsNow: isMovable && mode === "steer",
+        })),
+      );
       if (run) terminal.working(readStatus(view));
       else terminal.idle();
     },

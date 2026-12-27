@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { defineTool, type ToolExecutionApi, wrapTool } from "@earendil-works/pi-durable";
 import { createBashTool } from "@earendil-works/pi-durable/tools";
 import { bool, num, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
+import type { Adopt, FrontCommands } from "~/agent/jobs/front-commands.ts";
 import { said } from "~/agent/said.ts";
 
 export const MOST_COMMANDS = 10;
@@ -42,14 +43,19 @@ export type Controls = {
 
 type BashArgs = { command: string; timeout?: number; background?: boolean; endless?: boolean; machine?: string };
 
-export function backgroundBash(start: Controls["start"]) {
+type BashOptions = { start: Controls["start"]; adopt: Adopt; front: FrontCommands };
+
+export function backgroundBash({ start, adopt, front }: BashOptions) {
   return wrapTool(createBashTool(), (base) => ({
     ...base,
     description: `${base.description} ${WHEN}`,
     parameters,
     async execute(args: BashArgs, api, context) {
-      if (!args.background) return base.execute(args, api, context);
       const { command, timeout, endless = false, machine } = args;
+      if (!args.background) {
+        const execute = (watched: typeof api) => base.execute(args, watched, context);
+        return front.run({ command: { command, timeout, machine }, api, context, execute, adopt });
+      }
       const id = await start({ command, timeout, isEndless: endless, machine }, api, context);
       const text = `Started in the background as command ${id}. You get a message when it ends.`;
       return { ...said(text), structuredOutput: { output: text, truncated: false, exitCode: 0 } };

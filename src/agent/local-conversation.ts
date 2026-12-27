@@ -138,6 +138,13 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
     },
     lastExchange: () => lastExchange(agent, context),
     status: (after) => jobs.status(after, context),
+    async moveCommands() {
+      const inbox = await harness.snapshot(InboxDoc, root.id, context);
+      const isSteered = queuedInputs(inbox).some(({ mode }) => mode === "steer");
+      if (!isSteered) return "nothingQueued";
+      const calls = (await harness.snapshot(LiveDoc, root.id, context))?.tools ?? [];
+      return jobs.moveForeground(calls.filter((call) => call.status !== "done").length);
+    },
     jobOutput: async (job) => terminals.screenOf(job) ?? jobs.output(job, context),
     async stopJobs(by, job) {
       const stopped = await jobs.stop(by, (one) => job === undefined || one.id === job, context);

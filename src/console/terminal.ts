@@ -59,7 +59,11 @@ export function createTerminal() {
     keepsStatus: () => steering.isShown() || questionPanel.isShown() || bar(size().columns) !== undefined,
     isLive,
   });
-  const steering = createSteering({ palette, repaint: () => screen.paint() });
+  const steering = createSteering({
+    palette,
+    repaint: () => screen.paint(),
+    isTypingAhead: () => keyboard.isTypingAhead(),
+  });
   const questionPanel = createQuestionPanel({
     palette,
     repaint() {
@@ -134,10 +138,15 @@ export function createTerminal() {
   const keyboard = createKeyboard((escape) => void output.write(escape), {
     sendAway: () => sendAway?.(steering.draft()),
     pressed: () => hint.show(undefined),
+    typedAhead: () => screen.paint(),
     steer(key, isTypingAhead) {
       const isIdle = !questionPanel.isShown() && !steering.isDrafting() && !isTypingAhead;
       if (key.name === "down" && isIdle && openWork()) return true;
-      if (key.name !== "escape" || !stopWaiting) return questionPanel.press(key) || steering.press(key, isTypingAhead);
+      const isForThePanel = questionPanel.isShown() && !steering.isDrafting();
+      const isSendingNow = key.name === "enter" || key.name === "sendNow";
+      if (key.name !== "escape" || !stopWaiting) {
+        return questionPanel.press(key) || (!(isForThePanel && isSendingNow) && steering.press(key, isTypingAhead));
+      }
       stopWaiting();
       return true;
     },

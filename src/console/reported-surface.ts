@@ -1,3 +1,4 @@
+import type { Queued } from "~/console/steering.ts";
 import type { AgentProgress } from "~/console/components/agent-progress.ts";
 import type { Output } from "~/console/components/command-output.ts";
 import type { ActivityStatus } from "~/console/components/activity.ts";
@@ -20,7 +21,7 @@ export function reportedSurface(report: Report, beforeText: () => void) {
       beforeText();
       report.aside(clean(lines.join("\n")));
     },
-    showQueued: (_texts: string[]) => {},
+    showQueued: (_messages: Queued[]) => {},
     replayRan: (ran: Ran) => report.tool(ranCall(ran)),
     tool: (call: ToolCall) => report.tool(withShortPath(call)),
     toolProgress: (id: string, progress: AgentProgress) => report.toolProgress(id, withShortActivity(progress)),

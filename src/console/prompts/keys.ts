@@ -3,6 +3,7 @@ export type Key =
   | {
       name:
         | "enter"
+        | "sendNow"
         | "tab"
         | "endOfInput"
         | "toggleDetails"
@@ -69,6 +70,8 @@ const SEQUENCES: Record<string, Named> = {
   "116;5u": "cycleThinking",
   "98;5u": "background",
   "99;5u": "cancel",
+  "13;5u": "sendNow",
+  "27;5;13~": "sendNow",
 };
 
 const ALT: Record<string, Named> = {

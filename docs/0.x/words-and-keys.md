@@ -4,17 +4,18 @@ Words you can type after `/` are on [Command line](./command-line#words). Words 
 
 ## During a run
 
-| Key      | Effect                                                        |
-| -------- | ------------------------------------------------------------- |
-| `/`      | [write to the agent](./working#steer-a-run)                   |
-| `!`      | [run your own command](./your-commands#while-the-agent-works) |
-| Ctrl+O   | show or hide [details](./working#details)                     |
-| Ctrl+T   | next [thinking level](./models#thinking)                      |
-| Ctrl+B   | send the run to the [background](./background-runs)           |
-| ↓        | open the [list of work](./background-work#the-activity-bar)   |
-| Ctrl+C   | stop                                                          |
-| Ctrl+Z   | stop the screen only. `fg` brings it back                     |
-| `Ctrl+\` | works as usual                                                |
+| Key      | Effect                                                            |
+| -------- | ----------------------------------------------------------------- |
+| `/`      | [write to the agent](./working#steer-a-run)                       |
+| Enter    | [send a queued message now](./background-work#send-a-message-now) |
+| `!`      | [run your own command](./your-commands#while-the-agent-works)     |
+| Ctrl+O   | show or hide [details](./working#details)                         |
+| Ctrl+T   | next [thinking level](./models#thinking)                          |
+| Ctrl+B   | send the run to the [background](./background-runs)               |
+| ↓        | open the [list of work](./background-work#the-activity-bar)       |
+| Ctrl+C   | stop                                                              |
+| Ctrl+Z   | stop the screen only. `fg` brings it back                         |
+| `Ctrl+\` | works as usual                                                    |
 
 In a single run, other keys are ignored.
 

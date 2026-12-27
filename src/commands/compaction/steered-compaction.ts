@@ -18,12 +18,12 @@ export function compactingWhenAsked(terminal: Terminal, conversation: Conversati
   return {
     terminal: {
       ...terminal,
-      openSteering: (send) =>
+      openSteering: (send, sendNow) =>
         terminal.openSteering((text, mode) => {
           const request = steeredCompaction(text);
           if (request) compact(request.instructions);
           else send(text, mode);
-        }),
+        }, sendNow),
     } satisfies Terminal as Terminal,
     shown: async () => void (await Promise.all(asked)),
   };

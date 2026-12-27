@@ -11,33 +11,39 @@ const HELP = "enter send · tab send after the answer · esc close";
 const SHELL_HELP = "enter run · esc close";
 const QUEUED = " · queued";
 const RUNNING = " · running";
+const SENDS_NOW = `${QUEUED} · enter again sends it now`;
+const LEAST_SHOWN_TEXT = 16;
 
 export type SendMode = "steer" | "followUp";
 
 export type Send = (text: string, mode: SendMode) => void;
 
+export type Queued = { text: string; sendsNow: boolean };
+
+type To = { send: Send; sendNow: () => void };
+
 type State =
   | { kind: "off" }
-  | { kind: "ready"; send: Send }
-  | { kind: "drafting"; send: Send; input: Input; closed: PromiseWithResolvers<void> };
+  | { kind: "ready"; to: To }
+  | { kind: "drafting"; to: To; input: Input; closed: PromiseWithResolvers<void> };
 
-export type SteeringOptions = { palette: Palette; repaint: () => void };
+export type SteeringOptions = { palette: Palette; repaint: () => void; isTypingAhead: () => boolean };
 
-export function createSteering({ palette, repaint }: SteeringOptions) {
+export function createSteering({ palette, repaint, isTypingAhead }: SteeringOptions) {
   let state: State = { kind: "off" };
-  let queued: string[] = [];
+  let queued: Queued[] = [];
   let beside: string[] = [];
   let runs = 0;
   let unsent = "";
   let kept: string | undefined;
 
-  function drafting(send: Send, text: string): State {
-    return { kind: "drafting", send, input: { before: text, after: "" }, closed: Promise.withResolvers() };
+  function drafting(to: To, text: string): State {
+    return { kind: "drafting", to, input: { before: text, after: "" }, closed: Promise.withResolvers() };
   }
 
-  function shut(next: Send | undefined) {
+  function shut(next: To | undefined) {
     const last = state;
-    state = next ? { kind: "ready", send: next } : { kind: "off" };
+    state = next ? { kind: "ready", to: next } : { kind: "off" };
     if (last.kind === "drafting") last.closed.resolve();
     repaint();
   }
@@ -48,13 +54,15 @@ export function createSteering({ palette, repaint }: SteeringOptions) {
         return false;
       case "escape":
       case "endOfInput":
-        shut(open.send);
+        shut(open.to);
         return true;
       case "enter":
-      case "tab": {
+      case "tab":
+      case "sendNow": {
         const text = sendable(open.input.before + open.input.after);
-        if (text) open.send(text, key.name === "tab" ? "followUp" : "steer");
-        shut(open.send);
+        if (text) open.to.send(text, key.name === "tab" ? "followUp" : "steer");
+        if (key.name === "sendNow" && shellLineIn(text) === undefined) open.to.sendNow();
+        shut(open.to);
         return true;
       }
       default:
@@ -70,8 +78,9 @@ export function createSteering({ palette, repaint }: SteeringOptions) {
   }
 
   return {
-    accept(send: Send) {
-      state = kept === undefined ? { kind: "ready", send } : drafting(send, kept);
+    accept(send: Send, sendNow: () => void) {
+      const to = { send, sendNow };
+      state = kept === undefined ? { kind: "ready", to } : drafting(to, kept);
       kept = undefined;
       unsent = "";
       repaint();
@@ -82,8 +91,12 @@ export function createSteering({ palette, repaint }: SteeringOptions) {
     press(key: Key, isTypingAhead: boolean) {
       if (state.kind === "drafting") return draft(key, state);
       if (state.kind === "off" || isTypingAhead) return false;
+      if (key.name === "enter" || key.name === "sendNow") {
+        state.to.sendNow();
+        return true;
+      }
       if (key.name !== "text" || key.isPasted || !/^[/!]/.test(key.text)) return false;
-      state = drafting(state.send, key.text.replace(/^\//, ""));
+      state = drafting(state.to, key.text.replace(/^\//, ""));
       repaint();
       return true;
     },
@@ -99,14 +112,14 @@ export function createSteering({ palette, repaint }: SteeringOptions) {
     },
     draftClosed: () => (state.kind === "drafting" ? state.closed.promise : Promise.resolve()),
     hint: () => (state.kind === "ready" && runs === 1 ? "/ steer · ! run" : undefined),
-    showQueued(texts: string[]) {
-      queued = texts;
+    showQueued(messages: Queued[]) {
+      queued = messages;
     },
     taken(text: string) {
-      const at = queued.indexOf(text);
+      const at = queued.findIndex((one) => one.text === text);
       if (at >= 0) queued = queued.toSpliced(at, 1);
     },
-    isQueued: (text: string) => queued.includes(text),
+    isQueued: (text: string) => queued.some((one) => one.text === text),
     showBeside(commands: string[]) {
       beside = commands;
       repaint();
@@ -120,7 +133,11 @@ export function createSteering({ palette, repaint }: SteeringOptions) {
       const marked = (text: string, mark: string) => palette.dim(`${cut(text, columns - mark.length)}${mark}`);
       const listed = [
         ...beside.map((command) => marked(asTyped(flatten(command)), RUNNING)),
-        ...queued.map((text) => marked(`› ${text}`, QUEUED)),
+        ...queued.map(({ text, sendsNow }) => {
+          const shown = `› ${flatten(text)}`;
+          const isRoomy = columns - SENDS_NOW.length >= Math.min(shown.length, LEAST_SHOWN_TEXT);
+          return marked(shown, sendsNow && !input && !isTypingAhead() && isRoomy ? SENDS_NOW : QUEUED);
+        }),
       ];
       const waiting = listed.slice(Math.max(0, listed.length - room));
       if (!input) return waiting;

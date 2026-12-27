@@ -4,6 +4,7 @@ import type { ConversationView, EntryId, SubmissionId } from "@earendil-works/pi
 import type { CompactionOutcome, CompactionRequest } from "~/agent/compaction-outcome.ts";
 import type { CompactionSize } from "~/agent/context-size.ts";
 import type { ConversationStatus, JobInfo } from "~/agent/jobs/status.ts";
+import type { Moved } from "~/agent/jobs/front-commands.ts";
 import type { Stopper } from "~/agent/jobs/jobs.ts";
 import type { SubagentInfo, SubagentSteps } from "~/agent/subagents/running.ts";
 import type { VisitFrame, VisitStep } from "~/agent/terminals/visit.ts";
@@ -49,6 +50,7 @@ export type Conversation = AsyncDisposable & {
   submit(message: Message): Promise<MessageId>;
   settled(id: MessageId): Promise<Settlement>;
   queued(): Promise<QueuedMessage[]>;
+  moveCommands(): Promise<Moved>;
   watch(of?: number): Promise<ViewWatch>;
   subagents(): Promise<SubagentInfo[]>;
   subagentSteps(): Promise<SubagentSteps[]>;
