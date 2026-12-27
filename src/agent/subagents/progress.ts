@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Cursor } from "@earendil-works/pi-durable";
 import { type Conversation, type EntryId, type EntryRecord, LiveDoc, type LiveState } from "@earendil-works/pi-durable";
+import { toolCallsOf } from "~/agent/transcript/entries.ts";
 import { readDoc } from "~/agent/view-docs.ts";
 import type { AgentActivity } from "~/console/components/agent-progress.ts";
 import { onMachine } from "~/console/components/tool-words.ts";
@@ -11,11 +12,7 @@ export type Steps = { steps: number; activity?: AgentActivity };
 
 function addCalls(calls: Map<string, Call>, entries: readonly EntryRecord[]) {
   for (const entry of entries) {
-    const message = entry.model?.[0];
-    if (message?.role !== "assistant" || message.stopReason === "error" || message.stopReason === "aborted") continue;
-    for (const block of message.content) {
-      if (block.type === "toolCall") calls.set(block.id, { name: block.name, args: block.arguments });
-    }
+    for (const { id, name, arguments: args } of toolCallsOf(entry)) calls.set(id, { name, args });
   }
 }
 

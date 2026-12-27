@@ -3,16 +3,19 @@ import {
   type ConversationId,
   defineTask,
   type EntryId,
+  type EntryRecord,
   type TaskId,
   type TaskRuntime,
+  type ToolExecutionApi,
   type Tx,
 } from "@earendil-works/pi-durable";
 import { abortJob, endThenGather, tell, type TellPhase } from "~/agent/jobs/job-phases.ts";
-import { type Ending, jobsOf } from "~/agent/jobs/jobs.ts";
+import { type Ending, jobsOf, titled } from "~/agent/jobs/jobs.ts";
+import { CurrentMachineDoc } from "~/agent/machines/current.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
-import { limitReport } from "~/agent/subagents/report.ts";
+import { reportFrom } from "~/agent/subagents/report.ts";
 import { messageOf } from "~/support/message-of.ts";
-import { textOf } from "~/support/message-text.ts";
+import type { AgentProgress } from "~/console/components/agent-progress.ts";
 
 type Input = { job: number; task: string };
 
@@ -40,29 +43,24 @@ export function agentJob(logs: JobLogs, takeSlot: AgentSlots) {
     if (!conversation) throw new Error("its conversation is gone");
     const request = { type: "input", content: input.task, requestId: `job:${runtime.taskId}` } as const;
     const settled = await (await conversation.submit(request, context)).wait(context);
-    if (settled.status === "unanswered") {
-      const detail = typeof settled.detail === "string" ? `: ${settled.detail}` : "";
-      throw new Error(`${settled.reason}${detail}`);
-    }
-    if (settled.status !== "done" || settled.type !== "input") throw new Error("it ended without a report");
-    const answer = await answerIn(child!, settled.answer, runtime, context);
-    if (!answer) throw new Error("it ended without a report");
-    return limitReport(answer);
+    const report = await reportFrom(settled, (answer) => entryAt(child!, answer, runtime, context));
+    if (report.kind === "failed") throw new Error(report.reason);
+    return report.text;
   }
 
-  async function answerIn(
+  async function entryAt(
     child: ConversationId,
     answer: EntryId,
     runtime: TaskRuntime<Input, Phase, null, object>,
     context: Context,
   ) {
-    let text = "";
+    let found: EntryRecord | undefined;
     await runtime.commit(async (tx) => {
       const only = { conversationId: child, minEntryId: answer, maxEntryId: answer };
-      text = textOf((await tx.scanEntries(only, 1)).items[0]?.model?.[0]).trim();
+      found = (await tx.scanEntries(only, 1)).items[0];
       return undefined;
     }, context);
-    return text;
+    return found;
   }
 
   return defineTask<Input, Phase, null>({
@@ -89,4 +87,32 @@ export function agentJob(logs: JobLogs, takeSlot: AgentSlots) {
     },
     abort: (task, runtime, context) => abortJob(task.input.job, logs, runtime, context),
   });
+}
+
+export function agentStarts(agent: ReturnType<typeof agentJob>) {
+  return async function startAgent(
+    { title, task: text }: { title: string; task: string },
+    configureChild: (tx: Tx, child: ConversationId) => Promise<void>,
+    api: ToolExecutionApi<never> | ToolExecutionApi<AgentProgress>,
+    context: Context,
+  ) {
+    return api.commit(async (tx) => {
+      const doc = await jobsOf(tx, api.conversationId);
+      const known = doc.jobs.find((job) => job.kind === "agent" && job.call === api.taskId);
+      if (known) return known.id;
+      const id = doc.next++;
+      const task = await tx.createTask(
+        agent,
+        { job: id, task: text },
+        { ownership: { kind: "conversation" }, background: true },
+      );
+      const child = await tx.createConversation({ ownership: { kind: "task", taskId: task } });
+      await configureChild(tx, child.id);
+      const state = { kind: "running" } as const;
+      const listed = { kind: "agent", id, task, call: api.taskId, title: titled(title) } as const;
+      const there = (await tx.doc(CurrentMachineDoc, child.id)).machine;
+      doc.jobs.push({ ...listed, startedAt: api.now(), state, ...(there && { machine: { ...there } }) });
+      return id;
+    }, context);
+  };
 }

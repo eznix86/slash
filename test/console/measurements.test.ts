@@ -1,5 +1,7 @@
-import { expect, test } from "bun:test";
-import { formatDuration, formatMeasurements } from "~/console/measurements.ts";
+import { expect, spyOn, test } from "bun:test";
+import { createAnnouncements } from "~/console/announcements.ts";
+import { type ClosingFigures, formatDuration, formatMeasurements, type TimedBy } from "~/console/measurements.ts";
+import type { Report } from "~/console/report.ts";
 
 test.each([
   [0.85, "850ms"],
@@ -75,4 +77,40 @@ test.each([
   [1204.5, "$1,204.50"],
 ])("a cost of %d is written %s", (cost, text) => {
   expect(formatMeasurements(measured, { cost })).toBe(`${BASE} · ${text}`);
+});
+
+const HOST = { seconds: 4, peakBytes: 15 * 1024 * 1024, cpuSeconds: 50 };
+
+function closingLine(figures: ClosingFigures, meter: { since?: typeof HOST; timedBy: TimedBy | undefined }) {
+  const lines: string[] = [];
+  const report = { measurements: (line: string) => void lines.push(line) } as unknown as Report;
+  using _uptime = spyOn(process, "uptime").mockReturnValue(160);
+  createAnnouncements({ report, rest() {}, showAllText() {} }).measurements(figures, meter);
+  return lines.join("\n");
+}
+
+const sixtySecondsIn = { seconds: 60, peakBytes: 0, cpuSeconds: 0 };
+
+test("a screen-timed line has the seconds of this process and the memory and CPU of the host", () => {
+  const line = closingLine({ measured: HOST }, { since: sixtySecondsIn, timedBy: "screen" });
+
+  expect(line).toBe("1m 40s · 15 MB · 50% CPU");
+});
+
+test("a screen-timed line without a start counts from the start of this process", () => {
+  const line = closingLine({ measured: HOST }, { timedBy: "screen" });
+
+  expect(line).toBe("2m 40s · 15 MB · 31% CPU");
+});
+
+test("a host-timed line keeps the seconds, memory and CPU of the host", () => {
+  const line = closingLine({ measured: { ...HOST, seconds: 200 } }, { since: sixtySecondsIn, timedBy: "host" });
+
+  expect(line).toBe("3m 20s · 15 MB · 25% CPU");
+});
+
+test("a line without figures from a host measures this process", () => {
+  const line = closingLine({}, { since: sixtySecondsIn, timedBy: undefined });
+
+  expect(line).toStartWith("1m 40s · ");
 });

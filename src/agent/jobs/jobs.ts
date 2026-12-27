@@ -1,5 +1,12 @@
 import { defineDoc, type TaskId, type Tx, type ConversationId, type SubmissionId } from "@earendil-works/pi-durable";
 import type { Current } from "~/agent/machines/current.ts";
+import { clean } from "~/console/rendering/clean.ts";
+import { cut } from "~/console/rendering/cut.ts";
+import { flatten } from "~/console/rendering/one-line.ts";
+
+const LONGEST_TITLE = 60;
+
+export const titled = (text: string) => cut(flatten(clean(text)), LONGEST_TITLE);
 
 export type Stopper = "agent" | "user" | "leave" | "end";
 

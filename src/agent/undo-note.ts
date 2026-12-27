@@ -1,5 +1,6 @@
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
+import { userWrite } from "~/agent/user-write.ts";
 import type { Note } from "~/undo/history.ts";
 import { takeNotes } from "~/undo/notes.ts";
 
@@ -8,8 +9,7 @@ const MOST_NAMES = 20;
 
 export async function noteUndone(conversation: Conversation, store: string, session: string) {
   for (const note of await takeNotes(store, session)) {
-    const message = { role: "user" as const, content: noteText(note), timestamp: Date.now() };
-    await conversation.submit({ type: "write", entry: { kind: KIND, model: [message] } }, context);
+    await conversation.submit(userWrite({ kind: KIND }, noteText(note)), context);
   }
 }
 

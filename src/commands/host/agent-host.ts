@@ -69,6 +69,13 @@ export async function agentHost(options: AppOptions, socket: string) {
     return run;
   }
 
+  function stayOn() {
+    screen.stayed();
+    if (screen.isTaken()) return;
+    if (run.task() === undefined) life.end("abandoned");
+    else lookAfter();
+  }
+
   async function answer(request: Request, update: (body: unknown) => Promise<void>, peer: Peer) {
     if (life.isEnding() && REFUSED_WHILE_ENDING.includes(request.kind)) {
       const task = run.task();
@@ -100,11 +107,7 @@ export async function agentHost(options: AppOptions, socket: string) {
           if (!screen.isTaken()) lookAfter();
           return { ...became, title: run.title(became.task), notifies: await run.notifies() };
         } catch (error) {
-          screen.stayed();
-          if (!screen.isTaken()) {
-            if (run.task() === undefined) life.end("abandoned");
-            else lookAfter();
-          }
+          stayOn();
           throw error;
         }
       }

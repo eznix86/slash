@@ -1,4 +1,4 @@
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -79,10 +79,10 @@ export function undoPrompt(pages: UndoPages, palette: Palette, rows: () => numbe
       const last = Math.max(0, (page()?.rows.length ?? 0) - most());
       first = Math.max(0, Math.min(last, first + (key.name === "up" ? -1 : 1)));
     }
-    if (key.name === "text" && !key.isPasted && key.text === "o" && offersOlder()) {
+    if (typed(key) === "o" && offersOlder()) {
       return { answer: { kind: "older" } as const };
     }
-    if (key.name === "text" && !key.isPasted) for (const letter of key.text) pressLetter(letter);
+    for (const letter of typed(key) ?? "") pressLetter(letter);
     if (key.name === "enter" && (readyCount() > 0 || page()?.passes === true)) {
       return { answer: { kind: "apply", page: shown, includesChanged } as const };
     }

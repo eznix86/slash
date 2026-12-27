@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { until } from "~test/support/background.ts";
 import { folderName } from "~/sessions/folder.ts";
-import { bash, createJobsProject, endStarted, type Project } from "~test/support/jobs.ts";
+import { bash, createJobsProject, endStarted, heardIn, type Project } from "~test/support/jobs.ts";
 import { DAY, passTime, promptsHeard, schedule, withClock } from "~test/support/schedules.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 import { shown } from "~test/support/open-task.ts";
@@ -46,6 +46,7 @@ test("a working chat gets the message at its next step", async () => {
   const env = withClock(project, create());
   const run = chat({ ...env, HOLD_ANSWER: "1", JOB_CONTROL: "off" });
   await shown(run, /Scheduled check the build/);
+  await until(() => (heardIn(project).length === 2 ? true : undefined));
   await passTime(project, DAY);
   await shown(run, /● check the build · scheduled|Working|Thinking/);
   await Bun.sleep(300);

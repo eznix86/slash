@@ -1,6 +1,7 @@
 import { dollars } from "~/console/measurements.ts";
 import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
+import { step } from "~/console/prompts/list.ts";
 import { draftText } from "~/console/prompts/message.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
@@ -106,11 +107,10 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
       } else shown.state = { kind: "reason", input: edited(state.input, key) };
       return true;
     }
-    if (key.name !== "text" || key.isPasted) return false;
-    const typed = key.text.toLowerCase();
-    if (typed === "y") reply(question, { kind: "once" });
-    else if (typed === "a" && question.covers !== undefined) reply(question, { kind: "always" });
-    else if (typed === "n") shown.state = { kind: "reason", input: emptyInput };
+    const letter = typed(key)?.toLowerCase();
+    if (letter === "y") reply(question, { kind: "once" });
+    else if (letter === "a" && question.covers !== undefined) reply(question, { kind: "always" });
+    else if (letter === "n") shown.state = { kind: "reason", input: emptyInput };
     else return false;
     return true;
   }
@@ -131,7 +131,7 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     const { selected, marked } = state;
     const count = choices.length + 1;
     if (key.name === "up" || key.name === "down") {
-      shown.state = { ...state, selected: (selected + (key.name === "up" ? -1 : 1) + count) % count };
+      shown.state = { ...state, selected: step(selected, key.name === "up" ? -1 : 1, count) };
     } else if (key.name === "escape") reply(question, { kind: "dismissed" });
     else if (key.name === "text" && key.text === " " && several && selected < choices.length) {
       if (!marked.delete(selected)) marked.add(selected);
@@ -147,10 +147,9 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
   }
 
   function goOn(question: Question, key: Key) {
-    if (key.name !== "text" || key.isPasted) return false;
-    const typed = key.text.toLowerCase();
-    if (typed === "y") reply(question, { kind: "goOn" });
-    else if (typed === "n") reply(question, { kind: "stop" });
+    const letter = typed(key)?.toLowerCase();
+    if (letter === "y") reply(question, { kind: "goOn" });
+    else if (letter === "n") reply(question, { kind: "stop" });
     else return false;
     return true;
   }

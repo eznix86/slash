@@ -2,6 +2,7 @@ import type { ConversationHandle, SubmissionDraft, Tx } from "@earendil-works/pi
 import { type Ending, forgetOld, type Job, jobsOf } from "~/agent/jobs/jobs.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { TurnPlace } from "~/agent/machines/current.ts";
+import { userWrite } from "~/agent/user-write.ts";
 import { elapsed } from "~/console/measurements.ts";
 
 export const WAKING_NOTICE = "slash.notice";
@@ -32,11 +33,7 @@ export function wakingNotice(notice: Notice) {
 }
 
 export function quietNotice(notice: Notice, kind = QUIET_NOTICE) {
-  const message = { role: "user" as const, content: contentOf(notice), timestamp: Date.now() };
-  return {
-    type: "write",
-    entry: { kind, data: dataOf(notice), model: [message] },
-  } satisfies SubmissionDraft;
+  return userWrite({ kind, data: dataOf(notice) }, contentOf(notice));
 }
 
 export function noticeLines(entry: { kind: string; data?: unknown }) {

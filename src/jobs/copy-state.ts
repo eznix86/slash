@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { ignoredFiles, type Signatures, signaturesUnder } from "~/jobs/ignored-files.ts";
 import { userGit } from "~/jobs/user-git.ts";
-import type { Repository } from "~/undo/repository.ts";
+import { listed, type Repository } from "~/undo/repository.ts";
 import { type Limits, type Snapshot, takeSnapshot } from "~/undo/snapshot.ts";
 
 const LIMITS: Limits = { files: 200_000, milliseconds: 120_000 };
@@ -13,12 +13,10 @@ export type Snapshooting = { repository: Repository; store: string; copy: string
 
 async function trackedThoughIgnored(copy: string) {
   if (!existsSync(join(copy, ".git"))) return [];
-  const listed = await userGit(copy, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"]);
-  if (listed.code !== 0) throw new Error(`git ls-files failed: ${listed.complaint}`);
-  return listed.output.split("\0").filter(Boolean);
+  const found = await userGit(copy, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"]);
+  if (found.code !== 0) throw new Error(`git ls-files failed: ${found.complaint}`);
+  return listed(found.output);
 }
-
-const listed = (output: string) => output.split("\0").filter(Boolean);
 
 async function contentSignatures(folder: string, paths: string[]) {
   const signatures: string[] = [];

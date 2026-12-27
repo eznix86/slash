@@ -61,7 +61,7 @@ async function chat({ shows, messages, entries, more = {} }: Chat) {
   const claim = {
     place: { kind: "folder", cwd: directory, sessions },
     session: { id: "1", path: join(sessions, "1"), becomesCurrent: false },
-    prepare: async () => async () => ({
+    open: async () => ({
       kind: "local",
       conversation: {
         hasUnfinishedRun: false,

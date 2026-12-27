@@ -1,8 +1,11 @@
-import { defineTask } from "@earendil-works/pi-durable";
+import type { Context } from "@earendil-works/chord/context";
+import { defineTask, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { abortJob, endThenGather, tell, type TellPhase } from "~/agent/jobs/job-phases.ts";
 import { existsSync } from "node:fs";
-import type { FrontCommands } from "~/agent/jobs/front-commands.ts";
-import type { Ending } from "~/agent/jobs/jobs.ts";
+import type { FrontCommands, Started } from "~/agent/jobs/front-commands.ts";
+import { type Ending, jobsOf, titled } from "~/agent/jobs/jobs.ts";
+import { MOST_COMMANDS, type StartCommand } from "~/agent/jobs/tools.ts";
+import { ASKED_FOR } from "~/agent/questions/on-machine.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import { STRAYS } from "~/machines/scripts.ts";
@@ -108,4 +111,60 @@ export function commandJob(logs: JobLogs, { machines, working, front }: Options)
       await abortJob(task.input.job, logs, runtime, context);
     },
   });
+}
+
+export function commandStarts(command: ReturnType<typeof commandJob>) {
+  async function listCommand(
+    { command: line, timeout, isEndless, machine }: StartCommand,
+    how: { adopted?: true; hold?: (job: number) => void; startedAt?: number },
+    api: ToolExecutionApi,
+    context: Context,
+  ) {
+    const entry = machine === undefined ? undefined : await api.memo<Machine>(ASKED_FOR, context);
+    return api.commit(async (tx) => {
+      const doc = await jobsOf(tx, api.conversationId);
+      const busy = doc.jobs.filter((job) => job.kind === "command" && job.state.kind === "running");
+      if (busy.length >= MOST_COMMANDS) return undefined;
+      const id = doc.next++;
+      how.hold?.(id);
+      const task = await tx.createTask(
+        command,
+        {
+          job: id,
+          command: line,
+          isEndless,
+          ...(how.adopted && { adopted: how.adopted }),
+          ...(timeout === undefined ? {} : { timeout }),
+          ...(machine === undefined ? {} : { machine }),
+          ...(entry === undefined ? {} : { entry }),
+        },
+        { ownership: { kind: "conversation" }, background: true, abandonOnRestart: true },
+      );
+      const title = titled(machine === undefined ? line : `${machine} · ${line}`);
+      const state = { kind: "running" } as const;
+      const ran = machine === undefined ? {} : { machine: { name: machine, host: entry?.host ?? "" } };
+      const listed = { kind: "command", id, task, title, command: line, isEndless } as const;
+      doc.jobs.push({ ...listed, startedAt: how.startedAt ?? api.now(), state, ...ran });
+      return id;
+    }, context);
+  }
+
+  return {
+    async startCommand(wanted: StartCommand, api: ToolExecutionApi, context: Context) {
+      const id = await listCommand(wanted, {}, api, context);
+      if (id === undefined) {
+        throw new Error(`${MOST_COMMANDS} commands already run in the background. Stop one first.`);
+      }
+      return id;
+    },
+
+    adoptCommand(
+      { startedAt, ...front }: Started,
+      hold: (job: number) => void,
+      api: ToolExecutionApi,
+      context: Context,
+    ) {
+      return listCommand({ ...front, isEndless: false }, { adopted: true, hold, startedAt }, api, context);
+    },
+  };
 }

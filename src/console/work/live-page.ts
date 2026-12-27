@@ -1,3 +1,4 @@
+import { typed } from "~/console/prompts/keys.ts";
 import { createPressAgain } from "~/console/prompts/press-again.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -51,7 +52,7 @@ export function livePage(source: LiveSource, palette: Palette): Page {
     },
     press(key) {
       marks.hold();
-      if (key.name === "text" && !key.isPasted && key.text === "x" && !source.isEnded()) {
+      if (typed(key) === "x" && !source.isEnded()) {
         marks.press("stop", () => {
           source.stop();
           controls?.repaint();

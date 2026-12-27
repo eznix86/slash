@@ -1,11 +1,10 @@
 import type { Context } from "@earendil-works/chord/context";
-import { type Conversation, defineExtension, type Harness, type TaskId } from "@earendil-works/pi-durable";
-import { agentJob, type AgentSlots, childOf } from "~/agent/jobs/agent-job.ts";
-import { commandJob, type Working } from "~/agent/jobs/command-job.ts";
+import { defineExtension, type TaskId } from "@earendil-works/pi-durable";
+import { agentJob, type AgentSlots, agentStarts, childOf } from "~/agent/jobs/agent-job.ts";
+import { commandJob, commandStarts, type Working } from "~/agent/jobs/command-job.ts";
 import { conversationStatus } from "~/agent/jobs/conversation-status.ts";
 import { frontCommands } from "~/agent/jobs/front-commands.ts";
 import { jobEndings } from "~/agent/jobs/job-endings.ts";
-import { jobStarts } from "~/agent/jobs/job-starts.ts";
 import { isPending, type Job, JobsDoc, jobsOf } from "~/agent/jobs/jobs.ts";
 import { jobLogs } from "~/agent/jobs/logs.ts";
 import { ageOf, outcomeOf, tellEndings } from "~/agent/jobs/notices.ts";
@@ -16,14 +15,13 @@ import { backgroundBash, backgroundTool } from "~/agent/jobs/tools.ts";
 import { countSteps } from "~/agent/subagents/progress.ts";
 import { createSlots } from "~/agent/subagents/slots.ts";
 import { counted } from "~/support/counted.ts";
+import type { Live } from "~/agent/live.ts";
 
 const MOST_AGENTS = 3;
 const TAIL_OF_A_READ = { lines: 200, characters: 16_000 };
 
-export type ConversationJobsOptions = {
+export type ConversationJobsOptions = Live & {
   session: string;
-  harness: () => Harness;
-  root: () => Conversation;
   schedules: Pick<Schedules, "status" | "observe">;
   beside: () => JobInfo[];
   machines: Machines;
@@ -63,7 +61,8 @@ export function createConversationJobs({
     return job;
   }
 
-  const { startCommand, adoptCommand, startAgent } = jobStarts({ command, agent });
+  const { startCommand, adoptCommand } = commandStarts(command);
+  const startAgent = agentStarts(agent);
   const endings = jobEndings({ harness, root, logs, allJobs });
   const { stop } = endings;
   const status = conversationStatus({

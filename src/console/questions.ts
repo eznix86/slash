@@ -29,29 +29,27 @@ export function createQuestions({ screen, keyboard, palette, drawnOn, write, row
     return runPrompt(prompt, { screen, keyboard, drawnOn, write, signal });
   }
 
+  function watched<T>(prompt: Prompt<T>, watch: (repaint: () => void) => void) {
+    const closed = ask(prompt);
+    watch(() => screen.paint());
+    return closed;
+  }
+
   return {
     askMessage(signal?: AbortSignal, question?: MessageQuestion) {
       return ask(messagePrompt(palette, rows, { ...question, down }), signal);
     },
     editTodos(source: TodoSource, watch: (repaint: () => void) => void) {
-      const closed = ask(todoPrompt(source, palette, rows));
-      watch(() => screen.paint());
-      return closed;
+      return watched(todoPrompt(source, palette, rows), watch);
     },
     editMemory(source: MemorySource, watch: (repaint: () => void) => void) {
-      const closed = ask(memoryPrompt(source, palette, rows));
-      watch(() => screen.paint());
-      return closed;
+      return watched(memoryPrompt(source, palette, rows), watch);
     },
     editSettings<Name extends string>(source: SettingsSource<Name>, at: Name, watch: (repaint: () => void) => void) {
-      const closed = ask(settingsPrompt(source, at, palette));
-      watch(() => screen.paint());
-      return closed;
+      return watched(settingsPrompt(source, at, palette), watch);
     },
     listTasks(source: TaskSource, watch: (repaint: () => void) => void) {
-      const closed = ask(taskListPrompt(source, palette, rows));
-      watch(() => screen.paint());
-      return closed;
+      return watched(taskListPrompt(source, palette, rows), watch);
     },
     confirmUndo: (pages: UndoPages) => ask(undoPrompt(pages, palette, rows)),
     choose<T extends string>(title: string, options: Option<T>[], initialValue?: string, signal?: AbortSignal) {

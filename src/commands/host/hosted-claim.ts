@@ -28,24 +28,22 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
   return {
     place,
     session: { path, id, becomesCurrent },
-    async prepare({ requestedModel }, { announce }) {
+    async open({ requestedModel }, { announce }) {
       const model = await modelForRun(app, requestedModel);
       await useSavedDetails(app);
-      return async () => {
-        const { hasUnfinishedRun, thinking } = await joined.open({ model, announce });
-        return linkedAgent(app, joined, {
-          session: id,
-          model,
-          thinking,
-          hasUnfinishedRun,
-          timedHere: measures,
-          close: () =>
-            joined.close().then(
-              () => {},
-              () => {},
-            ),
-        });
-      };
+      const { hasUnfinishedRun, thinking } = await joined.open({ model, announce });
+      return linkedAgent(app, joined, {
+        session: id,
+        model,
+        thinking,
+        hasUnfinishedRun,
+        timedBy: "screen",
+        close: () =>
+          joined.close().then(
+            () => {},
+            () => {},
+          ),
+      });
     },
     async [Symbol.asyncDispose]() {
       using _ = endsWithItsClient;

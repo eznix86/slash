@@ -65,7 +65,7 @@ test("a switch that fails does not make the session of the chat the current one"
   const claim = {
     place: { kind: "folder", cwd: directory, sessions },
     session: { id: "2", path: join(sessions, "2"), becomesCurrent: false },
-    prepare: async () => async () => ({
+    open: async () => ({
       kind: "local",
       conversation: {
         hasUnfinishedRun: false,

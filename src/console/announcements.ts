@@ -1,9 +1,22 @@
-import { type ClosingFigures, formatMeasurements, type Measurements, measureProcess } from "~/console/measurements.ts";
+import {
+  type ClosingFigures,
+  formatMeasurements,
+  type Measurements,
+  measureProcess,
+  type TimedBy,
+} from "~/console/measurements.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { flatten, oneLine } from "~/console/rendering/one-line.ts";
 import type { Report } from "~/console/report.ts";
 
 export type AnnouncementsOptions = { report: Report; rest: () => void; showAllText: () => void };
+
+type Meter = { since?: Measurements; timedBy: TimedBy | undefined };
+
+function spent(host: Measurements | undefined, { since, timedBy }: Meter) {
+  if (!host) return measureProcess(since);
+  return timedBy === "screen" ? { ...host, seconds: measureProcess(since).seconds } : host;
+}
 
 export function createAnnouncements({ report, rest, showAllText }: AnnouncementsOptions) {
   function status(kind: "print" | "note" | "warn" | "fail", text: string) {
@@ -29,9 +42,9 @@ export function createAnnouncements({ report, rest, showAllText }: Announcements
       status("fail", flatten(clean(text)));
     },
     startMeter: () => measureProcess(),
-    measurements(figures: ClosingFigures, since?: Measurements) {
+    measurements(figures: ClosingFigures, meter: Meter) {
       rest();
-      report.measurements(formatMeasurements(figures.measured ?? measureProcess(since), figures));
+      report.measurements(formatMeasurements(spent(figures.measured, meter), figures));
     },
   };
 }

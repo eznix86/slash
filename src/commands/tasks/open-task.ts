@@ -40,6 +40,7 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
       model,
       thinking,
       hasUnfinishedRun: false,
+      timedBy: "host",
       close: joined.leave,
     });
     return {

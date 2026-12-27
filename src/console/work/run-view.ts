@@ -54,11 +54,7 @@ export function createRunView({ palette, details, size, repaint, kept }: RunView
         repaint();
       },
       showAllText: streamed.showAllText,
-      thinking: answers.thinking,
-      answer: answers.answer,
-      endThought: answers.endThought,
-      textHasFlowedOut: answers.textHasFlowedOut,
-      endMessage: answers.endMessage,
+      ...answers,
       rest,
     },
   };

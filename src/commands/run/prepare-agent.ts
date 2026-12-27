@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
-import type { Conversation } from "~/agent/conversation.ts";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
 import { localConversation } from "~/agent/local-conversation.ts";
 import { openAgent } from "~/agent/open-agent.ts";
@@ -33,7 +32,7 @@ type Preparation = {
   job?: JobPlan;
 };
 
-export async function prepareAgent(
+export async function openLocal(
   app: App,
   claim: PlaceClaim,
   model: ModelChoice,
@@ -47,51 +46,49 @@ export async function prepareAgent(
   app.catalog.think(model, thinking.chosen);
   await useSavedDetails(app);
 
-  const open = async (): Promise<Conversation> => {
-    const machines = await openMachines(app.home, terminal.warn);
-    const agent = await openAgent(
-      {
-        session: claim.session.path,
-        cwd: job?.kind === "copy" ? job.work : place.cwd,
-        job: job && jobSettingOf(job),
-        isLeftCopy: (folder) => isCopyFolder(app.home.directory, folder),
-        todos: openTodoList(place.sessions),
-        memory: memoryFor(place, app.home),
-        sessionName: sessionNameFile(claim.session.path),
-        followsCwd: place.kind === "global",
-        models: app.catalog.models,
-        model,
-        thinking: thinking.chosen,
-        homeInstructions: app.home.instructionsFile,
-        warn: terminal.warn,
-        requestedModel: requestedModels(app),
-        modelList: { catalog: app.catalog, subagentModel: () => app.settings.savedModelOf("subagent-model") },
-        subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
-        scheduleRan(run) {
-          if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));
-        },
-        clock: app.clock,
-        machines,
-        machineStore: openMachineStore(app.home),
-        tasks: agentTasks(app, {
-          session: claim.session.path,
-          place: place.kind,
-          projectFolder: job?.kind === "copy" ? (folder) => projectFolderOf(job, folder) : undefined,
-        }),
-        guard: guardOf(app, person),
-        compaction: compactionSettingsOf(app),
-        longCache: session.kind !== "aside",
-      },
-      context,
-    );
-    if (claim.session.becomesCurrent) saveCurrentSession(place.sessions, basename(claim.session.path));
-    return localConversation(agent, {
-      contextWindow: app.catalog.models.getModel(model.provider, model.modelId)?.contextWindow,
-      think: (level) => app.catalog.think(model, level),
+  const machines = await openMachines(app.home, terminal.warn);
+  const agent = await openAgent(
+    {
+      session: claim.session.path,
+      cwd: job?.kind === "copy" ? job.work : place.cwd,
+      job: job && jobSettingOf(job),
+      isLeftCopy: (folder) => isCopyFolder(app.home.directory, folder),
+      todos: openTodoList(place.sessions),
+      memory: memoryFor(place, app.home),
+      sessionName: sessionNameFile(claim.session.path),
+      followsCwd: place.kind === "global",
+      models: app.catalog.models,
+      model,
+      thinking: thinking.chosen,
+      homeInstructions: app.home.instructionsFile,
       warn: terminal.warn,
-    });
-  };
-  return { thinking, open };
+      requestedModel: requestedModels(app),
+      modelList: { catalog: app.catalog, subagentModel: () => app.settings.savedModelOf("subagent-model") },
+      subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
+      scheduleRan(run) {
+        if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));
+      },
+      clock: app.clock,
+      machines,
+      machineStore: openMachineStore(app.home),
+      tasks: agentTasks(app, {
+        session: claim.session.path,
+        place: place.kind,
+        projectFolder: job?.kind === "copy" ? (folder) => projectFolderOf(job, folder) : undefined,
+      }),
+      guard: guardOf(app, person),
+      compaction: compactionSettingsOf(app),
+      longCache: session.kind !== "aside",
+    },
+    context,
+  );
+  if (claim.session.becomesCurrent) saveCurrentSession(place.sessions, basename(claim.session.path));
+  const conversation = localConversation(agent, {
+    contextWindow: app.catalog.models.getModel(model.provider, model.modelId)?.contextWindow,
+    think: (level) => app.catalog.think(model, level),
+    warn: terminal.warn,
+  });
+  return { thinking, conversation };
 }
 
 const jobSettingOf = (plan: JobPlan) =>

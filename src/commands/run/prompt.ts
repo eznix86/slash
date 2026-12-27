@@ -4,6 +4,7 @@ import { countSchedules } from "~/agent/schedules/status.ts";
 import { reportOfRan } from "~/agent/shell/ran.ts";
 import { answerInTerminal } from "~/commands/run/answer-in-terminal.ts";
 import { claimAgent } from "~/commands/run/claim.ts";
+import { timerOf } from "~/commands/run/opened.ts";
 import { createWork } from "~/commands/work/work.ts";
 import { finishSummary } from "~/commands/compaction/compact.ts";
 import type { Action } from "~/commands/command-line/action.ts";
@@ -18,8 +19,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   const { terminal } = app;
   const { place, session } = action;
   await using claim = await claimAgent(app, place, session, { measures: "process", offersWaysOut: true });
-  const open = await claim.prepare(action, { announce: true });
-  const opened = await open();
+  const opened = await claim.open(action, { announce: true });
   await using agent = opened.conversation;
   const ran = action.kind === "shell" ? await runInForeground(terminal, action.command) : undefined;
   if (ran) terminal.showRan(ran, "line");
@@ -45,7 +45,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
     shownThrough: (entry) => (shown = entry),
   });
   if (await finishSummary(terminal, agent, shown)) figures = await agent.figures();
-  terminal.measurements({ ...figures, model: opened.model.modelId });
+  terminal.measurements({ ...figures, model: opened.model.modelId }, { timedBy: timerOf(opened) });
   await sayUndoCoverage(terminal, claim.place);
   noteWaitingSchedules(app, await agent.status(), place);
   await terminal.viewsClosed();

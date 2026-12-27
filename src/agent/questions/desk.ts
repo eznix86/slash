@@ -1,18 +1,10 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import {
-  type Conversation,
-  defineDoc,
-  defineSignal,
-  type Harness,
-  type HookApi,
-  LiveDoc,
-  type TaskId,
-  type Tx,
-} from "@earendil-works/pi-durable";
+import { defineDoc, defineSignal, type HookApi, LiveDoc, type TaskId, type Tx } from "@earendil-works/pi-durable";
 import { arr, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import { createChanges } from "~/agent/changes.ts";
 import { JobsDoc } from "~/agent/jobs/jobs.ts";
 import { type Asked, isReply, type Question, type Reply } from "~/support/question.ts";
+import type { Live } from "~/agent/live.ts";
 
 const ReplySignal = defineSignal({
   name: "slash.reply",
@@ -60,9 +52,7 @@ const DeskDoc = defineDoc<Desk>({
 export type Spending =
   { kind: "under" } | { kind: "over"; spent: number; next: number } | { kind: "stopped"; spent: number; limit: number };
 
-export type DeskOptions = { harness: () => Harness; root: () => Conversation };
-
-export function createDesk({ harness, root }: DeskOptions) {
+export function createDesk({ harness, root }: Live) {
   const changes = createChanges();
   const deskOf = (tx: Tx) => tx.doc(DeskDoc, root().id);
   const read = async (context: Context) => (await harness().snapshot(DeskDoc, root().id, context)) ?? undefined;

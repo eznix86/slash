@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { chmod, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { userGit } from "~/jobs/user-git.ts";
 
 const SETTINGS = [
   "core.attributesFile=/dev/null",
@@ -28,17 +29,11 @@ export const isGitInstalled = () => gitProgram() !== null;
 const gitProgram = () => Bun.which("git", { PATH: process.env.PATH ?? "" });
 
 async function usersGit(workTree: string, args: string[]) {
-  const { GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, ...env } = process.env;
-  const child = Bun.spawn([gitProgram() ?? "git", ...args], {
-    cwd: workTree,
-    env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  const answer = (await new Response(child.stdout).text()).replace(/\n$/, "");
-  return (await child.exited) === 0 && answer ? answer : undefined;
+  const { code, output } = await userGit(workTree, args);
+  return code === 0 && output ? output : undefined;
 }
+
+export const listed = (output: string) => output.split("\0").filter(Boolean);
 
 export async function userExcludes(workTree: string) {
   const chosen = await usersGit(workTree, ["config", "--path", "--get", "core.excludesFile"]);

@@ -1,5 +1,5 @@
 import type { App } from "~/app.ts";
-import { abortOnCtrlC, describeFailure, Interrupted, pressCtrlC } from "~/support/interrupt.ts";
+import { abortOnCtrlC, Interrupted, pressCtrlC } from "~/support/interrupt.ts";
 import { releaseSources } from "~/updates/releases.ts";
 import { type Outcome, type Updating, updateNow } from "~/updates/updates.ts";
 
@@ -29,14 +29,6 @@ export async function updateCommand(app: App) {
   const outcome = await showingDownload(app, updating);
   terminal.note(sentenceOf(outcome));
   if (outcome.kind === "installed") terminal.showUpdate({ kind: "ready", version: outcome.version });
-}
-
-export async function updateInChat(app: App) {
-  try {
-    await updateCommand(app);
-  } catch (error) {
-    if (!(error instanceof Interrupted)) app.terminal.fail(describeFailure(error));
-  }
 }
 
 async function showingDownload({ terminal }: App, updating: Updating) {
