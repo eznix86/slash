@@ -7,6 +7,9 @@ import { isRecord } from "~/support/guards.ts";
 import { textOf } from "~/support/message-text.ts";
 import type { ShownTodo } from "~/todos/list.ts";
 
+const KEPT_LINES = 400;
+const KEPT_LINE_LENGTH = 1000;
+
 const PROGRESS_KINDS = { waiting: true, background: true, running: true, ended: true } satisfies Record<
   AgentProgress["kind"],
   true
@@ -52,7 +55,12 @@ function isProgress(details: unknown): details is AgentProgress {
 function changedLines(diff: string) {
   const lines = diff.split("\n");
   const count = (sign: string) => lines.filter((line) => line.startsWith(sign)).length;
-  return { added: count("+"), removed: count("-") };
+  return {
+    added: count("+"),
+    removed: count("-"),
+    lines: lines.slice(0, KEPT_LINES).map((line) => line.slice(0, KEPT_LINE_LENGTH)),
+    dropped: Math.max(0, lines.length - KEPT_LINES),
+  };
 }
 
 export function thinkingOf(message: { content?: unknown } | undefined) {

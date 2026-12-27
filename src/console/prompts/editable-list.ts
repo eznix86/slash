@@ -6,6 +6,7 @@ import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type Editor = {
   keep: () => void;
@@ -124,7 +125,7 @@ export function editableListPrompt<Item>(
         ...typed,
         ...(problem ? [palette.text(cut(clean(problem).split("\n")[0]!, columns))] : []),
         ...(warning ? [palette.dim(cut(warning, columns))] : []),
-        palette.dim(cut(mode.kind === "list" ? list.help : INPUT_HELP, columns)),
+        keyed(cut(mode.kind === "list" ? list.help : INPUT_HELP, columns), palette),
       ];
     },
     press(key) {

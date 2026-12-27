@@ -3,6 +3,7 @@ import type { Key } from "~/console/prompts/keys.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { cut } from "~/console/rendering/cut.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 import { joinRows, toRows } from "~/console/rendering/rows.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
@@ -16,7 +17,7 @@ const graphemes = new Intl.Segmenter();
 export function sentMessage(text: string, palette: Palette) {
   return text
     .split("\n")
-    .map((line, index) => palette.text(`${index === 0 ? "› " : "  "}${line}`))
+    .map((line, index) => `${index === 0 ? `${palette.accent("›")} ` : "  "}${palette.text(line)}`)
     .join("\n");
 }
 
@@ -45,11 +46,14 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
   return {
     takesEscape: true,
     lines(columns) {
-      const status = warned ? palette.text(warned) : above?.() && palette.dim(above()!);
+      const note = above?.();
       const typed = draftText(draft.input, palette, columns, rows() - ROWS_AROUND_MESSAGE, PLACEHOLDER);
       const isShellLine = shellLineIn(draft.input.before + draft.input.after) !== undefined;
-      const hint = isShellLine ? [palette.dim(cut(SHELL_HINT, columns))] : [];
-      return [...(status ? [cut(status, columns)] : []), typed, ...hint];
+      const hint = isShellLine ? [keyed(cut(SHELL_HINT, columns), palette)] : [];
+      const status = warned
+        ? keyed(cut(warned, columns), palette, palette.text)
+        : note && keyed(cut(note, columns), palette);
+      return [...(status ? [status] : []), typed, ...hint];
     },
     press(key) {
       if (key.name === "escape") return asked("Esc", "");
@@ -80,9 +84,10 @@ function edited({ before, after }: Input, palette: Palette, placeholder: string)
   const [first] = graphemes.segment(after);
   const under = first?.segment ?? "";
   const cursor = (shown: string) => `${CURSOR_ON}${shown}${CURSOR_OFF}`;
-  if (!before && !after) return `› ${cursor(placeholder.slice(0, 1) || " ")}${palette.dim(placeholder.slice(1))}`;
+  if (!before && !after)
+    return `${palette.accent("›")} ${cursor(placeholder.slice(0, 1) || " ")}${palette.dim(placeholder.slice(1))}`;
   const marked = under === "\n" ? `${cursor(" ")}\n` : cursor(under || " ");
-  return `› ${before}${marked}${after.slice(under.length)}`.replaceAll("\n", "\n  ");
+  return `${palette.accent("›")} ${before}${marked}${after.slice(under.length)}`.replaceAll("\n", "\n  ");
 }
 
 function aroundCursor(text: string, columns: number, height: number) {

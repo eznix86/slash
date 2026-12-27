@@ -2,6 +2,7 @@ import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import type { Key } from "~/console/prompts/keys.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type Option<T extends string = string> = {
   value: T;
@@ -71,7 +72,7 @@ export function renderList(
     ...(found.length > 0 ? shown : [palette.dim("  no match")]),
     ...(hidden > 0 ? [palette.dim(`  … ${hidden} more`)] : []),
     ...(note ? [palette.dim(cut(note, columns))] : []),
-    palette.dim(cut(["↑↓ select · enter confirm · esc cancel", keys].filter(Boolean).join(" · "), columns)),
+    keyed(cut(["↑↓ select · enter confirm · esc cancel", keys].filter(Boolean).join(" · "), columns), palette),
   ];
 }
 

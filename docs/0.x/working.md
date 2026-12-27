@@ -28,7 +28,21 @@ The tool calls between two pieces of the answer form one group:
 
 A path in the folder is shown relative to it. A path under your home starts with `~`. A line below shows what the run is doing.
 
-On a terminal the answer is shown as rendered Markdown. The grays follow `COLORFGBG` and assume a dark background without it. `NO_COLOR` turns the colors off.
+An edit shows the lines that it changed, each with its line number:
+
+```text
+● Edited src/cart.ts +2 -1
+│ 41    const items = cart.items;
+│ 42 -  return items.length;
+│ 42 +  const sum = add(items);
+│ 43 +  return round(sum);
+```
+
+At most 8 rows are shown, the changed lines first. When not all of them fit, at most 3 are removed lines if there are enough added ones. A row such as `… 12 more lines` counts the rest, and Ctrl+O shows them. A source line is one row, cut to the width. At most 400 lines of one edit are kept.
+
+On a terminal the answer is shown as rendered Markdown. The text is gray. Green marks the `/` of the first line, the `›` of your messages, the dot of work that runs and the names of keys. A failed call has a red dot. Code blocks and changed lines color comments, strings, numbers and keywords of common languages. A block in another language stays plain.
+
+The colors follow `COLORFGBG` and assume a dark background without it. `COLORTERM=truecolor` gives the exact green. `NO_COLOR` turns the colors off.
 
 ## Steer a run
 
@@ -98,7 +112,7 @@ Memory and CPU do not cover the screen or the commands that bash starts. `CH` an
 
 ## Details
 
-Ctrl+O shows or hides the details: the thinking of the model, and for each shell command the whole command and its output. They are hidden by default. The choice is saved until you press Ctrl+O again.
+Ctrl+O shows or hides the details: the thinking of the model, for each shell command the whole command and its output, and every changed line of an edit. They are hidden by default. The choice is saved until you press Ctrl+O again.
 
 - The thinking is the summary that the provider sends. Some models send none.
 - At most 100 lines of output are shown per command: the first 20 and the last 80. While a command runs, only its last lines are shown.

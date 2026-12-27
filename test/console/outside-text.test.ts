@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { renderMarkdown } from "~/console/rendering/markdown.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
 import { loginUrl } from "~test/support/hostile.ts";
 
 const script = join(import.meta.dir, "..", "support", "outside-cli.ts");
@@ -45,6 +46,9 @@ test.each([
 });
 
 test("control characters written as numeric entities do not survive Markdown", () => {
-  const output = renderMarkdown("a&#27;&#7;&#8;&#13;&#127;&#155;&#157;b", { columns: 40, colors: false });
+  const output = renderMarkdown("a&#27;&#7;&#8;&#13;&#127;&#155;&#157;b", {
+    columns: 40,
+    palette: createPalette({ NO_COLOR: "1" }),
+  });
   expect(output.trim()).toBe("ab");
 });

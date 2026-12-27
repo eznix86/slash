@@ -1,6 +1,7 @@
 import type { AgentActivity, AgentProgress } from "~/console/components/agent-progress.ts";
 import { outputRows } from "~/console/components/command-details.ts";
 import { outputLines } from "~/console/components/command-output.ts";
+import { runDot } from "~/console/components/run-dot.ts";
 import type { ToolCall } from "~/console/components/tool-group.ts";
 import { toolNamed } from "~/console/components/tool-words.ts";
 import { wholeSeconds } from "~/console/measurements.ts";
@@ -83,7 +84,7 @@ function header(calls: ToolCall[], palette: Palette) {
         detached > 0 && `${detached} in the background`,
       ];
   const all = [...parts, failed > 0 && `${failed} failed`].filter(Boolean).join(" · ");
-  return `${palette.text("●")} ${palette.text("Agents")}${palette.dim(` · ${all}`)}`;
+  return `${runDot(calls, palette)} ${palette.text("Agents")}${palette.dim(` · ${all}`)}`;
 }
 
 type AgentLayout = { isShown: boolean; isHeaded: boolean };

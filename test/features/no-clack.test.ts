@@ -18,7 +18,7 @@ test("a full run on a terminal draws no Clack frame, and reads as one block per 
   try {
     const run = startInTerminal(project, ["look around"], { FAUX_SCRIPT: "files" });
     expect(await run.child.exited).toBe(0);
-    expect(run.screen()).not.toMatch(/[◇◆│]/);
+    expect(run.screen()).not.toMatch(/[◇◆]/);
     const screen = emulateScreen({ columns: 120, rows: 40 });
     screen.write(run.raw().replaceAll("\r\n", "\n"));
     expect(screen.text()).toStartWith(
@@ -28,7 +28,9 @@ test("a full run on a terminal draws no Clack frame, and reads as one block per 
         "● Wrote a file, read a file, edited a file, ran a command ✓",
         "├ Wrote note.txt",
         "├ Read note.txt",
-        "├ Edited note.txt +1/-1",
+        "├ Edited note.txt +1 -1",
+        "│ 1 - first draft",
+        "│ 1 + second draft",
         "└ Ran cat note.txt",
         "",
       ].join("\n"),

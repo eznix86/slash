@@ -1,7 +1,10 @@
 import { AGENT_TOOL } from "~/console/components/agent-progress.ts";
+import { type Changes, changedRows, hiddenChanges } from "~/console/components/changed-lines.ts";
+import { fitted } from "~/console/components/group-fit.ts";
+import { runDot } from "~/console/components/run-dot.ts";
 import type { AgentProgress } from "~/console/components/agent-progress.ts";
 import { hasReport, layoutAgents } from "~/console/components/agent-rows.ts";
-import { type CommandDetails, commandRows, liveTail, outputRows } from "~/console/components/command-details.ts";
+import { type CommandDetails, commandRows, outputRows } from "~/console/components/command-details.ts";
 import { type Output, outputLines } from "~/console/components/command-output.ts";
 import { type Tool, TERMINAL_TOOL, toolNamed, USER_COMMAND, wordsOf } from "~/console/components/tool-words.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
@@ -15,7 +18,7 @@ import { clean } from "~/console/rendering/clean.ts";
 import { type Ran, shownEnd } from "~/support/user-command.ts";
 
 type RunningCall = { state: "running" };
-type DoneCall = { state: "done"; changes?: { added: number; removed: number }; todos?: ShownTodo[] };
+type DoneCall = { state: "done"; changes?: Changes; todos?: ShownTodo[] };
 type FailedCall = { state: "failed"; reason?: string; exitCode?: number };
 type StoppedCall = { state: "stopped" };
 
@@ -43,20 +46,27 @@ export function ranCall({ id, command, end, output }: Ran, shown: "line" | "with
   return { id, name: USER_COMMAND, args, output: printed, subject: shownEnd(end), state: "done" };
 }
 
-const ROWS_AROUND_OUTPUT = 5;
-const LEAST_TAIL = 3;
 const SHOWN_OF_YOURS = 3;
 
 export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}) {
   const { details = { shown: false }, height = () => Infinity, onFreeze = () => {} } = options;
   let calls: ToolCall[] = [];
   let isHeaded = true;
+  const printedRows = new Map<string, number>();
 
-  const layout = (columns: number) =>
-    layoutToolGroup(calls, columns, palette, { isShown: details.shown, height: height(), isHeaded }).map((section) => ({
-      ...section,
-      rows: section.lines.flatMap((line) => toRows(line, columns)),
+  function layout(columns: number) {
+    const sections = layoutToolGroup(calls, columns, palette, { isShown: details.shown, isHeaded });
+    const rowsOf = (lines: string[]) => lines.flatMap((line) => toRows(line, columns));
+    const measured = sections.map(({ call, lines, output }) => ({
+      call,
+      rows: rowsOf(lines),
+      output: output && { rows: rowsOf(output.lines), trunk: output.trunk },
     }));
+    return fitted(measured, height(), palette).map((section) => ({
+      ...section,
+      rows: section.rows.slice(printedRows.get(section.call?.id ?? "") ?? 0),
+    }));
+  }
 
   const block: Block = {
     kind: "tools",
@@ -67,8 +77,11 @@ export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}
       const printed = new Set<ToolCall>();
       for (const { call, rows } of layout(columns)) {
         if (left <= 0) break;
+        if (call && call.state !== "running") {
+          if (left >= rows.length) printed.add(call);
+          else printedRows.set(call.id, (printedRows.get(call.id) ?? 0) + left);
+        }
         left -= rows.length;
-        if (call && call.state !== "running") printed.add(call);
       }
       calls = calls.filter((call) => !printed.has(call));
       isHeaded = false;
@@ -77,6 +90,7 @@ export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}
     freeze() {
       if (calls.length > 0) onFreeze(calls);
       calls = [];
+      printedRows.clear();
       isHeaded = true;
     },
   };
@@ -114,6 +128,7 @@ export function hasDetail(call: ToolCall, columns: number) {
     return isCut || (call.output !== undefined && outputLines(call.output).length > SHOWN_OF_YOURS);
   }
   if (call.name === TERMINAL_TOOL) return call.output !== undefined && outputLines(call.output).length > 0;
+  if (call.state === "done" && call.changes) return hiddenChanges(call.changes) > 0;
   if (call.name !== "bash") return false;
   const command = String(call.args.command ?? "");
   const { on = "" } = wordsOf(call);
@@ -121,9 +136,11 @@ export function hasDetail(call: ToolCall, columns: number) {
   return isCut || (call.output !== undefined && outputLines(call.output).length > 0);
 }
 
-export type ToolLayout = { isShown: boolean; height?: number; isHeaded?: boolean };
+export type ToolLayout = { isShown: boolean; isHeaded?: boolean };
 
-export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout) {
+type Laid = { call: ToolCall | undefined; lines: string[]; output?: { lines: string[]; trunk: string } };
+
+export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
   const { isShown, isHeaded = true } = layout;
   const agents = calls.filter((call) => call.name === AGENT_TOOL);
   const yours = calls.filter((call) => call.name === USER_COMMAND);
@@ -149,44 +166,59 @@ function userCommandRows(call: ToolCall, columns: number, palette: Palette, isSh
   return [...head, more, ...output.slice(-SHOWN_OF_YOURS)];
 }
 
-function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout) {
-  const { isShown, height = Infinity, isHeaded = true } = layout;
+function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
+  const { isShown, isHeaded = true } = layout;
   const [only] = calls;
   if (!only) return [];
   const isGroup = calls.length > 1 || !isHeaded;
   const running = calls.findIndex((call) => call.state === "running");
   const sections = calls.map((call, index) => {
     const isLast = index === calls.length - 1;
-    const branch = isGroup ? palette.dim(isLast ? "└ " : "├ ") : `${palette.text("●")} `;
+    const branch = isGroup ? palette.dim(isLast ? "└ " : "├ ") : `${runDot([call], palette)} `;
     const mark = !isGroup && call.name === "bash" && call.state === "done" ? " ✓" : "";
     if (isShown && call.name === TERMINAL_TOOL) {
       const trunk = isGroup ? (isLast ? "  " : "│ ") : "";
       const screen = outputRows({ output: call.output, trunk }, columns, palette);
       return { call, lines: [renderCall(call, branch, mark, columns, palette), ...screen] };
     }
+    if (call.state === "done" && call.changes) {
+      const trunk = !isGroup ? "" : isLast ? "  " : "│ ";
+      const bar = isGroup && !isLast ? "" : "│ ";
+      const changed = changedRows(
+        call.changes,
+        { path: String(call.args.path), trunk, bar, columns, isShown },
+        palette,
+      );
+      return { call, lines: [renderCall(call, branch, mark, columns, palette), ...changed] };
+    }
     if (!isShown || call.name !== "bash") return { call, lines: [renderCall(call, branch, mark, columns, palette)] };
 
     const trunk = isGroup ? palette.dim(isLast ? "  " : "│ ") : "";
-    const details = commandDetails(call, { branch, trunk, mark: `${judgedMark(call)}${mark}` });
+    const paint = verbPaint(call, palette);
+    const details = commandDetails(call, { branch, trunk, paint, mark: `${judgedMark(call)}${mark}` });
     const plain = { ...details, trunk: isGroup ? (isLast ? "  " : "│ ") : "" };
     const command = commandRows(plain, columns, palette);
     if (running >= 0 && index > running) return { call, lines: command };
     const output = outputRows(plain, columns, palette);
     if (call.state !== "running") return { call, lines: [...command, ...output] };
-    const later = calls.length - index - 1;
-    const most = Math.max(LEAST_TAIL, height - command.length - later - ROWS_AROUND_OUTPUT);
-    return { call, lines: [...command, ...liveTail(output, most, plain.trunk, palette)] };
+    return { call, lines: command, output: { lines: output, trunk: plain.trunk } };
   });
   if (!isGroup || !isHeaded) return sections;
-  const summary = `${palette.text("●")} ${renderSummary(calls, columns - 2, palette)}`;
+  const summary = `${runDot(calls, palette)} ${renderSummary(calls, columns - 2, palette)}`;
   return [{ call: undefined, lines: [summary] }, ...sections];
 }
 
 export function renderToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout = { isShown: false }) {
-  return layoutToolGroup(calls, columns, palette, layout).flatMap((section) => section.lines);
+  return layoutToolGroup(calls, columns, palette, layout).flatMap(({ lines, output }) => [
+    ...lines,
+    ...(output?.lines ?? []),
+  ]);
 }
 
-function commandDetails(call: ToolCall, frame: Pick<CommandDetails, "branch" | "trunk" | "mark">): CommandDetails {
+function commandDetails(
+  call: ToolCall,
+  frame: Pick<CommandDetails, "branch" | "trunk" | "mark" | "paint">,
+): CommandDetails {
   const command = String(call.args.command ?? call.name);
   const [verb, described] = describeCall(call, { ...wordsOf(call), target: command });
   return { verb, command: described, output: call.output, ...frame };
@@ -197,24 +229,32 @@ function renderSummary(calls: ToolCall[], room: number, palette: Palette) {
   const failed = calls.filter((call) => call.state === "failed").length;
   const ranCommands = calls.some((call) => call.name === "bash");
   const isStopped = calls.some((call) => call.state === "stopped");
-  const mark = failed > 0 ? ` ✗ · ${failed} failed` : ranCommands && !isRunning && !isStopped ? " ✓" : "";
+  const failure = failed > 0 ? ["✗", `${failed} failed`] : [];
+  const mark = failed > 0 ? ` ${failure.join(" · ")}` : ranCommands && !isRunning && !isStopped ? " ✓" : "";
   const counts = new Map<Tool, number>();
   for (const call of calls) counts.set(toolNamed(call.name), (counts.get(toolNamed(call.name)) ?? 0) + 1);
   const sentence = [...counts]
     .map(([{ work, noun }, count]) => `${work[isRunning ? 0 : 1]} ${count === 1 ? `a ${noun}` : `${noun}s`}`)
     .join(", ");
   const summary = sentence.charAt(0).toUpperCase() + sentence.slice(1);
-  return `${palette.text(cut(summary, room - Bun.stringWidth(mark)))}${palette.dim(mark)}`;
+  const painted = failed > 0 ? ` ${failure.map(palette.removed).join(palette.dim(" · "))}` : palette.dim(mark);
+  return `${palette.text(cut(summary, room - Bun.stringWidth(mark)))}${painted}`;
 }
 
 function renderCall(call: ToolCall, prefix: string, mark: string, columns: number, palette: Palette) {
   const [verb, rest] = describeCall(call, wordsOf(call));
   const changes = call.state === "done" ? call.changes : undefined;
-  const numbers = changes ? ` +${changes.added}/-${changes.removed}` : "";
+  const numbers = changes ? ` +${changes.added} -${changes.removed}` : "";
   const ending = `${judgedMark(call)}${mark}`;
   const room = columns - 3 - verb.length - numbers.length - ending.length;
-  const painted = changes ? ` ${palette.added(`+${changes.added}`)}/${palette.removed(`-${changes.removed}`)}` : "";
-  return `${prefix}${palette.text(verb)} ${palette.muted(cut(rest, room))}${painted}${palette.dim(ending)}`;
+  const painted = changes ? ` ${palette.added(`+${changes.added}`)} ${palette.removed(`-${changes.removed}`)}` : "";
+  return `${prefix}${verbPaint(call, palette)(verb)} ${palette.muted(cut(rest, room))}${painted}${palette.dim(ending)}`;
+}
+
+function verbPaint(call: ToolCall, palette: Palette) {
+  if (call.state !== "failed") return palette.text;
+  const { on = "" } = wordsOf(call);
+  return (verb: string) => `${palette.removed(verb.slice(0, verb.length - on.length))}${palette.text(on)}`;
 }
 
 const judgedMark = ({ judged }: ToolCall) => (judged ? ` · ${clean(judged)}` : "");

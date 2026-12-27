@@ -5,6 +5,7 @@ import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import type { Steering } from "~/console/steering.ts";
 import type { QuestionPanel } from "~/console/question-panel.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type LiveStatusOptions = {
   palette: Palette;
@@ -51,7 +52,7 @@ export function createLiveStatus(options: LiveStatusOptions) {
       const above = activityLine(columns);
       const steered = questionPanel.isShown() ? askedRows(columns, most) : steeredRows(columns, most);
       const fits = above !== undefined && (steered.length === 0 || steered.length + 2 <= height);
-      const hinted = questionPanel.isShown() ? [] : hint.rows(columns).map((row) => palette.dim(row));
+      const hinted = questionPanel.isShown() ? [] : hint.rows(columns).map((row) => keyed(row, palette));
       const hasRoom = hinted.length + steered.length + 2 <= height;
       const lines = [...(fits ? [above] : []), ...(hasRoom ? hinted : []), ...steered, ...below];
       return lines.length > 0 ? lines.join("\n") : undefined;

@@ -5,6 +5,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import type { Page, PageControls } from "~/console/work/page.ts";
 import { createScroll } from "~/console/work/scroll.ts";
 import { counted } from "~/support/counted.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 const LIVE = "live · ctrl+o details · x twice stops · esc back";
 const AGAIN = "press x again to stop";
@@ -47,7 +48,7 @@ export function livePage(source: LiveSource, palette: Palette): Page {
       const above = activity ? [activity] : [];
       const room = Math.max(0, rows - AROUND_BODY - above.length - 1);
       const { lines, unseen } = scroll.window(shown?.body(columns) ?? [], room);
-      const below = [...above, palette.dim(cut(footer(unseen), columns))];
+      const below = [...above, keyed(cut(footer(unseen), columns), palette)];
       return [palette.text(cut(source.title(), columns)), "", ...lines, "", ...below];
     },
     press(key) {

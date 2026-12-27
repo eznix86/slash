@@ -9,6 +9,7 @@ import { flatten } from "~/console/rendering/one-line.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { toRows } from "~/console/rendering/rows.ts";
 import type { FormRow, Question, Reply } from "~/support/question.ts";
+import { keyed } from "~/console/rendering/key-names.ts";
 
 export type Answer = Reply | { kind: "stop" };
 
@@ -191,7 +192,7 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     return toRows(`● ${title}${count}`, columns).map((row) => palette.text(row.text));
   }
 
-  const help = (text: string, columns: number) => toRows(text, columns).map((row) => palette.dim(row.text));
+  const help = (text: string, columns: number) => toRows(text, columns).map((row) => keyed(row.text, palette));
 
   function keyRows(keys: AnswerKey[], columns: number) {
     const shown = keys.map(({ key, does, tone = "strong" }) => `${palette[tone](key)} ${palette.text(does)}`);
@@ -216,7 +217,7 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     const kept = Math.max(1, room - 1);
     const hidden = rows.length - kept;
     const hint = showsAll() ? "shown above" : "ctrl+o shows all";
-    return [...rows.slice(0, kept).map(palette.muted), palette.dim(`  … ${hidden} more lines · ${hint}`)];
+    return [...rows.slice(0, kept).map(palette.muted), keyed(`  … ${hidden} more lines · ${hint}`, palette)];
   }
 
   function approvalKeys({ verb, machine, covers }: Approval, columns: number): AnswerKey[] {

@@ -18,7 +18,7 @@ export function decoratedReport({ screen, activity, palette, tools, beforeTool }
   const note = (text: string) => screen.print("note", text);
   const todos = createTodoRows(screen, tools, palette);
   return {
-    intro: (text) => screen.print("intro", palette.dim(text)),
+    intro: (text) => screen.print("intro", introLine(text, palette)),
     sent: (text) => screen.print("prompt", sentMessage(text, palette)),
     measurements: (text) => screen.print("measurements", palette.dim(text)),
     aside: (text) => note(palette.dim(text)),
@@ -47,4 +47,8 @@ export function decoratedReport({ screen, activity, palette, tools, beforeTool }
     },
     working: activity.show,
   };
+}
+
+function introLine(text: string, palette: Palette) {
+  return text.startsWith("/ ") ? `${palette.accent("/")}${palette.dim(text.slice(1))}` : palette.dim(text);
 }

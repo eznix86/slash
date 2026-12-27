@@ -125,7 +125,7 @@ test("with stdout piped, a list still redraws when the window is resized", async
     env: { ...process.env, ASK: "list" },
     terminal: { cols: 60, rows: 20, data: (_, chunk) => void (raw += new TextDecoder().decode(chunk)) },
   });
-  while (!raw.includes("esc cancel")) await Bun.sleep(10);
+  while (!Bun.stripANSI(raw).includes("esc cancel")) await Bun.sleep(10);
   const before = raw.length;
   child.terminal!.resize(20, 20);
   const deadline = Date.now() + 2000;

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { renderMarkdown } from "~/console/rendering/markdown.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
 import { documents } from "~test/support/documents.ts";
 import { emulateScreen } from "~test/support/screen.ts";
 import { createSurface } from "~test/support/surface.ts";
@@ -65,7 +66,7 @@ function directly(...blocks: string[]) {
   return screen.text();
 }
 
-const rendered = (markdown: string) => renderMarkdown(markdown, { columns: size.columns, colors: true });
+const rendered = (markdown: string) => renderMarkdown(markdown, { columns: size.columns, palette: createPalette({}) });
 
 for (const [name, document] of Object.entries(documents)) {
   test(`${name}: however the text is chunked, the screen ends as a direct render`, () => {

@@ -33,7 +33,10 @@ test.each([
     call("edit", { path: "notes.txt" }, { state: "failed", reason: "Could not find the exact text in notes.txt." }),
     "● Couldn't edit notes.txt · text not found",
   ],
-  [call("edit", { path: "notes.txt" }, { changes: { added: 2, removed: 1 } }), "● Edited notes.txt +2/-1"],
+  [
+    call("edit", { path: "notes.txt" }, { changes: { added: 2, removed: 1, lines: [], dropped: 0 } }),
+    "● Edited notes.txt +2 -1",
+  ],
   [call("write", { path: "a.ts" }, { state: "running" }), "● Writing a.ts"],
   [call("search", {}), "● Ran search"],
   [call("available_models", { search: "haiku" }), "● Looked up models · haiku"],
