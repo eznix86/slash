@@ -99,7 +99,7 @@ test("ctrl+c stops the agents with the run and they show as stopped", async () =
   const { run } = await started({ JOB_CONTROL: "off" });
   await shown(run, /1 of 3 done[\s\S]*read the helpers · Running while[\s\S]*fix the parser · Running while/);
 
-  run.type("\x03");
+  run.type("\x03\x03");
 
   expect(await run.child.exited).toBe(130);
   expect(run.display()).toContain("● Agents · 1 done · 2 stopped");

@@ -3,7 +3,9 @@ import { defineExtension, type TaskId } from "@earendil-works/pi-durable";
 import { agentJob, type AgentSlots, agentStarts, childOf } from "~/agent/jobs/agent-job.ts";
 import { commandJob, commandStarts, type Working } from "~/agent/jobs/command-job.ts";
 import { conversationStatus } from "~/agent/jobs/conversation-status.ts";
+import { frontCalls } from "~/agent/jobs/front-calls.ts";
 import { frontCommands } from "~/agent/jobs/front-commands.ts";
+import { frontStopper, stoppedBeforeStart } from "~/agent/jobs/front-stop.ts";
 import { jobEndings } from "~/agent/jobs/job-endings.ts";
 import { isPending, type Job, JobsDoc, jobsOf } from "~/agent/jobs/jobs.ts";
 import { jobLogs } from "~/agent/jobs/logs.ts";
@@ -13,6 +15,7 @@ import type { Schedules } from "~/agent/schedules/schedules.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import { backgroundBash, backgroundTool } from "~/agent/jobs/tools.ts";
 import { countSteps } from "~/agent/subagents/progress.ts";
+import { frontSubagents } from "~/agent/subagents/front.ts";
 import { createSlots } from "~/agent/subagents/slots.ts";
 import { counted } from "~/support/counted.ts";
 import type { Live } from "~/agent/live.ts";
@@ -49,7 +52,9 @@ export function createConversationJobs({
     }, context);
   });
 
-  const front = frontCommands({ logs, working });
+  const calls = frontCalls();
+  const front = frontCommands({ logs, working, calls });
+  const agents = frontSubagents(calls);
   const command = commandJob(logs, { machines, working, front });
   const agent = agentJob(logs, takeSlot);
 
@@ -110,8 +115,11 @@ export function createConversationJobs({
     takeSlot,
     startAgent,
     moveForeground: front.moveAll,
+    frontAgents: agents,
+    stopForeground: frontStopper({ harness, root, calls, commands: front, agents }),
     extensions: [
       defineExtension({ name: "background", tasks: [command, agent], tools: [tool] }),
+      defineExtension({ name: "stopped-calls", hooks: [stoppedBeforeStart(calls)] }),
       defineExtension({
         name: "background-bash",
         wraps: [backgroundBash({ start: startCommand, adopt: adoptCommand, front })],

@@ -1,4 +1,4 @@
-import { createQuestionPanel } from "~/console/question-panel.ts";
+import { createQuestionPanel, type StopKey } from "~/console/question-panel.ts";
 import { createAnnouncements } from "~/console/announcements.ts";
 import { createAnswerOutput } from "~/console/answer-output.ts";
 import type { ActivityStatus } from "~/console/components/activity.ts";
@@ -30,6 +30,8 @@ import { createRunView } from "~/console/work/run-view.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import type { Ran } from "~/support/user-command.ts";
 import type { Notice } from "~/updates/updates.ts";
+
+const STOP_HINT = "esc stops it";
 
 export type WorkSource = { counts: () => WorkCounts; open: () => void };
 
@@ -79,6 +81,7 @@ export function createTerminal() {
     rows: () => size().rows,
     detailsHint: () => (isInteractive ? detailsSwitch.hint() : undefined),
     thinkingAside: () => thinking.chosen(),
+    stopHint: () => (stopPress && !steering.isDrafting() && !questionPanel.isShown() ? STOP_HINT : undefined),
     bar: (columns) => bar(columns),
   });
 
@@ -133,11 +136,23 @@ export function createTerminal() {
   const answers = createAnswerOutput({ screen, activity, streamed, details, decorated, rendered });
   let sendAway: ((draft: string) => void) | undefined;
   let stopWaiting: (() => void) | undefined;
+  let stopPress: ((key: StopKey) => void) | undefined;
+  let isSpent: (() => boolean) | undefined;
   const keyboard = createKeyboard((escape) => void output.write(escape), {
     sendAway: () => sendAway?.(steering.draft()),
     pressed: () => hint.show(undefined),
     typedAhead: () => screen.paint(),
+    stopPress(key) {
+      stopPress?.(key);
+      return stopPress !== undefined;
+    },
+    isSpent: () => isSpent?.() === true,
     steer(key, isTypingAhead) {
+      if (key.name === "cancel") return false;
+      if (key.name === "escape" && stopPress && !stopWaiting && !steering.isDrafting()) {
+        stopPress(key.name);
+        return true;
+      }
       const isIdle = !questionPanel.isShown() && !steering.isDrafting() && !isTypingAhead;
       if (key.name === "down" && isIdle && openWork()) return true;
       const isForThePanel = questionPanel.isShown() && !steering.isDrafting();
@@ -274,6 +289,17 @@ export function createTerminal() {
       stopWaiting = action;
       return { [Symbol.dispose]: () => void (stopWaiting = undefined) };
     },
+    onStopPress(press: (key: StopKey) => void): Disposable {
+      stopPress = press;
+      isSpent = undefined;
+      return { [Symbol.dispose]: () => void (stopPress = undefined) };
+    },
+    ignoreStops(spent: () => boolean) {
+      isSpent = spent;
+    },
+    closeQuestion: questionPanel.close,
+    isStandingBy: () => standing !== undefined && !activity.isStoppable(),
+    isWriting: questionPanel.isWriting,
     showAllText: streamed.showAllText,
     ...reportedSurface(report, streamed.finish),
     ...questions,

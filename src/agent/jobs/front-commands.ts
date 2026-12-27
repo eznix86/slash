@@ -1,7 +1,8 @@
 import type { Context } from "@earendil-works/chord/context";
-import type { ToolExecutionApi } from "@earendil-works/pi-durable";
-import type { ExecutionEnv } from "@earendil-works/pi-durable/env";
+import type { TaskId, ToolExecutionApi } from "@earendil-works/pi-durable";
+import { type ExecutionEnv, ExecutionError } from "@earendil-works/pi-durable/env";
 import type { Working } from "~/agent/jobs/command-job.ts";
+import { type FrontCalls, stoppedCommand, withEarlier } from "~/agent/jobs/front-calls.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import { type RunningProcess, startProcess } from "~/agent/jobs/running-process.ts";
 import { endedWithUs } from "~/agent/jobs/watched.ts";
@@ -23,6 +24,8 @@ export type Adopt = (
 
 type Outcome = "moved" | "full" | "ended";
 
+type InFront = { ask: () => Promise<Outcome>; stop: () => boolean };
+
 type Call<Result> = {
   command: FrontCommand;
   api: ToolExecutionApi;
@@ -33,22 +36,17 @@ type Call<Result> = {
 
 type Adopted = { process: RunningProcess; handedOver: Promise<void> };
 
-function movedResult(
-  job: number,
-  { machine }: FrontCommand,
-  { text, truncated }: { text: string; truncated: boolean },
-) {
+function movedResult(job: number, { machine }: FrontCommand, output: { text: string; truncated: boolean }) {
   const there = machine === undefined ? "" : ` on ${machine}`;
   const note =
     `The user sent a message, so this command now runs in the background${there} as command ${job}. It may still ` +
     "read or write files. A message comes when it ends: do not wait for it in a loop.";
-  const earlier = truncated ? "[Earlier output is left out]\n" : "";
-  const shown = text ? `${earlier}${text.trimEnd()}\n\n${note}` : note;
-  return { ...said(shown), structuredOutput: { output: text, truncated, exitCode: 0 } };
+  const { text, truncated } = output;
+  return { ...said(withEarlier(output, note)), structuredOutput: { output: text, truncated, exitCode: 0 } };
 }
 
-export function frontCommands({ logs, working }: { logs: JobLogs; working: Working }) {
-  const inFront = new Set<() => Promise<Outcome>>();
+export function frontCommands({ logs, working, calls }: { logs: JobLogs; working: Working; calls: FrontCalls }) {
+  const inFront = new Map<TaskId, InFront>();
   const adopted = new Map<number, Adopted>();
 
   async function moveToBackground(
@@ -89,6 +87,17 @@ export function frontCommands({ logs, working }: { logs: JobLogs; working: Worki
     let startedAt = 0;
     let asked = Promise.withResolvers<void>();
     let answer: PromiseWithResolvers<Outcome> | undefined;
+    let isStopped = false;
+    let isMoving = false;
+    let lastWords = "aborted";
+
+    function stop() {
+      if (isMoving || !process || process.hasEnded()) return false;
+      isStopped = true;
+      process.kill();
+      return true;
+    }
+    const entry = { ask, stop };
 
     function ask() {
       if (!answer) {
@@ -107,11 +116,18 @@ export function frontCommands({ logs, working }: { logs: JobLogs; working: Worki
     const env: ExecutionEnv = Object.create(api.env!, {
       exec: {
         value: (...[command, options, context]: Parameters<ExecutionEnv["exec"]>) => {
+          if (!calls.start(api.taskId)) {
+            isStopped = true;
+            return Promise.resolve({ ok: false as const, error: new ExecutionError("aborted", "aborted") });
+          }
           startedAt = api.now();
           const isHere = call.command.machine === undefined;
           process = startProcess(api.env!, isHere ? endedWithUs(command) : command, options, context);
-          inFront.add(ask);
-          return process.result;
+          inFront.set(api.taskId, entry);
+          return process.result.then((ran) => {
+            if (!ran.ok && ran.error.code === "aborted") lastWords = ran.error.message;
+            return ran;
+          });
         },
       },
     });
@@ -123,14 +139,20 @@ export function frontCommands({ logs, working }: { logs: JobLogs; working: Worki
 
     try {
       while (await Promise.race([asked.promise.then(() => true), ended])) {
-        if (process!.hasEnded()) break;
-        const moved = await moveToBackground(process!, startedAt, call);
+        if (process!.hasEnded() || isStopped) break;
+        isMoving = true;
+        const moved = await moveToBackground(process!, startedAt, call).finally(() => (isMoving = false));
         reply(moved ? "moved" : "full");
         if (moved) return moved;
       }
       return await finished;
+    } catch (error) {
+      if (!isStopped || call.context.abortSignal?.aborted) throw error;
+      const { machine } = call.command;
+      const doubt = machine === undefined || lastWords === "aborted" ? undefined : lastWords;
+      return stoppedCommand({ machine, output: api.retainedOutput(), doubt });
     } finally {
-      inFront.delete(ask);
+      inFront.delete(api.taskId);
       reply("ended");
     }
   }
@@ -138,10 +160,11 @@ export function frontCommands({ logs, working }: { logs: JobLogs; working: Worki
   return {
     run,
     async moveAll(unfinishedCalls: number): Promise<Moved> {
-      const outcomes = await Promise.all([...inFront].map((ask) => ask()));
+      const outcomes = await Promise.all([...inFront.values()].map(({ ask }) => ask()));
       if (outcomes.includes("full")) return "full";
       return outcomes.length === 0 || outcomes.length < unfinishedCalls ? "waits" : "sent";
     },
+    stopCall: (task: TaskId) => inFront.get(task)?.stop() === true,
     async resultOf(job: number, context: Context) {
       const held = adopted.get(job);
       if (!held) return undefined;

@@ -13,7 +13,7 @@ test("a command stopped with Ctrl+C is shown as stopped, not as a failure", asyn
     const run = startInTerminal(project, ["wait"], { FAUX_SCRIPT: "sleeping" });
     while (!existsSync(join(project.folder, "pids"))) await Bun.sleep(20);
     await run.shows("Running");
-    run.type("\x03");
+    run.type("\x03\x03");
     expect(await run.child.exited).toBe(130);
     expect(run.display()).toContain("● Stopped echo $$ > pids; sleep 600");
     expect(run.display()).not.toContain("Couldn't");

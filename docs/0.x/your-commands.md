@@ -44,6 +44,6 @@ Press `!`, type the command, then Enter. It runs beside the agent without a keyb
 - At most five run at once.
 - When one ends you see the last lines of its output. Ctrl+O shows more.
 - The agent gets the result at its next step. If its answer ends first, the run waits and the conversation goes on with the result.
-- Ctrl+C stops the run and your commands.
+- Ctrl+C stops the run and your commands, once no command of the agent runs in front. The [first press](./working#stop-or-leave-a-run) stops that one only.
 - Ctrl+B waits until your commands have ended.
 - A process that the command leaves running is stopped when the command ends.

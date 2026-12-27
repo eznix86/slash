@@ -13,6 +13,10 @@ import { keyed } from "~/console/rendering/key-names.ts";
 
 export type Answer = Reply | { kind: "stop" };
 
+export type StopKey = "cancel" | "escape";
+
+export type Closed = "none" | "stepped" | "closed" | "stops";
+
 export type Respond = (question: Question, answer: Answer) => Promise<void> | void;
 
 type Approval = Extract<Question, { kind: "approval" }>;
@@ -175,6 +179,33 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     }
   }
 
+  function withdraw({ question }: Open): "closed" | "stops" {
+    switch (question.kind) {
+      case "approval":
+        reply(question, { kind: "refused" });
+        return "closed";
+      case "choice":
+        reply(question, { kind: "dismissed" });
+        return "closed";
+      case "cost":
+        reply(question, { kind: "stop" });
+        return "stops";
+      default:
+        return question satisfies never;
+    }
+  }
+
+  const isWriting = () => open?.state.kind === "reason" || open?.state.kind === "other";
+
+  function close(key: StopKey): Closed {
+    const shown = open;
+    if (!shown) return "none";
+    if (key !== "escape" || !isWriting()) return withdraw(shown);
+    take(shown, { name: "escape" });
+    repaint();
+    return "stepped";
+  }
+
   function press(key: Key) {
     const shown = open;
     if (!shown || key.name === "cancel") return false;
@@ -326,6 +357,8 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
       follow();
     },
     press,
+    close,
+    isWriting,
     pending,
     pauseAgain() {
       if (open) awaitQuiet(open);

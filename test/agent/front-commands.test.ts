@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT as context, type Context } from "@earendil-works/chord/context";
-import type { ToolExecutionApi } from "@earendil-works/pi-durable";
-import type { ExecutionEnv, ShellExecOptions } from "@earendil-works/pi-durable/env";
+import type { TaskId, ToolExecutionApi } from "@earendil-works/pi-durable";
+import { type ExecutionEnv, ExecutionError, type ShellExecOptions } from "@earendil-works/pi-durable/env";
+import { frontCalls } from "~/agent/jobs/front-calls.ts";
 import { frontCommands } from "~/agent/jobs/front-commands.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
+import { frontSubagents } from "~/agent/subagents/front.ts";
 
 function running({ append }: { append?: () => never } = {}) {
   let log = "";
@@ -21,11 +23,15 @@ function running({ append }: { append?: () => never } = {}) {
   const logs = { append: append ?? ((_job: number, text: string) => (log += text)) } as unknown as JobLogs;
   const api = {
     env,
+    taskId: 3,
     now: () => 7,
     retainedOutput: () => ({ text: ownOutput, truncated: false }),
   } as unknown as ToolExecutionApi;
-  const front = frontCommands({ logs, working: async () => () => {} });
+  const calls = frontCalls();
+  const front = frontCommands({ logs, working: async () => () => {}, calls });
   return {
+    calls,
+    isStarted: () => signal !== undefined,
     front,
     api,
     log: () => log,
@@ -33,6 +39,12 @@ function running({ append }: { append?: () => never } = {}) {
     print: (text: string) => options!.onOutput!(text, context, { stream: "stdout" }),
     own: (text: string) => void (ownOutput += text),
     end: () => exit.resolve({ ok: true, value: { exitCode: 0 } }),
+    die: (message: string) => exit.resolve({ ok: false, error: new ExecutionError("aborted", message) }),
+    obeyed: async (watched: ToolExecutionApi) => {
+      const ran = await watched.env!.exec("x", {}, context);
+      if (!ran.ok) throw new Error("Command aborted");
+      return { output: [] };
+    },
     execute: async (watched: ToolExecutionApi) => {
       await watched.env!.exec("x", { onOutput: (text) => (ownOutput += text) }, context);
       return { output: [{ type: "text" as const, text: "ended in front" }] };
@@ -129,4 +141,82 @@ test("a move says that the message waits while the step has more calls than what
   expect(await made.front.moveAll(2)).toBe("waits");
   await call;
   made.end();
+});
+
+const TASK = 3 as TaskId;
+
+test("a stop that a machine does not confirm is told beside the stop", async () => {
+  const made = running();
+  const call = made.front.run({
+    command: { command: "x", machine: "web1" },
+    api: made.api,
+    context,
+    execute: made.obeyed,
+    adopt: async () => 1,
+  });
+  expect(made.front.stopCall(TASK)).toBe(true);
+  made.die("web1 did not confirm the stop: the command may still run there.");
+
+  const told = JSON.stringify(await call);
+  expect(told).toContain("The user stopped this command on web1.");
+  expect(told).toContain("may still run there");
+});
+
+test("a command that was stopped and is still dying is not moved to the background", async () => {
+  const made = running();
+  let isAdopted = false;
+  const call = made.front.run({
+    command: { command: "x" },
+    api: made.api,
+    context,
+    execute: made.obeyed,
+    adopt: async () => ((isAdopted = true), 1),
+  });
+  made.front.stopCall(TASK);
+  const moved = made.front.moveAll(1);
+  await Bun.sleep(5);
+  made.die("aborted");
+
+  expect(JSON.stringify(await call)).toContain("The user stopped this command.");
+  await moved;
+  expect(isAdopted).toBe(false);
+});
+
+test("a command that moves to the background is not stopped", async () => {
+  const made = running();
+  let stopping: boolean | undefined;
+  const call = made.front.run({
+    command: { command: "x" },
+    api: made.api,
+    context,
+    execute: made.execute,
+    async adopt(_command, hold) {
+      hold(1);
+      stopping = made.front.stopCall(TASK);
+      return 1;
+    },
+  });
+  await made.front.moveAll(1);
+  await call;
+
+  expect(stopping).toBe(false);
+  expect(made.isKilled()).toBe(false);
+  made.end();
+});
+
+test("a command or a subagent that was cancelled before it started does not start", async () => {
+  const made = running();
+  expect(made.calls.cancel(TASK)).toBe(true);
+  const told = await made.front.run({
+    command: { command: "x" },
+    api: made.api,
+    context,
+    execute: made.obeyed,
+    adopt: async () => 1,
+  });
+  using subagent = frontSubagents(made.calls).enter(TASK);
+
+  expect(made.isStarted()).toBe(false);
+  expect(JSON.stringify(told)).toContain("The user stopped this command.");
+  expect(subagent.signal.aborted).toBe(true);
 });

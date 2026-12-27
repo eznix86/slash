@@ -4,6 +4,7 @@ import { keptRecorded, recordRan } from "~/agent/shell/ran.ts";
 import type { Following, Replay } from "~/agent/transcript/follow.ts";
 import { answer, finishUnfinishedRun, joinRun } from "~/agent/run.ts";
 import { followQuestions } from "~/commands/run/follow-questions.ts";
+import { createStopPress } from "~/commands/run/stop-press.ts";
 import { hintThatItGoesOn } from "~/commands/run/stay-hint.ts";
 import { compactingWhenAsked } from "~/commands/compaction/steered-compaction.ts";
 import { isExitLine, isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
@@ -61,6 +62,8 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
     await stopped;
     if (waits) await conversation.stopJobs("user");
   });
+  using presses = createStopPress({ conversation, terminal, clock: options.clock, stop: () => pressCtrlC(0) });
+  using _presses = terminal.onStopPress(presses.press);
   const stop = () => pressCtrlC(process.pid);
   using _asked = followQuestions(conversation, terminal, { from: options.askedFrom, stop });
   let unshown = replay;

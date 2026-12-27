@@ -17,9 +17,11 @@ A chat asks at a `›` prompt, answers, and asks again.
 | -------------------------------- | ------------------------------------------ |
 | Enter                            | send                                       |
 | Esc, Ctrl+C, Ctrl+D, empty Enter | end the chat                               |
-| Ctrl+C during an answer          | stop that answer only                      |
+| Esc or Ctrl+C during an answer   | [stop](./working#stop-or-leave-a-run)      |
 | Ctrl+B                           | send the chat to the background            |
 | ↓ on an empty line               | open the [list of work](./background-work) |
+
+During an answer, the first press stops the command or subagent that runs, and a second one stops that answer only. When the answer ends on its own within 3 seconds of the first press, Esc and Ctrl+C at `›` do nothing for the rest of that time, so a late second press does not end the chat.
 
 A pasted text keeps its line breaks. What you type during an answer waits at the next prompt. Its Enter does not send it.
 

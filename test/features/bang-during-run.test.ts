@@ -56,7 +56,7 @@ test("ctrl+c stops the run and the commands, and the agent hears of them later",
   await run.shows("Running");
   await type(run, lingering("pids"));
   const pids = await started("pids");
-  run.type("\x03");
+  run.type("\x03\x03");
   const screen = await finished(run, 130);
   expect(screen).toContain("· stopped");
   await allGone(pids);
@@ -71,7 +71,7 @@ test("ctrl+b waits until your command has ended", async () => {
   run.type("\x02");
   await run.shows("Ctrl+B waits until your command has ended");
   expect(run.child.exitCode).toBeNull();
-  run.type("\x03");
+  run.type("\x03\x03");
   await finished(run, 130);
 });
 
@@ -80,7 +80,7 @@ test("at most five of your commands run at once", async () => {
   await run.shows("Running");
   for (const at of [1, 2, 3, 4, 5, 6]) await type(run, `sleep 20; echo ${at}`, at);
   await run.shows("5 commands of yours already run. Not started: ! sleep 20; echo 6");
-  run.type("\x03");
+  run.type("\x03\x03");
   const screen = await finished(run, 130);
   expect(count(screen, "· stopped")).toBe(5);
 });

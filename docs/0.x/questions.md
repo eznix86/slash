@@ -64,11 +64,15 @@ A question takes a key only after a short pause without any key, so typed text d
 This guards against mistakes, not against an attack. slash does not read the scripts and programs that a command runs, so what they do is not asked about.
 :::
 
+## Stop at a question
+
+Esc or Ctrl+C during an answer closes the question, also before it takes answer keys. An approval is refused without a reason, a choice gets no answer, and the agent goes on. Another press within 3 seconds stops the answer. In the reason field or the field for your own answer, Esc goes one step back and Ctrl+C closes the question.
+
 ## Other questions
 
 The agent can ask you to choose between 2 to 4 answers, or to write your own.
 
-With a `cost-limit`, no new model request starts over the limit until you say `y`, which allows the double. `n` stops as Ctrl+C does. Compaction requests are not held.
+With a `cost-limit`, no new model request starts over the limit until you say `y`, which allows the double. `n`, Esc and Ctrl+C stop the answer. Compaction requests are not held.
 
 ## When nobody can answer
 

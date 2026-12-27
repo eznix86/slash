@@ -21,7 +21,7 @@ async function working() {
 
 test("Ctrl+C stops the run and its command, and exits 130", async () => {
   const { project, run, command } = await working();
-  run.type(CTRL_C);
+  run.type(CTRL_C + CTRL_C);
   expect(await run.child.exited).toBe(130);
   expect(run.screen()).toContain("✗ Interrupted");
   await allEnd(command, ...hostPids(project));

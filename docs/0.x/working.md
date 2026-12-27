@@ -54,7 +54,7 @@ While the agent works, press `/` to write to it. A `›` line opens under the an
 | Enter again | send it now: the running command goes to the background       |
 | Ctrl+Enter  | both in one press, on terminals that tell it apart from Enter |
 | Tab         | send: the agent takes it after its present answer             |
-| Esc         | close the line, send nothing                                  |
+| Esc         | close the line, send nothing. Press again to stop             |
 
 - A message shows as `› text · queued` until the agent takes it.
 - A step lasts as long as its tool calls. While a command of the agent runs, the row adds `· enter again sends it now`. Press Enter again, with no line open. The command [goes on in the background](./background-work#send-a-message-now) and the agent reads your message. A narrow terminal leaves the words out.
@@ -66,9 +66,23 @@ While the agent works, press `/` to write to it. A `›` line opens under the an
 
 | Key    | Effect                                                  |
 | ------ | ------------------------------------------------------- |
-| Ctrl+C | stop the run. Exit code 130                             |
+| Esc    | stop what runs in front, else the answer                |
+| Ctrl+C | the same. A stopped run has exit code 130               |
 | Ctrl+B | send the run to the [background](./background-runs)     |
 | Ctrl+Z | stop the screen only. The agent works on. `fg` shows it |
+
+While the agent waits for a command or a [subagent](./subagents), the activity row says `esc stops it`, where there is room.
+
+- The first press stops only that work, here and on a [machine](./machines). The agent gets the output so far, hears that you stopped it, and goes on. A line says `Stopped 1 command · again stops the answer`.
+- A command or subagent that has not started yet, for example while its risk is judged, is stopped too and never starts.
+- A call that is just ending or moving to the background is left alone. The line says `Nothing was stopped · again stops the answer`.
+- A second press within 3 seconds stops the whole answer. Later, a press is a first press again.
+- With nothing in front, the first press stops the answer at once.
+- With a [question](./questions) on screen, the first press closes the question.
+- With a steering line, a page of the [work list](./background-work) or a list open, Esc closes that first.
+- Commands and subagents in the background, terminals and your `!` commands are not touched by the first press.
+- While a run only waits for background work, Esc does nothing.
+- A signal from `kill`, a closed pipe, or a script stops the whole run at once.
 
 A failed run exits with code 1. A command that still runs when slash is stopped is ended too. If a run dies before it ends, the next run finishes it first.
 

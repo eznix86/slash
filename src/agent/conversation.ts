@@ -32,6 +32,8 @@ export type RunFailure = { reason: string; detail?: string };
 
 export type Exchange = { sent: string; answer?: string };
 
+export type Stopped = { commands: number; subagents: number; settling: number };
+
 export type Tokens = NonNullable<ActivityStatus["tokens"]>;
 
 export type RunClock = { startedAt: number; tokensBefore: Tokens };
@@ -51,6 +53,7 @@ export type Conversation = AsyncDisposable & {
   settled(id: MessageId): Promise<Settlement>;
   queued(): Promise<QueuedMessage[]>;
   moveCommands(): Promise<Moved>;
+  stopFront(): Promise<Stopped>;
   watch(of?: number): Promise<ViewWatch>;
   subagents(): Promise<SubagentInfo[]>;
   subagentSteps(): Promise<SubagentSteps[]>;

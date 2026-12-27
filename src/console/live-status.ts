@@ -15,18 +15,20 @@ export type LiveStatusOptions = {
   rows: () => number;
   detailsHint: () => string | undefined;
   thinkingAside: () => string | undefined;
+  stopHint: () => string | undefined;
   bar: (columns: number) => string | undefined;
 };
 
 export function createLiveStatus(options: LiveStatusOptions) {
-  const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, bar } = options;
+  const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, stopHint, bar } = options;
   const activity = createActivity({ repaint, palette });
   const notice = createNotice(repaint);
   const hint = createHint(repaint);
 
   function activityLine(columns: number) {
     const note = notice.current();
-    const standing = [thinkingAside(), detailsHint(), steering.hint()];
+    const stops = activity.isStoppable() ? stopHint() : undefined;
+    const standing = [stops, thinkingAside(), detailsHint(), steering.hint()];
     const asides = note ? [note] : standing.filter((aside) => aside !== undefined);
     return activity.line(columns, asides) ?? (note && palette.dim(cut(note, columns)));
   }

@@ -1,5 +1,5 @@
 import type { Context } from "@earendil-works/chord/context";
-import { type ConversationId, type Harness, LiveDoc } from "@earendil-works/pi-durable";
+import { type ConversationId, type Harness, LiveDoc, type TaskId } from "@earendil-works/pi-durable";
 import { childOf } from "~/agent/jobs/agent-job.ts";
 import { JobsDoc } from "~/agent/jobs/jobs.ts";
 import { SubagentCard } from "~/agent/subagents/card.ts";
@@ -62,13 +62,13 @@ export async function subagentSteps(harness: Harness, root: ConversationId, read
 export async function stopSubagent(
   { harness, root }: { harness: Harness; root: ConversationId },
   id: number,
-  stopJob: (job: number) => Promise<unknown>,
+  stops: { job: (job: number) => Promise<unknown>; front: (task: TaskId) => boolean },
   context: Context,
 ) {
   const holder = (await held(harness, root, context)).find((one) => one.id === id);
   if (!holder) return;
   const jobs = (await harness.snapshot(JobsDoc, root, context))?.jobs ?? [];
   const job = jobs.find((one) => one.task === holder.task);
-  if (job) await stopJob(job.id);
-  else await harness.abortTask(holder.task, context);
+  if (job) await stops.job(job.id);
+  else if (!stops.front(holder.task)) await harness.abortTask(holder.task, context);
 }

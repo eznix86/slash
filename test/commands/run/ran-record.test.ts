@@ -28,6 +28,8 @@ async function sentBy(applyThinking: () => Promise<void>, submit: (message: Mess
       ].map((name) => [name, () => {}]),
     ),
     watchKeys: nothing,
+    onStopPress: nothing,
+    ignoreStops() {},
     openSteering: () => channel,
     applyThinking,
   };

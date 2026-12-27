@@ -185,16 +185,16 @@ export function narrate(start: ConversationView, terminal: Surface, options: Nar
         announcedRetry = generation.retry.at;
         terminal.warn(`Retrying after: ${generation.retry.error}`);
       }
-      const isMovable = tools.some(
-        ({ callId, name, status }) => name === "bash" && status === "running" && calls.get(callId)?.background !== true,
-      );
+      const inFront = tools.filter(({ callId, status }) => status !== "done" && calls.get(callId)?.background !== true);
+      const isMovable = inFront.some(({ name, status }) => name === "bash" && status === "running");
       terminal.showQueued(
         queuedInputs(readDoc(view, InboxDoc)).map(({ text, mode }) => ({
           text,
           sendsNow: isMovable && mode === "steer",
         })),
       );
-      if (run) terminal.working(readStatus(view));
+      const isStoppable = inFront.some(({ name }) => name === "bash" || name === AGENT_TOOL);
+      if (run) terminal.working({ ...readStatus(view), ...(isStoppable && { isStoppable }) });
       else terminal.idle();
     },
     end() {

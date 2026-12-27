@@ -95,6 +95,7 @@ export function outcomeOf(entry: EntryRecord): ToolOutcome {
     const { changes, todos } = detailsOf(message.details);
     return { state: "done", changes, todos: message.toolName === "todos" ? todos : undefined };
   }
+  if (isRecord(message.details) && message.details.stopped === true) return { state: "stopped" };
   const diagnostics = ToolResultEntry.is(entry) ? entry.data.diagnostics : [];
   if (diagnostics.some((diagnostic) => diagnostic.code === "aborted")) return { state: "stopped" };
   const exit = diagnostics.find((diagnostic) => diagnostic.code === "exit_code")?.message.match(/\d+$/)?.[0];

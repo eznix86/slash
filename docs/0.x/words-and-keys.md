@@ -13,7 +13,8 @@ Words you can type after `/` are on [Command line](./command-line#words). Words 
 | Ctrl+T   | next [thinking level](./models#thinking)                          |
 | Ctrl+B   | send the run to the [background](./background-runs)               |
 | ↓        | open the [list of work](./background-work#the-activity-bar)       |
-| Ctrl+C   | stop                                                              |
+| Ctrl+C   | [stop](./working#stop-or-leave-a-run), the command first          |
+| Esc      | the same, when nothing is open                                    |
 | Ctrl+Z   | stop the screen only. `fg` brings it back                         |
 | `Ctrl+\` | works as usual                                                    |
 

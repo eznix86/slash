@@ -21,7 +21,7 @@ The agent can hand work to another agent and get a short report back.
 - Up to three run at once. They cannot start more.
 - Each one starts with its task, the folder and `AGENTS.md`, not with your conversation.
 - Ctrl+O shows each report.
-- Ctrl+C stops them with the run.
+- Esc or Ctrl+C stops the ones the agent waits for, and the agent goes on. A second press [stops the run](./working#stop-or-leave-a-run). Background ones go on.
 - They are saved in the session, go on when an unfinished run resumes, and count against the limit of three.
 - What you write while they work goes to the main agent only.
 

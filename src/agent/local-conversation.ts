@@ -110,7 +110,7 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
       stopSubagent(
         { harness, root: root.id },
         id,
-        (job) => jobs.stop("user", (one) => one.id === job, context),
+        { job: (job) => jobs.stop("user", (one) => one.id === job, context), front: jobs.frontAgents.stop },
         context,
       ),
     async resume() {
@@ -152,6 +152,7 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
       const calls = (await harness.snapshot(LiveDoc, root.id, context))?.tools ?? [];
       return jobs.moveForeground(calls.filter((call) => call.status !== "done").length);
     },
+    stopFront: () => jobs.stopForeground(context),
     jobOutput: async (job) => terminals.screenOf(job) ?? jobs.output(job, context),
     async stopJobs(by, job) {
       const stopped = await jobs.stop(by, (one) => job === undefined || one.id === job, context);

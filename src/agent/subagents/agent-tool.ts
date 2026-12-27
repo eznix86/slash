@@ -1,4 +1,4 @@
-import type { Context } from "@earendil-works/chord/context";
+import { type Context, withAbortSignal } from "@earendil-works/chord/context";
 import {
   configure,
   type Conversation,
@@ -16,6 +16,8 @@ import type { ConversationJobs } from "~/agent/jobs/conversation-jobs.ts";
 import type { compactionFor } from "~/agent/compaction.ts";
 import { SubagentDoc } from "~/agent/questions/approval.ts";
 import { SubagentCard } from "~/agent/subagents/card.ts";
+import type { FrontSubagents } from "~/agent/subagents/front.ts";
+import { stoppedAgent } from "~/agent/jobs/front-calls.ts";
 import { type Kind, KINDS } from "~/agent/subagents/kinds.ts";
 import type { ModelRequest, RequestedModel, SubagentDefault } from "~/agent/subagents/model.ts";
 import { countSteps, followSteps } from "~/agent/subagents/progress.ts";
@@ -62,6 +64,7 @@ export type AgentToolOptions = {
   requested: ModelRequest | undefined;
   preferred: SubagentDefault | undefined;
   takeSlot: AgentSlots;
+  front: FrontSubagents;
   startInBackground: ConversationJobs["startAgent"];
 };
 
@@ -114,9 +117,9 @@ export function agentTool(options: AgentToolOptions) {
         const text = `Started in the background as subagent ${job}. You get its report when it ends.`;
         return { output: [{ type: "text", text }], details: { kind: "background" } };
       }
-      using _slot = await takeSlot(api.taskId, context, () => api.details({ kind: "waiting" }, context));
-      await api.commit((tx) => holdSlot(tx, api.conversationId, api.taskId), context);
-      const startedAt = Date.now();
+      using stopped = options.front.enter(api.taskId);
+      const untilStopped = withAbortSignal(stopped.signal, context);
+      let startedAt = Date.now();
       let conversation: Conversation | undefined;
 
       async function ended(reason?: string) {
@@ -133,7 +136,16 @@ export function agentTool(options: AgentToolOptions) {
         return { isError: true, output: [{ type: "text" as const, text }], details: await ended(reason) };
       }
 
+      async function stoppedByUser() {
+        const { steps, seconds, usedWeb } = await ended();
+        const result = stoppedAgent({ steps, seconds });
+        return { ...result, details: { ...result.details, ...(usedWeb && { usedWeb }) } };
+      }
+
       try {
+        using _slot = await takeSlot(api.taskId, untilStopped, () => api.details({ kind: "waiting" }, context));
+        await api.commit((tx) => holdSlot(tx, api.conversationId, api.taskId), context);
+        startedAt = Date.now();
         await api.details({ kind: "running", steps: 0, startedAt }, context);
         const id = await childId({ kind, title, chosen: await chosenModel(model), machine }, api, context);
         conversation = await child(id, context);
@@ -145,8 +157,9 @@ export function agentTool(options: AgentToolOptions) {
         let settled;
         try {
           const request = { type: "input", content: task, requestId: `agent:${api.taskId}` } as const;
+          stopped.signal.throwIfAborted();
           const submission = await (await api.conversation(id, context))!.submit(request, context);
-          settled = await submission.wait(context);
+          settled = await submission.wait(untilStopped);
         } finally {
           await progress.stop();
         }
@@ -156,6 +169,7 @@ export function agentTool(options: AgentToolOptions) {
       } catch (error) {
         context.abortSignal?.throwIfAborted();
         await conversation?.abort(context);
+        if (stopped.signal.aborted) return await stoppedByUser();
         return await failed(messageOf(error));
       }
     },

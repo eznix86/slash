@@ -56,7 +56,7 @@ test("Ctrl+B sends the run away with its question open, and the notification is 
   await until(() => notified().length === 1 || undefined);
   const opened = await openFirst(project());
   await shown(opened, RUN);
-  opened.type(CTRL_C);
+  opened.type(CTRL_C + CTRL_C);
   await opened.shows("Ask anything");
   opened.type("\x1b");
   await opened.child.exited;
@@ -92,7 +92,7 @@ test("a subagent's risky command says who asks, and Ctrl+C stops the run with th
   const run = startInTerminal(scripted, ["go"], { FAUX_SCRIPT: "shipping" });
   await run.shows(RUN);
   expect(run.display()).toContain('asked by the subagent "ship it"');
-  run.type(CTRL_C);
+  run.type(CTRL_C + CTRL_C);
   expect(await run.child.exited).toBe(130);
 });
 

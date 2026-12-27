@@ -203,6 +203,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     requested: options.requestedModel,
     preferred: options.subagentModel,
     takeSlot: jobs.takeSlot,
+    front: jobs.frontAgents,
     startInBackground: jobs.startAgent,
     compactionFor: (window) => compactionFor(window, compactAt),
     child: async (id, context) => (await harness.conversation(id, context))!,

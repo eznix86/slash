@@ -64,6 +64,7 @@ export function overWire(direct: Direct): Direct {
       settled: (id) => call("settled", inner.settled, id),
       queued: () => call("queued", inner.queued),
       moveCommands: () => call("moveCommands", inner.moveCommands),
+      stopFront: () => call("stopFront", inner.stopFront),
       resume: () => call("resume", inner.resume),
       waitUntilIdle: () => call("waitUntilIdle", inner.waitUntilIdle),
       abort: () => call("abort", inner.abort),

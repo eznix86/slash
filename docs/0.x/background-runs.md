@@ -75,7 +75,7 @@ A run that had already finished is reported as not stopped.
 An opened task is a chat whose run works in the background process. It shows the conversation, then goes on live.
 
 - Steering, Ctrl+O and Ctrl+T work.
-- Ctrl+C stops the run.
+- Esc or Ctrl+C [stops](./working#stop-or-leave-a-run) the command in front first, then the run.
 - Ctrl+B leaves it running. Closing the terminal does too.
 - Esc at `›` leaves.
 

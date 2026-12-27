@@ -9,6 +9,7 @@ export type ActivityStatus = {
   context?: { tokens: number; contextWindow?: number };
   asides?: string[];
   on?: string;
+  isStoppable?: boolean;
 };
 
 export const QUIET_MS = 150;
@@ -42,6 +43,7 @@ export function createActivity({ repaint, palette }: { repaint: () => void; pale
     },
     show,
     later: () => show(status),
+    isStoppable: () => status.isStoppable === true,
     hide() {
       clearTimeout(delay);
       clearTimeout(change);

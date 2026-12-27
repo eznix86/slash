@@ -36,7 +36,11 @@ export type KeyboardView = {
   suspend: () => void;
   resume: () => void;
   steer: (key: Key, isTypingAhead: boolean) => boolean;
+  stopPress: (key: "cancel") => boolean;
+  isSpent: () => boolean;
 };
+
+const STOPPING = new Set<Key["name"]>(["cancel", "escape"]);
 
 export function createKeyboard(write: (escape: string) => void, view: KeyboardView) {
   const { stdin } = process;
@@ -60,7 +64,11 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
   }
 
   function typedDuringRun(keys: Key[], earlier: Key[]) {
-    if (keys.some((key) => key.name === "cancel")) pressCtrlC(0);
+    let isStopping = false;
+    for (const key of keys) {
+      if (key.name === "cancel" && !view.stopPress(key.name)) isStopping = true;
+    }
+    if (isStopping) pressCtrlC(0);
     const kept: Key[] = [];
     for (const [at, key] of keys.entries()) {
       if (captor) {
@@ -119,7 +127,9 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     }
   }
 
-  function receive(typed: Key[]) {
+  function receive(read: Key[]) {
+    const isSpent = watching === undefined && !captor && view.isSpent();
+    const typed = isSpent ? read.filter((key) => !STOPPING.has(key.name)) : read;
     if (typed.length > 0) view.pressed();
     const keys = (captor ? captor(typed) : typed).filter((key) => !obey(key));
     const isRunning = watching !== undefined && !listener;
