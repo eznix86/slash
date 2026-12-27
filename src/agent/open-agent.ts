@@ -20,6 +20,7 @@ import { messageOf } from "~/support/message-of.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import { zoneAtStart } from "~/support/zone.ts";
 import { createConversationJobs } from "~/agent/jobs/conversation-jobs.ts";
+import { closeAfter } from "~/agent/close-after.ts";
 import { compactionFor, crowdedContext } from "~/agent/compaction.ts";
 import { createCompactor } from "~/agent/compactor.ts";
 import { endCommands } from "~/agent/end-commands.ts";
@@ -275,6 +276,19 @@ export async function openAgent(options: AgentOptions, context: Context) {
     context,
   );
   let root: Awaited<ReturnType<Harness["root"]>>;
+  const commands = restoreOnExit(() => {
+    endCommands(envs.all());
+    machines.close();
+  });
+  async function close() {
+    await using steps = new AsyncDisposableStack();
+    steps.defer(() => undo.end());
+    steps.use(commands);
+    steps.defer(() => harness.close(context));
+    steps.defer(() => terminals[Symbol.asyncDispose]());
+    steps.defer(() => compactor.stop(context).catch(() => {}));
+    steps.defer(() => schedules.close());
+  }
   try {
     root = await harness.root(context, { agent: { model, cwd } });
     const owner = (await root.agent(context)).cwd;
@@ -289,10 +303,6 @@ export async function openAgent(options: AgentOptions, context: Context) {
     await asking.follow(context);
     const live = await harness.snapshot(LiveDoc, root.id, context);
     if (live?.run === undefined) await jobs.resumeAgents(context);
-    const commands = restoreOnExit(() => {
-      endCommands(envs.all());
-      machines.close();
-    });
     return {
       session,
       sessionName: options.sessionName,
@@ -307,20 +317,10 @@ export async function openAgent(options: AgentOptions, context: Context) {
       compactor,
       readCompactAt,
       hasUnfinishedRun: live?.run !== undefined,
-      async [Symbol.asyncDispose]() {
-        schedules.close();
-        try {
-          using _commands = commands;
-          await compactor.stop(context).catch(() => {});
-          await terminals[Symbol.asyncDispose]();
-          await harness.close(context);
-        } finally {
-          await undo.end();
-        }
-      },
+      [Symbol.asyncDispose]: close,
     };
   } catch (error) {
-    await harness.close(context);
+    await closeAfter(error, close, { clock, warn });
     throw error;
   }
 }

@@ -371,7 +371,12 @@ test.each([
   using _opening = spyOn(agents, "openAgent").mockImplementation(async (...asked) => {
     const agent = await open(...asked);
     const close = () => agent[Symbol.asyncDispose]();
-    return { ...agent, [Symbol.asyncDispose]: () => close().then(() => void closed.push(asked[0].session)) };
+    const failingClose = async () => {
+      await close();
+      closed.push(asked[0].session);
+      throw new Error("close failed");
+    };
+    return { ...agent, [Symbol.asyncDispose]: failingClose };
   });
 
   await expect(host.open()).rejects.toThrow(/EISDIR|ENOTEMPTY|EEXIST/);

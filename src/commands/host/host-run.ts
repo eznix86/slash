@@ -2,6 +2,7 @@ import { basename, dirname } from "node:path";
 import { eachChange } from "~/agent/changes.ts";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
 import { ticking } from "~/agent/schedules/status.ts";
+import { closeAfter } from "~/agent/close-after.ts";
 import type { Conversation } from "~/agent/conversation.ts";
 import { serveWatches } from "~/agent/serve-conversation.ts";
 import { type AppOptions, openApp } from "~/app.ts";
@@ -144,22 +145,26 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     const { claim, start } = present(claimed);
     const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
     const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
-    await using opening = new AsyncDisposableStack();
     const { thinking, conversation: agent } = await openLocal(app, claim, model, how);
-    opening.use(agent);
-    saveHostAddress(claim.session.path, basename(socket));
     const { levels, chosen, inEffect } = thinking;
     const offered = { levels, chosen, inEffect };
-    const runs = hostedConversation(agent, {
-      measures: start.measures,
-      thinking: offered,
-      onIdle() {
-        job?.idle();
-        rest(runs);
-      },
-    });
-    resident = { agent, runs, watches: serveWatches(runs.conversation), model };
-    opening.move();
+    let runs: HostedConversation;
+    try {
+      saveHostAddress(claim.session.path, basename(socket));
+      runs = hostedConversation(agent, {
+        measures: start.measures,
+        thinking: offered,
+        onIdle() {
+          job?.idle();
+          rest(runs);
+        },
+      });
+      resident = { agent, runs, watches: serveWatches(runs.conversation), model };
+    } catch (error) {
+      const told = { clock: app.clock, warn: app.terminal.warn };
+      await closeAfter(error, () => agent[Symbol.asyncDispose](), told);
+      throw error;
+    }
     void followAsked(agent).catch(() => {});
     const { jobs, isTelling } = await agent.status();
     if (jobs.length > 0 || isTelling) runs.followJobs();

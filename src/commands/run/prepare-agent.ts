@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
+import { closeAfter } from "~/agent/close-after.ts";
 import { localConversation } from "~/agent/local-conversation.ts";
 import { openAgent } from "~/agent/open-agent.ts";
 import { requestedModels, subagentDefault } from "~/agent/subagents/model.ts";
@@ -47,7 +48,6 @@ export async function openLocal(
   await useSavedDetails(app);
 
   const machines = await openMachines(app.home, terminal.warn);
-  await using opening = new AsyncDisposableStack();
   const agent = await openAgent(
     {
       session: claim.session.path,
@@ -83,15 +83,19 @@ export async function openLocal(
     },
     context,
   );
-  opening.use(agent);
-  if (claim.session.becomesCurrent) saveCurrentSession(place.sessions, basename(claim.session.path));
-  const conversation = localConversation(agent, {
-    contextWindow: app.catalog.models.getModel(model.provider, model.modelId)?.contextWindow,
-    think: (level) => app.catalog.think(model, level),
-    warn: terminal.warn,
-  });
-  opening.move();
-  return { thinking, conversation };
+  try {
+    if (claim.session.becomesCurrent) saveCurrentSession(place.sessions, basename(claim.session.path));
+    const conversation = localConversation(agent, {
+      contextWindow: app.catalog.models.getModel(model.provider, model.modelId)?.contextWindow,
+      think: (level) => app.catalog.think(model, level),
+      warn: terminal.warn,
+    });
+    return { thinking, conversation };
+  } catch (error) {
+    const told = { clock: app.clock, warn: terminal.warn };
+    await closeAfter(error, () => agent[Symbol.asyncDispose](), told);
+    throw error;
+  }
 }
 
 const jobSettingOf = (plan: JobPlan) =>
