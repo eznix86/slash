@@ -1,4 +1,4 @@
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
 
 const ANCHOR_ROWS = 3;
 
@@ -35,8 +35,8 @@ export function createScroll() {
       else if (key.name === "down") moveTo(top + 1);
       else if (key.name === "pageUp") moveTo(top - room);
       else if (key.name === "pageDown") moveTo(top + room);
-      else if (key.name === "text" && !key.isPasted && key.text === "g") moveTo(0);
-      else if (key.name === "text" && !key.isPasted && key.text === "G") moveTo(lowest());
+      else if (typed(key) === "g") moveTo(0);
+      else if (typed(key) === "G") moveTo(lowest());
     },
     window(next: string[], height: number) {
       body = next;

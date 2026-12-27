@@ -1,5 +1,5 @@
 import type { Input } from "~/console/prompts/input.ts";
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
 import { draftText, editDraft, sendable } from "~/console/prompts/message.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -95,8 +95,9 @@ export function createSteering({ palette, repaint, isTypingAhead }: SteeringOpti
         state.to.sendNow();
         return true;
       }
-      if (key.name !== "text" || key.isPasted || !/^[/!]/.test(key.text)) return false;
-      state = drafting(state.to, key.text.replace(/^\//, ""));
+      const text = typed(key);
+      if (text === undefined || !/^[/!]/.test(text)) return false;
+      state = drafting(state.to, text.replace(/^\//, ""));
       repaint();
       return true;
     },

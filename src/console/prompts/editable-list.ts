@@ -1,6 +1,6 @@
 import { editInput, type Input, renderInput } from "~/console/prompts/input.ts";
 import { createCursor, emptyRow, isRemovalKey, itemRows } from "~/console/prompts/item-list.ts";
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
 import { createPressAgain } from "~/console/prompts/press-again.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -73,15 +73,14 @@ export function editableListPrompt<Item>(
       return;
     }
     const { clearing } = list;
-    if (clearing && key.name === "text" && !key.isPasted && key.text === clearing.letter) {
+    if (clearing && typed(key) === clearing.letter) {
       if (clearing.isOffered()) pressTwice(CLEAR_TARGET, clearing.clear);
       return;
     }
     marks.forget();
     if (key.name === "up" || key.name === "down") cursor.move(key.name === "up" ? -1 : 1);
     if (key.name === "enter") list.enter(item, editor);
-    if (key.name !== "text" || key.isPasted) return;
-    for (const letter of key.text) {
+    for (const letter of typed(key) ?? "") {
       if (mode.kind === "list") list.letter?.(letter, cursor.selected().item, editor);
       else pressInInput({ name: "text", text: letter }, mode);
     }

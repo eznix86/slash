@@ -3,9 +3,7 @@ import { createAnnouncements } from "~/console/announcements.ts";
 import { createAnswerOutput } from "~/console/answer-output.ts";
 import type { ActivityStatus } from "~/console/components/activity.ts";
 import { createStreamedAnswer } from "~/console/components/streamed-answer.ts";
-import type { AgentProgress } from "~/console/components/agent-progress.ts";
-import type { Output } from "~/console/components/command-output.ts";
-import { createToolGroup, ranCall, type ToolCall } from "~/console/components/tool-group.ts";
+import { createToolGroup, ranCall } from "~/console/components/tool-group.ts";
 import { createDetailsSwitch, createRecall } from "~/console/details.ts";
 import { decoratedReport } from "~/console/decorated-report.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
@@ -27,7 +25,7 @@ import { createSteeringControls } from "~/console/steering-controls.ts";
 import { createSteering } from "~/console/steering.ts";
 import { createThinkingSwitch } from "~/console/thinking-switch.ts";
 import { createWriters } from "~/console/writers.ts";
-import { withShortActivity, withShortPath } from "~/console/tool-paths.ts";
+import { reportedSurface } from "~/console/reported-surface.ts";
 import { createRunView } from "~/console/work/run-view.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import type { Ran } from "~/support/user-command.ts";
@@ -269,6 +267,7 @@ export function createTerminal() {
       return { [Symbol.dispose]: () => void (stopWaiting = undefined) };
     },
     showAllText: streamed.showAllText,
+    ...reportedSurface(report, streamed.finish),
     ...questions,
     ...controls,
     ...announcements,
@@ -339,12 +338,6 @@ export function createTerminal() {
       ranShown.delete(ran.id);
     },
     lend: keyboard.lend,
-    tool(call: ToolCall) {
-      report.tool(withShortPath(call));
-    },
-    toolProgress(id: string, progress: AgentProgress) {
-      report.toolProgress(id, withShortActivity(progress));
-    },
     showsDetails: decorated,
     showQuestions: questionPanel.show,
     useDetails: detailsSwitch.use,
@@ -356,17 +349,7 @@ export function createTerminal() {
       recall.reset();
       activity.startRun(startedAt);
     },
-    working(next: ActivityStatus) {
-      report.working(next);
-    },
-    toolOutput(id: string, output: Output) {
-      report.toolOutput(id, output);
-    },
-    thinking: answers.thinking,
-    answer: answers.answer,
-    endThought: answers.endThought,
-    textHasFlowedOut: answers.textHasFlowedOut,
-    endMessage: answers.endMessage,
+    ...answers,
     standBy(status: ActivityStatus | undefined) {
       standing = status;
       if (status) report.working(status);

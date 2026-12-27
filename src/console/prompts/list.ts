@@ -17,6 +17,14 @@ export type List = { filter: Input; selected: number };
 const MOST_ROWS = 10;
 const ROWS_AROUND_OPTIONS = 4;
 
+export function windowAt(selected: number, length: number, most: number) {
+  return Math.max(0, Math.min(selected - Math.floor(most / 2), length - most));
+}
+
+export function step(index: number, by: number, count: number) {
+  return (index + by + count) % count;
+}
+
 export function createList(options: Option[], initialValue?: string): List {
   const initial = options.findIndex((option) => option.value === initialValue);
   return { filter: emptyInput, selected: Math.max(0, initial) };
@@ -32,8 +40,8 @@ export function matching<T extends string>(options: Option<T>[], { filter }: Lis
 export function editList(options: Option[], list: List, key: Key): List {
   const count = matching(options, list).length;
   if (key.name === "up" || key.name === "down") {
-    const step = key.name === "up" ? -1 : 1;
-    return { ...list, selected: count ? (list.selected + step + count) % count : 0 };
+    const by = key.name === "up" ? -1 : 1;
+    return { ...list, selected: count ? step(list.selected, by, count) : 0 };
   }
   const filter = editInput(list.filter, key);
   const isSameText = filter.before + filter.after === list.filter.before + list.filter.after;
@@ -53,7 +61,7 @@ export function renderList(
 ) {
   const found = matching(options, list);
   const most = Math.max(1, Math.min(MOST_ROWS, rows - ROWS_AROUND_OPTIONS - (note ? 1 : 0)));
-  const first = Math.max(0, Math.min(list.selected - Math.floor(most / 2), found.length - most));
+  const first = windowAt(list.selected, found.length, most);
   const window = found.slice(first, first + most);
   const hidden = found.length - window.length;
   const shown = window.map((option, index) => renderOption(option, first + index === list.selected, columns, palette));

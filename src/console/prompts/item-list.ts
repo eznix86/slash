@@ -1,4 +1,5 @@
-import type { Key } from "~/console/prompts/keys.ts";
+import { type Key, typed } from "~/console/prompts/keys.ts";
+import { step, windowAt } from "~/console/prompts/list.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { toRows } from "~/console/rendering/rows.ts";
@@ -30,9 +31,9 @@ export function createCursor<Item>(items: () => readonly Item[], idOf: (item: It
     toEnd() {
       at = { index: Number.MAX_SAFE_INTEGER };
     },
-    move(step: number) {
+    move(by: number) {
       const { items: all, index } = selected();
-      if (all.length > 0) select((index + step + all.length) % all.length);
+      if (all.length > 0) select(step(index, by, all.length));
     },
   };
 }
@@ -49,7 +50,7 @@ type Rows<Item> = {
 
 export function itemRows<Item>({ items, index, columns, rows, palette, line, whole }: Rows<Item>) {
   const most = Math.max(1, Math.min(MOST_ROWS, rows - ROWS_AROUND_ITEMS));
-  const first = Math.max(0, Math.min(index - Math.floor(most / 2), items.length - most));
+  const first = windowAt(index, items.length, most);
   const lines = items.slice(first, first + most).map((item, at) => line(item, first + at === index));
   if (items.length > most) lines.push(palette.dim(`  … ${items.length - most} more`));
   const text = whole(items[index]!);
@@ -66,5 +67,5 @@ export function emptyRow(text: string, columns: number, palette: Palette) {
 
 export function isRemovalKey(key: Key) {
   if (key.name === "backspace" || key.name === "delete") return true;
-  return key.name === "text" && !key.isPasted && key.text === "x";
+  return typed(key) === "x";
 }
