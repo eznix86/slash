@@ -18,8 +18,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   const { terminal } = app;
   const { place, session } = action;
   await using claim = await claimAgent(app, place, session, { measures: "process", offersWaysOut: true });
-  const open = await claim.prepare(action, { announce: true });
-  const opened = await open();
+  const opened = await claim.open(action, { announce: true });
   await using agent = opened.conversation;
   const ran = action.kind === "shell" ? await runInForeground(terminal, action.command) : undefined;
   if (ran) terminal.showRan(ran, "line");
