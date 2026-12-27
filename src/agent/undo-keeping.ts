@@ -12,6 +12,17 @@ import type { Live } from "~/agent/live.ts";
 
 const PROGRAM_STARTED = "started by the program";
 const CHANGING = ["write", "edit", "bash", "terminal"];
+const CARD_WAIT_MS = 300;
+
+async function unlessLate<T>(work: Promise<T>, milliseconds: number) {
+  const late = Promise.withResolvers<undefined>();
+  const timer = setTimeout(late.resolve, milliseconds, undefined);
+  try {
+    return await Promise.race([work, late.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export type UndoOptions = Pick<Live, "root"> & {
   session: string;
@@ -72,6 +83,13 @@ export function keepForUndo({ session, folder, isGlobal, warn, env, root, jobs }
       void recorder.begin(title);
     },
     afterPrompt: watch,
+    forget: () => recorder.forget(),
+    resumed: () => recorder.resumed(),
+    async changes() {
+      if (!recorder.isDirty()) return undefined;
+      const status = await jobs().status(undefined, context);
+      return isQuiet(status, "leftOut") ? unlessLate(recorder.take(), CARD_WAIT_MS) : undefined;
+    },
     end: () => recorder.end(),
   };
 }
@@ -82,5 +100,8 @@ export const noUndo = () =>
     working: async () => () => {},
     beforePrompt: async () => {},
     afterPrompt: () => {},
+    forget: () => {},
+    resumed: () => {},
+    changes: async () => undefined,
     end: async () => {},
   }) satisfies ReturnType<typeof keepForUndo>;

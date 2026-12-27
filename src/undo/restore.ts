@@ -1,5 +1,5 @@
 import { lstatSync } from "node:fs";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import type { Step } from "~/undo/changes.ts";
 import {
   ABSENT,
@@ -19,6 +19,7 @@ import {
   holdsSomething,
   MOST_RUNS,
   openHistory,
+  overlaps,
   type Replaced,
   type Run,
   type Undone,
@@ -154,9 +155,6 @@ function offeredBack(store: string, { undone }: History): Offer | undefined {
 
 const offered = (store: string, record: History, direction: Direction, past = 0) =>
   direction === "undo" ? offeredUndo(record, past) : offeredBack(store, record);
-
-const overlaps = (one: string, other: string, separator = sep) =>
-  one === other || one.startsWith(`${other}${separator}`) || other.startsWith(`${one}${separator}`);
 
 async function busyIn(history: UndoHistory, folder: string): Promise<Busy | undefined> {
   const found = (await history.openRuns()).find((one) => one.isAlive && overlaps(one.run.folder, folder));

@@ -7,6 +7,7 @@ export type Report = {
   intro: (text: string) => void;
   sent: (text: string) => void;
   measurements: (text: string) => void;
+  changes: (card: string) => void;
   aside: (text: string) => void;
   print: (text: string) => void;
   note: (text: string) => void;

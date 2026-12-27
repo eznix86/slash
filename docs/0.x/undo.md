@@ -6,7 +6,7 @@
 / undo
 ```
 
-It lists what the run changed. Press Enter to put the files back as they were before it. Each further `/ undo` goes one run further back.
+A run that changed files [ends with their list](./working#what-a-run-changed). `/ undo` lists them again. Press Enter to put the files back as they were before it. Each further `/ undo` goes one run further back.
 
 ```text
 Undo the last run · 2 min ago · fix the login test

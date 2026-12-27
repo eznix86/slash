@@ -60,7 +60,8 @@ export type Conversation = AsyncDisposable & {
   abort(): Promise<void>;
   runFailure(): Promise<RunFailure | undefined>;
   markFigures(): Promise<void>;
-  figures(): Promise<ConversationFigures>;
+  figures(wanted?: { card: boolean }): Promise<ConversationFigures>;
+  dropCard(): Promise<void>;
   setThinking(level: ModelThinkingLevel): Promise<void>;
   lastExchange(): Promise<Exchange | undefined>;
   status(after?: string): Promise<ConversationStatus>;

@@ -3,6 +3,7 @@ import type { ConversationStatus } from "~/agent/jobs/status.ts";
 import { countSchedules } from "~/agent/schedules/status.ts";
 import { reportOfRan } from "~/agent/shell/ran.ts";
 import { answerInTerminal } from "~/commands/run/answer-in-terminal.ts";
+import { withCard } from "~/commands/run/with-card.ts";
 import { claimAgent } from "~/commands/run/claim.ts";
 import { timerOf } from "~/commands/run/opened.ts";
 import { createWork } from "~/commands/work/work.ts";
@@ -35,17 +36,20 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   using work = createWork(app, { conversation: agent, place: claim.place, keepsOnLeaving: true });
   using _bar = work.show();
   let shown: EntryId | undefined;
-  let figures = await answerInTerminal(opened, terminal, {
-    unfinished: agent.hasUnfinishedRun ? "resume" : undefined,
-    prompt: action.kind === "shell" ? reportOfRan(ran!) : action.prompt,
-    ran,
-    typeAhead: "discarded",
-    waitsForJobs: true,
-    clock: app.clock,
-    shownThrough: (entry) => (shown = entry),
-  });
-  if (await finishSummary(terminal, agent, shown)) figures = await agent.figures();
-  terminal.measurements({ ...figures, model: opened.model.modelId }, { timedBy: timerOf(opened) });
+  const undo = `${COMMAND_NAME} undo`;
+  let figures = await withCard(opened, terminal, undo, () =>
+    answerInTerminal(opened, terminal, {
+      unfinished: agent.hasUnfinishedRun ? "resume" : undefined,
+      prompt: action.kind === "shell" ? reportOfRan(ran!) : action.prompt,
+      ran,
+      typeAhead: "discarded",
+      waitsForJobs: true,
+      clock: app.clock,
+      shownThrough: (entry) => (shown = entry),
+    }),
+  );
+  if (await finishSummary(terminal, agent, shown)) figures = { ...(await agent.figures()), changed: figures.changed };
+  terminal.measurements({ ...figures, model: opened.model.modelId }, { timedBy: timerOf(opened) }, undo);
   await sayUndoCoverage(terminal, claim.place);
   noteWaitingSchedules(app, await agent.status(), place);
   await terminal.viewsClosed();

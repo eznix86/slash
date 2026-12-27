@@ -21,6 +21,7 @@ export function decoratedReport({ screen, activity, palette, tools, beforeTool }
     intro: (text) => screen.print("intro", palette.dim(text)),
     sent: (text) => screen.print("prompt", sentMessage(text, palette)),
     measurements: (text) => screen.print("measurements", palette.dim(text)),
+    changes: (card) => screen.print("measurements", card),
     aside: (text) => note(palette.dim(text)),
     print: note,
     note: (text) => note(palette.muted(text)),

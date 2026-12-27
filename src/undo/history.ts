@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { readIfPresent } from "~/support/files.ts";
 import { isHeld, waitForLock } from "~/support/lock.ts";
 import { blobsIn, type Change, type Lines } from "~/undo/changes.ts";
@@ -57,11 +57,15 @@ export type OpenRun = {
   title: string;
   startedAt: number;
   hasChanged: boolean;
+  isCardless?: boolean;
   watched: Watched;
   scope:
     | ({ kind: "folder" } & Snapshot)
     | { kind: "touched" | "partial"; files: Record<string, Touched>; inodes: Record<string, number> };
 };
+
+export const overlaps = (one: string, other: string, separator = sep) =>
+  one === other || one.startsWith(`${other}${separator}`) || other.startsWith(`${one}${separator}`);
 
 const EMPTY: History = { runs: [], undone: [], notes: [], coverage: { kind: "whole" }, recorded: 0 };
 
@@ -195,7 +199,10 @@ export function openHistory(store: string) {
       }
     },
     async close(history: History, open: OpenRun, { limits, isInterrupted = false }: Closing) {
-      if (!open.hasChanged) return forget(open.id);
+      if (!open.hasChanged) {
+        await forget(open.id);
+        return undefined;
+      }
       const measuring = { hidden, limits, isInterrupted, inodesAtStart };
       const { changes, skipped } = await measure(repository, open, measuring);
       const others = await openRuns();
@@ -203,9 +210,10 @@ export function openHistory(store: string) {
         history.runs.some((run) => run.endedAt > open.startedAt) ||
         others.some((other) => other.isAlive && other.run.id !== open.id && other.run.hasChanged);
       const reach: Run["reach"] = open.scope.kind === "partial" ? "partial" : "usual";
+      let saved: Run | undefined;
       if (holdsSomething({ changes, skipped, reach })) {
         const { id, folder, session, title, startedAt } = open;
-        const run = {
+        saved = {
           id,
           folder,
           session,
@@ -218,13 +226,17 @@ export function openHistory(store: string) {
           isInterrupted,
           reach,
         };
-        history.runs = [...history.runs, run].slice(-MOST_RUNS);
+        history.runs = [...history.runs, saved].slice(-MOST_RUNS);
         history.recorded++;
         await write(history);
       }
+      const hasNeighbors = others.some(
+        (other) => other.isAlive && other.run.id !== open.id && overlaps(other.run.folder, open.folder),
+      );
       await forget(open.id);
       const isIdle = others.every((other) => !other.isAlive || other.run.id === open.id);
       if (isIdle && history.recorded % CLEAN_EVERY === 0 && history.recorded > 0) repository.cleanInBackground();
+      return saved && { run: saved, hasNeighbors };
     },
   };
 }

@@ -1,5 +1,6 @@
 import { shortModelName } from "~/console/rendering/model-name.ts";
 import { twoDigits } from "~/support/two-digits.ts";
+import type { ChangedFiles } from "~/undo/changed-files.ts";
 
 export type ConversationFigures = {
   tokens?: number;
@@ -7,6 +8,7 @@ export type ConversationFigures = {
   cacheShare?: number;
   cost?: number;
   measured?: Measurements;
+  changed?: ChangedFiles;
 };
 
 export type ClosingFigures = ConversationFigures & { model?: string };

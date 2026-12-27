@@ -35,6 +35,7 @@ async function compared(cli: string, scenario: Scenario, crossing: string[]) {
   const direct = await createProject();
   const wired = await createProject({ command: [process.execPath, cli] });
   try {
+    await Promise.all([direct, wired].map((project) => Bun.write(join(project.folder, ".gitignore"), "go\n")));
     const [expected, actual] = await Promise.all(
       [direct, wired].map(async (project) => {
         const screen = await scenario(project);
@@ -46,11 +47,11 @@ async function compared(cli: string, scenario: Scenario, crossing: string[]) {
       }),
     );
     expect(actual).toBe(expected!);
-    const calls = (await Bun.file(join(wired.folder, "wired")).text()).split("\n");
+    const calls = (await Bun.file(join(wired.home, "wired")).text()).split("\n");
     for (const name of ["watch", "submit", "settled", "markFigures", "close", ...crossing]) {
       expect(calls).toContain(name);
     }
-    expect(await Bun.file(join(direct.folder, "wired")).exists()).toBe(false);
+    expect(await Bun.file(join(direct.home, "wired")).exists()).toBe(false);
     return actual!;
   } finally {
     await Promise.all([direct.remove(), wired.remove()]);
@@ -61,6 +62,11 @@ test.concurrent.each(WIRES)("a streamed answer with tool calls looks the same ov
   const screen = await compared(cli, async (project) => finished(start(project, "tools")), ["figures"]);
   expect(screen).toContain("tool-ran");
   expect(screen).toContain("word39");
+});
+
+test.concurrent.each(WIRES)("the card of changed files looks the same over %s", async (_wire, cli) => {
+  const screen = await compared(cli, async (project) => finished(start(project, "files")), ["figures"]);
+  expect(screen).toContain("● note.txt new +1 · / undo takes it back");
 });
 
 test.concurrent.each(WIRES)("steering and a follow-up look the same over %s", async (_wire, cli) => {

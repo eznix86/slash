@@ -25,6 +25,7 @@ export function plainReport(write: (text: string) => void): Report {
     intro: line,
     sent: (text) => line(`› ${text}`),
     measurements: line,
+    changes: line,
     aside: line,
     print: line,
     note: line,

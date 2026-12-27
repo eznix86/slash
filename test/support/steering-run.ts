@@ -9,6 +9,7 @@ export const HELP = "enter send · tab send after the answer · esc close";
 export let project: Awaited<ReturnType<typeof createProject>>;
 beforeEach(async () => {
   project = await createProject();
+  await Bun.write(join(project.folder, ".gitignore"), "go\n");
 });
 afterEach(() => project.remove());
 

@@ -18,6 +18,7 @@ import { isVisitFrame, isVisitStep, type VisitStep } from "~/agent/terminals/vis
 import type { ConversationFigures } from "~/console/measurements.ts";
 import { isRecord, isNumber, isOptionalNumber, isOptionalText, isText } from "~/support/guards.ts";
 import { isQuestions, isReply, type Reply } from "~/support/question.ts";
+import { isChangedFiles } from "~/undo/changed-files.ts";
 
 type Request = (...args: never[]) => Promise<unknown>;
 
@@ -138,6 +139,10 @@ const isFigures = (value: unknown): value is ConversationFigures =>
   [value.tokens, value.contextWindow, value.cacheShare, value.cost].every(isOptionalNumber) &&
   (value.measured === undefined || isRecord(value.measured));
 
+export function readCard({ changed, ...figures }: ConversationFigures): ConversationFigures {
+  return isChangedFiles(changed) ? { ...figures, changed } : figures;
+}
+
 const answering = (args: unknown[]): args is [question: number, reply: Reply] =>
   args.length === 2 && isNumber(args[0]) && isReply(args[1]);
 
@@ -176,6 +181,7 @@ export const CALLS = {
   runFailure: { takes: none, gives: optional(isRunFailure) },
   markFigures: { takes: none, gives: isNothing },
   figures: { takes: none, gives: isFigures },
+  dropCard: { takes: none, gives: isNothing },
   setThinking: { takes: one(isThinkingLevel), gives: isNothing },
   lastExchange: { takes: none, gives: optional(isExchange) },
   status: { takes: statusAfter, gives: isStatus },

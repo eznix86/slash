@@ -81,6 +81,7 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
         startedAt = Date.now();
         await startClock();
         if (!hasMarked) await mark();
+        else await agent.dropCard();
       }
       return await start();
     } finally {
@@ -140,7 +141,7 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
       await agent.setThinking(chosen);
       level = { ...level, chosen, inEffect: chosen };
     },
-    figures: async () => ({ ...(await agent.figures()), measured: measured ?? measureProcess(since) }),
+    figures: async (wanted) => ({ ...(await agent.figures(wanted)), measured: measured ?? measureProcess(since) }),
   };
 
   return {

@@ -3,6 +3,7 @@ import { countSchedules, ticking } from "~/agent/schedules/status.ts";
 import { reportOfRan } from "~/agent/shell/ran.ts";
 import { clockTime } from "~/agent/schedules/when.ts";
 import { followTranscript, newestEntry } from "~/agent/transcript/follow.ts";
+import { withCard } from "~/commands/run/with-card.ts";
 import { answerAtPrompt } from "~/commands/run/follow-questions.ts";
 import { type AnswerOptions, answerInTerminal } from "~/commands/run/answer-in-terminal.ts";
 import { goneOf, timerOf } from "~/commands/run/opened.ts";
@@ -44,6 +45,8 @@ type Talk = Chat & {
   compaction: IdleCompaction;
   isFirstMachineDue: Awaited<ReturnType<typeof watchFirstMachine>>;
 };
+
+const CHAT_UNDO = "/undo";
 
 const ASK = { kind: "ask" } satisfies Step;
 const LEFT = { kind: "left" } satisfies Step;
@@ -232,9 +235,9 @@ async function takeTurn({ terminal, clock }: App, stay: Stay, turn: TurnOptions)
   try {
     using _cursor = terminal.hideCursor();
     const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock };
-    const figures = await answerInTerminal(stay, terminal, options);
+    const figures = await withCard(stay, terminal, CHAT_UNDO, () => answerInTerminal(stay, terminal, options));
     const meter = { since: started, timedBy: timerOf(stay) };
-    terminal.measurements({ ...figures, model: stay.model.modelId }, meter);
+    terminal.measurements({ ...figures, model: stay.model.modelId }, meter, CHAT_UNDO);
     await sayUndoCoverage(terminal, stay.present.place);
   } catch (error) {
     if (error instanceof Departed || goneOf(stay)?.aborted) throw error;

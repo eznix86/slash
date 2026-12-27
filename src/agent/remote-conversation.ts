@@ -1,5 +1,5 @@
 import type { Op } from "@earendil-works/chord/delta";
-import { type Call, type CallName, CALLS } from "~/agent/conversation-calls.ts";
+import { type Call, type CallName, CALLS, readCard } from "~/agent/conversation-calls.ts";
 import type { Conversation, RunClock, ViewWatch } from "~/agent/conversation.ts";
 import { isRecord } from "~/support/guards.ts";
 
@@ -60,7 +60,9 @@ export function remoteConversation({ session, link, close }: RemoteOptions): Con
     ]),
   ) as Pick<Conversation, CallName>;
 
-  return { ...calls, session, hasUnfinishedRun: false, watch, [Symbol.asyncDispose]: close };
+  const figures = async () => readCard(await calls.figures());
+
+  return { ...calls, figures, session, hasUnfinishedRun: false, watch, [Symbol.asyncDispose]: close };
 }
 
 function readOpening(body: unknown): Opening {
