@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readAction } from "~/commands/command-line/command-line.ts";
-import { chatWordIn } from "~/commands/command-line/words.ts";
+import { slashCommandIn } from "~/commands/command-line/words.ts";
 
 const action = (line: string) => readAction(line.split(" "), { readPiped: async () => "", stdinIsTerminal: true });
 
@@ -30,7 +30,7 @@ test("undo is a word only when the rest fits it", async () => {
     prompt: "undo the last change",
   });
   expect(await action("new undo")).toMatchObject({ kind: "prompt", prompt: "undo" });
-  expect(chatWordIn("/undo")).toBe("undo");
+  expect(slashCommandIn("/undo")).toBe("undo");
 });
 
 test("--older names a run further back, and only for undo", async () => {

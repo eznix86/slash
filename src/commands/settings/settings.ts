@@ -1,5 +1,6 @@
 import type { App } from "~/app.ts";
 import { screenChanges } from "~/commands/screen-changes.ts";
+import { sayFailure } from "~/commands/say-failure.ts";
 import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { Action } from "~/commands/command-line/action.ts";
 import {
@@ -20,7 +21,7 @@ import { clean } from "~/console/rendering/clean.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
 import { thinkingFor } from "~/models/thinking.ts";
-import { describeFailure, Interrupted } from "~/support/interrupt.ts";
+import { Interrupted } from "~/support/interrupt.ts";
 import { messageOf } from "~/support/message-of.ts";
 
 const OF_THE_CONVERSATION = { value: "", label: "The model of the conversation" };
@@ -49,7 +50,7 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
     if (row.name === "thinking") await followThinking(app, await defaultModelOf(app), chatModel);
     await noteWhatCounts(app, chatModel, changedSince(before, await settingRows(app)));
   } catch (error) {
-    if (!(error instanceof Interrupted)) app.terminal.fail(describeFailure(error));
+    sayFailure(app.terminal, error);
   }
 }
 

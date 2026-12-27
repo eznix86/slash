@@ -6,7 +6,7 @@ import type { IdleCompaction } from "~/commands/compaction/idle-compaction.ts";
 import { hasWork, leaveQuestion, type LeftWork, workIn } from "~/commands/chat/leaving.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
-import { chatWordIn, switchesIn } from "~/commands/command-line/words.ts";
+import { slashCommandIn, switchesIn } from "~/commands/command-line/words.ts";
 import type { Draft, LeaveKey } from "~/console/prompts/message.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { Interrupted } from "~/support/interrupt.ts";
@@ -89,7 +89,7 @@ function leaveWarning(stay: Stay, work: LeftWork, key: LeaveKey, sent: string) {
   if (!hasWork(work)) return undefined;
   if (!sent) return leaveQuestion(key, work, { canKeep: stay.kind === "hosted" });
   if (stay.present.kind !== "here" || !switchesIn(sent)) return undefined;
-  const lost = chatWordIn(sent) === "models" ? { jobs: work.jobs, schedules: [] } : work;
+  const lost = slashCommandIn(sent) === "models" ? { jobs: work.jobs, schedules: [] } : work;
   return hasWork(lost) ? leaveQuestion(key, lost, { canKeep: false }) : undefined;
 }
 
