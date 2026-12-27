@@ -5,7 +5,7 @@ import { clockTime } from "~/agent/schedules/when.ts";
 import { followTranscript, newestEntry } from "~/agent/transcript/follow.ts";
 import { answerAtPrompt } from "~/commands/run/follow-questions.ts";
 import { type AnswerOptions, answerInTerminal } from "~/commands/run/answer-in-terminal.ts";
-import { goneOf } from "~/commands/run/opened.ts";
+import { goneOf, timerOf } from "~/commands/run/opened.ts";
 import { type Next, nextInput, sendingAway } from "~/commands/chat/idle-prompt.ts";
 import { runInForeground } from "~/commands/run/foreground-command.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
@@ -233,7 +233,8 @@ async function takeTurn({ terminal, clock }: App, stay: Stay, turn: TurnOptions)
     using _cursor = terminal.hideCursor();
     const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock };
     const figures = await answerInTerminal(stay, terminal, options);
-    terminal.measurements({ ...figures, model: stay.model.modelId }, started);
+    const meter = { since: started, timedBy: timerOf(stay) };
+    terminal.measurements({ ...figures, model: stay.model.modelId }, meter);
     await sayUndoCoverage(terminal, stay.present.place);
   } catch (error) {
     if (error instanceof Departed || goneOf(stay)?.aborted) throw error;

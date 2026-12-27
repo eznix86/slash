@@ -37,7 +37,7 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
         model,
         thinking,
         hasUnfinishedRun,
-        timedHere: measures,
+        timedBy: "screen",
         close: () =>
           joined.close().then(
             () => {},
