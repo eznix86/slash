@@ -11,6 +11,8 @@ export type ConversationFigures = {
 
 export type ClosingFigures = ConversationFigures & { model?: string };
 
+export type TimedBy = "screen" | "host";
+
 const DOLLARS = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function formatMeasurements(measured: Measurements, figures: ClosingFigures = {}) {
