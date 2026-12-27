@@ -37,7 +37,6 @@ export type ToolCall = {
 export type ToolGroupOptions = {
   details?: { shown: boolean };
   height?: () => number;
-  onFreeze?: (calls: ToolCall[]) => void;
 };
 
 export function ranCall({ id, command, end, output }: Ran, shown: "line" | "with output" = "with output"): ToolCall {
@@ -49,49 +48,26 @@ export function ranCall({ id, command, end, output }: Ran, shown: "line" | "with
 const SHOWN_OF_YOURS = 3;
 
 export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}) {
-  const { details = { shown: false }, height = () => Infinity, onFreeze = () => {} } = options;
+  const { details = { shown: false }, height = () => Infinity } = options;
   let calls: ToolCall[] = [];
-  let isHeaded = true;
-  const printedRows = new Map<string, number>();
 
   function layout(columns: number) {
-    const sections = layoutToolGroup(calls, columns, palette, { isShown: details.shown, isHeaded });
+    const sections = layoutToolGroup(calls, columns, palette, { isShown: details.shown });
     const rowsOf = (lines: string[]) => lines.flatMap((line) => toRows(line, columns));
     const measured = sections.map(({ call, lines, output }) => ({
       call,
       rows: rowsOf(lines),
       output: output && { rows: rowsOf(output.lines), trunk: output.trunk },
     }));
-    return fitted(measured, height(), palette).map((section) => ({
-      ...section,
-      rows: section.rows.slice(printedRows.get(section.call?.id ?? "") ?? 0),
-    }));
+    return fitted(measured, height(), palette);
   }
 
   const block: Block = {
     kind: "tools",
     rows: (columns) => layout(columns).flatMap((section) => section.rows),
     canMoveDown: () => calls.some((call) => call.state === "running"),
-    release(above, columns) {
-      let left = above.length;
-      const printed = new Set<ToolCall>();
-      for (const { call, rows } of layout(columns)) {
-        if (left <= 0) break;
-        if (call && call.state !== "running") {
-          if (left >= rows.length) printed.add(call);
-          else printedRows.set(call.id, (printedRows.get(call.id) ?? 0) + left);
-        }
-        left -= rows.length;
-      }
-      calls = calls.filter((call) => !printed.has(call));
-      isHeaded = false;
-      return [];
-    },
     freeze() {
-      if (calls.length > 0) onFreeze(calls);
       calls = [];
-      printedRows.clear();
-      isHeaded = true;
     },
   };
 
@@ -102,7 +78,6 @@ export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}
       name !== USER_COMMAND &&
       calls.some((call) => call.name === USER_COMMAND) &&
       !calls.some((call) => call.id === id),
-    hasHiddenDetail: (columns: number) => !details.shown && calls.some((call) => hasDetail(call, columns)),
     record(call: ToolCall) {
       const known = calls.findIndex(({ id }) => id === call.id);
       if (known < 0) calls.push(call);
@@ -136,18 +111,18 @@ export function hasDetail(call: ToolCall, columns: number) {
   return isCut || (call.output !== undefined && outputLines(call.output).length > 0);
 }
 
-export type ToolLayout = { isShown: boolean; isHeaded?: boolean };
+export type ToolLayout = { isShown: boolean };
 
 type Laid = { call: ToolCall | undefined; lines: string[]; output?: { lines: string[]; trunk: string } };
 
 export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
-  const { isShown, isHeaded = true } = layout;
+  const { isShown } = layout;
   const agents = calls.filter((call) => call.name === AGENT_TOOL);
   const yours = calls.filter((call) => call.name === USER_COMMAND);
   const others = calls.filter((call) => call.name !== AGENT_TOOL && call.name !== USER_COMMAND);
   return [
     ...layoutOthers(others, columns, palette, layout),
-    ...layoutAgents(agents, columns, palette, { isShown, isHeaded }),
+    ...layoutAgents(agents, columns, palette, layout),
     ...yours.map((call) => ({ call, lines: userCommandRows(call, columns, palette, isShown) })),
   ];
 }
@@ -167,10 +142,10 @@ function userCommandRows(call: ToolCall, columns: number, palette: Palette, isSh
 }
 
 function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
-  const { isShown, isHeaded = true } = layout;
+  const { isShown } = layout;
   const [only] = calls;
   if (!only) return [];
-  const isGroup = calls.length > 1 || !isHeaded;
+  const isGroup = calls.length > 1;
   const running = calls.findIndex((call) => call.state === "running");
   const sections = calls.map((call, index) => {
     const isLast = index === calls.length - 1;
@@ -203,7 +178,7 @@ function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layo
     if (call.state !== "running") return { call, lines: [...command, ...output] };
     return { call, lines: command, output: { lines: output, trunk: plain.trunk } };
   });
-  if (!isGroup || !isHeaded) return sections;
+  if (!isGroup) return sections;
   const summary = `${runDot(calls, palette)} ${renderSummary(calls, columns - 2, palette)}`;
   return [{ call: undefined, lines: [summary] }, ...sections];
 }

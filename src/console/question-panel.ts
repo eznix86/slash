@@ -28,7 +28,16 @@ type State =
   | { kind: "list"; selected: number; marked: Set<number> }
   | { kind: "other"; marked: Set<number>; input: Input };
 
-type Open = { question: Question; identity: string; state: State; isArmed: boolean; isCut?: boolean; pause?: Timer };
+type Open = {
+  question: Question;
+  identity: string;
+  state: State;
+  isArmed: boolean;
+  isCut?: boolean;
+  isLong?: boolean;
+  isWhole?: boolean;
+  pause?: Timer;
+};
 
 const OTHER = "Something else";
 const COMMAND_ROWS = 6;
@@ -55,7 +64,6 @@ const CHOOSING_SEVERAL = [SELECT, { key: "space", does: "marks" }, ...CHOOSE];
 export type QuestionPanelOptions = {
   palette: Palette;
   repaint: () => void;
-  showsAll: () => boolean;
   isTyping: () => boolean;
 };
 
@@ -64,7 +72,7 @@ const identityOf = (question: Question) => JSON.stringify(question);
 const startOf = (question: Question): State =>
   question.kind === "choice" ? { kind: "list", selected: 0, marked: new Set() } : { kind: "keys" };
 
-export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: QuestionPanelOptions) {
+export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPanelOptions) {
   let waiting: Question[] = [];
   let open: Open | undefined;
   let respond: Respond = () => {};
@@ -243,11 +251,11 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     return toRows(lines.join("\n"), columns).map((row) => row.text);
   }
 
-  function fitted(rows: string[], room: number) {
+  function fitted(rows: string[], room: number, isWhole?: boolean) {
     if (rows.length <= room) return rows.map(palette.muted);
     const kept = Math.max(1, room - 1);
     const hidden = rows.length - kept;
-    const hint = showsAll() ? "shown above" : "ctrl+o shows all";
+    const hint = isWhole ? "shown above" : "ctrl+o shows all";
     return [...rows.slice(0, kept).map(palette.muted), keyed(`  … ${hidden} more lines · ${hint}`, palette)];
   }
 
@@ -260,7 +268,8 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     return always(`this same ${verb === "Run" ? "command" : place}`);
   }
 
-  function approvalRows(question: Approval, state: State, columns: number, height: number) {
+  function approvalRows(shown: Open, question: Approval, columns: number, height: number) {
+    const { state } = shown;
     const { verb, machine, host, reason, by, folder, terminal } = question;
     const inside = terminal === undefined ? "" : ` in ${clean(terminal)}`;
     const at = host === undefined ? "" : ` (${clean(host)})`;
@@ -276,7 +285,9 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
         : answerKeys(approvalKeys(question, columns), columns);
     const room = Math.max(1, height - top.length - bottom.length);
     const command = commandRows(question.subject, columns);
-    return [...top, ...fitted(command, showsAll() ? room : Math.min(room, COMMAND_ROWS)), ...bottom];
+    shown.isLong = command.length > Math.min(room, COMMAND_ROWS);
+    const most = shown.isWhole ? room : Math.min(room, COMMAND_ROWS);
+    return [...top, ...fitted(command, most, shown.isWhole), ...bottom];
   }
 
   function formRows(form: FormRow[], columns: number) {
@@ -326,10 +337,10 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
   }
 
   function rowsOf(shown: Open, columns: number, height: number) {
-    const { question, state } = shown;
+    const { question } = shown;
     switch (question.kind) {
       case "approval":
-        return approvalRows(question, state, columns, height);
+        return approvalRows(shown, question, columns, height);
       case "choice":
         return choiceRows(shown, question, columns, height);
       case "cost":
@@ -360,6 +371,12 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     close,
     isWriting,
     pending,
+    expand() {
+      if (!open?.isLong) return false;
+      open.isWhole = !open.isWhole;
+      repaint();
+      return true;
+    },
     pauseAgain() {
       if (open) awaitQuiet(open);
       repaint();
@@ -368,7 +385,7 @@ export function createQuestionPanel({ palette, repaint, showsAll, isTyping }: Qu
     isArmed: takesKeys,
     rows: (columns: number, height: number) => (open ? rowsOf(open, columns, height).slice(-height) : []),
     tooTallFor({ columns, rows }: { columns: number; rows: number }) {
-      if (open?.question.kind !== "approval") return undefined;
+      if (!open?.isWhole || open.question.kind !== "approval") return undefined;
       const command = commandRows(open.question.subject, columns);
       return command.length > rows - 8 ? command.join("\n") : undefined;
     },

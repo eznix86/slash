@@ -41,12 +41,13 @@ test("the block of the agents is updated in place while they work and when they 
   expect(working).toMatch(/✓ find the callers · 1 step · \d+s/);
   run.type("\x0f");
   await shown(run, "│ Two callers.");
+  run.type("\x0f");
   await release(project);
   expect(await run.child.exited).toBe(0);
 
   const screen = run.display();
   expect(screen).toContain("● Agents · 3 of 3 done");
-  expect(screen).toContain("│ Report on fix the parser: went");
+  expect(screen).not.toContain("│ Report on fix the parser");
   expect(screen.match(/● Agents/g)).toHaveLength(1);
 });
 

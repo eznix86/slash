@@ -114,16 +114,6 @@ test.each([30, 70])("erasing right after the width becomes %i takes the live row
   expect(emulator.text()).toBe("kept");
 });
 
-test("a change of the details right after a resize leaves no stale rows", () => {
-  const { emulator, screen, resize } = setUp();
-  screen.print("note", "kept");
-  screen.open({ ...live("x".repeat(100)), release: () => [] });
-  screen.paint();
-  resize(80, { reflows: true });
-  screen.reshape(() => {});
-  expect(emulator.text()).toBe(`kept\n\n${"x".repeat(80)}\n${"x".repeat(20)}`);
-});
-
 test.each([30, 70])("a suspended tall message loses no word and repeats at most one row at width %i", (columns) => {
   const { emulator, screen, message, resize } = setUp(6);
   const words = Array.from({ length: 80 }, (_, index) => `w${index}`);

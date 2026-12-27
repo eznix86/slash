@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\ndetails\toff\nsubagent-model\tconversation\nrisky-actions\ton\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\nsubagent-model\tconversation\nrisky-actions\ton\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -30,18 +30,36 @@ test("without a terminal the settings are a name and a value per line, and notif
     stdout: "pipe",
     stderr: "pipe",
   });
-  expect((await finished(sender)).stdout).toContain("details\toff\nnotifications\ton\n");
+  expect((await finished(sender)).stdout).toContain("thinking\toff\nnotifications\ton\n");
+});
+
+test.each([[["details"]], [["details", "on"]]])(
+  "the old words settings %j say that ctrl+o shows the details",
+  async (words) => {
+    const { stderr, exitCode } = await project.run("report", ["settings", ...words]);
+    expect([stderr, exitCode]).toEqual(["Ctrl+O shows the details\n", 0]);
+    expect(await Bun.file(join(project.home, "settings.json")).exists()).toBe(false);
+  },
+);
+
+test("in a chat, the old setting line says that ctrl+o shows the details and is not sent", async () => {
+  const run = open(["-i"]);
+  await run.shows("Ask anything");
+  run.type("/settings details on\r");
+  await run.shows("Ctrl+O shows the details");
+  await run.shows("Ask anything", 2);
+  run.type("\x04");
+  expect(await run.child.exited).toBe(0);
+  expect(run.display()).not.toContain("has seen");
 });
 
 test("a script sets each setting by name and value", async () => {
   const set = async (name: string, value: string) => (await project.run("report", ["settings", name, value])).stderr;
   expect(await set("chat", "on")).toBe("chat: on\n");
-  expect(await set("details", "on")).toBe("details: on\n");
   expect(await set("model", "big")).toBe("model: alpha/big\n");
   expect(await set("subagent-model", "alpha/shared")).toBe("subagent-model: alpha/shared\n");
   expect(await saved()).toEqual({
     chatByDefault: true,
-    showDetails: true,
     model: { provider: "alpha", modelId: "big" },
     subagentModel: { provider: "alpha", modelId: "shared" },
   });
@@ -52,11 +70,11 @@ test("a script sets each setting by name and value", async () => {
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
+    "No setting colour. The settings are chat, model, thinking, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, details, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
+    "No setting notifications. The settings are chat, model, thinking, subagent-model, risky-actions, cost-limit, compact-at, compact-idle, updates.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -78,7 +96,6 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "    / <prompt> stays open as a chat. --once runs once",
       "  Default model             alpha/small",
       "  Thinking                  off",
-      "  Details (ctrl+o)          off",
       "  Subagent model            conversation",
       "  Ask before risky actions  on",
       "  Cost limit per answer     off",
@@ -90,12 +107,12 @@ test("the screen shows every value, changes a switch with enter and space, and c
   );
   run.type(" ");
   await run.shows("› Chat by default           on");
-  run.type(DOWN + DOWN + DOWN);
+  run.type(DOWN + DOWN + DOWN + DOWN);
   run.type("\r");
-  await run.shows("› Details (ctrl+o)          on");
+  await run.shows("› Ask before risky actions  off");
   run.type("\x1b");
   expect(await run.child.exited).toBe(0);
-  expect(await saved()).toEqual({ chatByDefault: true, showDetails: true });
+  expect(await saved()).toEqual({ chatByDefault: true, asksBeforeRisky: false });
 });
 
 test("enter on the models opens their lists, and on the thinking the levels of the default model", async () => {
@@ -111,7 +128,7 @@ test("enter on the models opens their lists, and on the thinking the levels of t
   await run.shows("Thinking for big", 2);
   run.type("\x1b");
   await run.shows("› Thinking");
-  run.type(DOWN + DOWN + "\r");
+  run.type(DOWN + "\r");
   await run.shows("Choose the model for subagents");
   run.type(DOWN + "\r");
   await run.shows("› Subagent model            alpha/small");
@@ -133,10 +150,10 @@ test("in a chat, /settings says what counts at once, and the chat goes on", asyn
   await run.shows("Choose the default model");
   run.type(DOWN + "\r");
   await run.shows("› Default model             alpha/big");
-  run.type(DOWN + DOWN + " ");
-  await run.shows("› Details (ctrl+o)          on");
+  run.type(DOWN + DOWN + DOWN + " ");
+  await run.shows("› Ask before risky actions  off");
   run.type("\x1b");
-  await run.shows("Counts now: Details (ctrl+o) · From the next run: Default model");
+  await run.shows("Counts now: Ask before risky actions · From the next run: Default model");
   run.type("second\r");
   await run.shows("small has seen 2: second");
   await run.shows("· CH ");

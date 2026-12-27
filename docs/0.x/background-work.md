@@ -74,7 +74,7 @@ Schedules of this chat are listed too, and tasks of all folders. Ended tasks com
 | ----------------------- | ----------------------------------------- |
 | ↑ ↓, Page Up, Page Down | scroll                                    |
 | `g`, `G`                | top, end                                  |
-| Ctrl+O                  | show the details                          |
+| Ctrl+O                  | show or hide the details                  |
 | `x` twice               | stop                                      |
 | Esc                     | go back                                   |
 

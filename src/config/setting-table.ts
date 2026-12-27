@@ -28,7 +28,6 @@ export const SETTINGS = {
     default: "model",
     note: "Of the default model. More thinking costs more",
   },
-  details: { kind: "switch", key: "showDetails", text: "Details (ctrl+o)", default: false },
   notifications: {
     kind: "switch",
     key: "notifications",
@@ -82,6 +81,10 @@ export const SETTINGS = {
     note: "automatic installs a new version for the next launch. tell only names it",
   },
 } as const satisfies Record<string, Setting>;
+
+const RETIRED = new Map([["details", "Ctrl+O shows the details"]]);
+
+export const retiredNote = (name: string) => RETIRED.get(name.toLowerCase());
 
 export type SettingName = keyof typeof SETTINGS;
 type NamesOf<Kind> = {

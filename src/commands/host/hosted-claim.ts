@@ -1,7 +1,6 @@
 import { basename } from "node:path";
 import { modelForRun } from "~/agent/model-for-run.ts";
 import type { App } from "~/app.ts";
-import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { Claim, ClaimOptions } from "~/commands/run/claim.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
@@ -30,7 +29,6 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
     session: { path, id, becomesCurrent },
     async open({ requestedModel }, { announce }) {
       const model = await modelForRun(app, requestedModel);
-      await useSavedDetails(app);
       const { hasUnfinishedRun, thinking } = await joined.open({ model, announce });
       return linkedAgent(app, joined, {
         session: id,

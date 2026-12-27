@@ -11,7 +11,6 @@ export type Block = {
   canMoveDown: () => boolean;
   freeze: () => void;
   resume?: (above: Row[], next: Row[]) => number;
-  release?: (above: Row[], columns: number) => Row[];
   write?: (frame: string) => void;
 };
 
@@ -120,7 +119,7 @@ export function createScreen(options: ScreenOptions) {
     block = undefined;
   }
 
-  const mustStayAbove = (moves: boolean) => !moves && block !== undefined && !block.canMoveDown();
+  const mustStayAbove = () => block !== undefined && !block.canMoveDown();
 
   function holdStatus(milliseconds: number) {
     clearTimeout(held);
@@ -138,28 +137,14 @@ export function createScreen(options: ScreenOptions) {
     suspend: () => writeFrame(erase()),
     shows: (candidate: Block) => block === candidate,
     overflows: (candidate: Block) => block === candidate && (scrolledOff.length > 0 || drawn.length > size().rows),
-    reshape(change: () => void) {
-      if (!block?.release || drawn.length === 0) {
-        change();
-        return paint();
-      }
-      writeFrame(erase());
-      if (scrolledOff.length > 0) {
-        const lead = above ? 1 : 0;
-        const kept = block.release(scrolledOff.slice(lead), size().columns);
-        scrolledOff = [...scrolledOff.slice(0, lead), ...kept];
-      }
-      change();
-      paint();
-    },
     open(next: Block) {
       if (block === next) return;
       if (block) commit();
       block = next;
     },
-    print(kind: BlockKind, text: string, { moves = false } = {}) {
-      if (!isLive() && mustStayAbove(moves)) clear();
-      const staysAbove = mustStayAbove(moves);
+    print(kind: BlockKind, text: string) {
+      if (!isLive() && mustStayAbove()) clear();
+      const staysAbove = mustStayAbove();
       const isTooTall = scrolledOff.length > 0 || drawn.length > size().rows;
       let output = "";
       const isKept = drawn.length > 0 && (staysAbove || isTooTall);

@@ -22,7 +22,6 @@ import { sessionNameFile } from "~/sessions/session-name.ts";
 import { openTodoList } from "~/todos/store.ts";
 import { memoryFor } from "~/commands/stored/memory.ts";
 import { isCopyFolder, type JobPlan, projectFolderOf } from "~/jobs/plan.ts";
-import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { PlaceClaim } from "~/commands/run/place-claim.ts";
 
 type Preparation = {
@@ -45,7 +44,6 @@ export async function openLocal(
     if (announce) terminal.intro(firstLine(place, model, session, chosen));
   });
   app.catalog.think(model, thinking.chosen);
-  await useSavedDetails(app);
 
   const machines = await openMachines(app.home, terminal.warn);
   const agent = await openAgent(

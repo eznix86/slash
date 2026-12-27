@@ -7,7 +7,6 @@ import { unprintedFrom } from "~/agent/transcript/entries.ts";
 import { type Replay } from "~/agent/transcript/follow.ts";
 import { type Narration, replayRecorded, type Surface } from "~/agent/transcript/narrate.ts";
 import type { App } from "~/app.ts";
-import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import { noSessions } from "~/commands/sessions/session-list.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
 import { sayUnread } from "~/commands/sessions/unread-line.ts";
@@ -33,7 +32,6 @@ export async function historyCommand(app: App, { place: kind }: { place: PlaceKi
   const { entries, skipped } = recordedEntries(join(place.sessions, id));
   const sizing: Sizing = { sizeOf: async (_from, to) => recordedSize(entries, to) };
   if (app.terminal.streamsAnswers) {
-    await useSavedDetails(app);
     const { rows } = await drawn(app.terminal, entries, sizing);
     if (rows.length > 0) process.stdout.write(`${joinRows(rows)}\n`);
   } else {
@@ -58,7 +56,6 @@ export type Printed = { seen?: EntryId; replay?: Replay };
 const BEFORE_ALL = 0 as EntryId;
 
 export async function showArrival(terminal: Terminal, { present, conversation, arrival }: Stay): Promise<Printed> {
-  terminal.forgetDetails();
   const shown = await guarded(terminal, async (): Promise<Printed> => {
     const { entries: recorded, skipped } = entriesAt(present);
     const printed = recorded.slice(0, unprintedFrom(recorded, arrival.unfinished));
@@ -70,6 +67,18 @@ export async function showArrival(terminal: Terminal, { present, conversation, a
     return { seen: seen ?? BEFORE_ALL, replay };
   });
   return shown ?? { replay: arrival.unfinished && { kind: "unprinted", recorded: [] } };
+}
+
+export async function recordArrival(terminal: Terminal, stay: Stay, { isPrinted }: { isPrinted: boolean }) {
+  const { present, conversation, arrival, seen } = stay;
+  if (!terminal.belongsTo(join(present.place.sessions, present.sessionId))) return;
+  await guarded(terminal, async () => {
+    const { entries } = entriesAt(present);
+    const earlier = isPrinted
+      ? entries.slice(0, unprintedFrom(entries, arrival.unfinished))
+      : entries.filter((entry) => seen !== undefined && entry.id <= seen);
+    await narrateAll(earlier, terminal.recorded(), sizeIn(conversation));
+  });
 }
 
 async function guarded<T>(terminal: Terminal, show: () => Promise<T>) {

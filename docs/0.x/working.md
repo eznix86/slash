@@ -38,7 +38,7 @@ An edit shows the lines that it changed, each with its line number:
 │ 43 +  return round(sum);
 ```
 
-At most 8 rows are shown, the changed lines first. When not all of them fit, at most 3 are removed lines if there are enough added ones. A row such as `… 12 more lines` counts the rest, and Ctrl+O shows them. A source line is one row, cut to the width. At most 400 lines of one edit are kept.
+At most 8 rows are shown, the changed lines first. When not all of them fit, at most 3 are removed lines if there are enough added ones. A row such as `… 12 more lines` counts the rest, and the [details](#details) show them. A source line is one row, cut to the width. At most 400 lines of one edit are kept.
 
 On a terminal the answer is shown as rendered Markdown. The text is gray. Green marks the `/` of the first line, the `›` of your messages, the dot of work that runs and the names of keys. A failed call has a red dot. Code blocks and changed lines color comments, strings, numbers and keywords of common languages. A block in another language stays plain.
 
@@ -145,11 +145,14 @@ Memory and CPU do not cover the screen or the commands that bash starts. `CH` an
 
 ## Details
 
-Ctrl+O shows or hides the details: the thinking of the model, for each shell command the whole command and its output, and every changed line of an edit. They are hidden by default. The choice is saved until you press Ctrl+O again.
+The chat stays short. Ctrl+O opens the details on their own page: the thinking of the model, each shell command with its output, every changed line of an edit, the reports of subagents and the answers. Ctrl+O or Esc takes you back.
 
+- The page opens at the end and goes on while a run works. Move with ↑ ↓, Page Up, Page Down, `g` and `G`.
+- It works during a run, between turns and at the prompt of a chat. Esc on the page does not stop the run, and your draft stays.
+- When a single run ends while the page is open, the page stays until you close it.
+- It has the turns since `/` started, and the earlier turns of a chat that you resume. A very long history loses its oldest lines, and the page says so.
 - The thinking is the summary that the provider sends. Some models send none.
-- At most 100 lines of output are shown per command: the first 20 and the last 80. While a command runs, only its last lines are shown.
-- Text that has scrolled off the screen is never rewritten. When the latest details are out of reach, Ctrl+O prints them once below.
+- At most 100 lines of output are shown per command: the first 20 and the last 80.
 - A `· ctrl+o` hint on the line below means that there is something to show.
 
 Keys are read while a run works, when stdin and stderr are terminals and the run is in the foreground.

@@ -21,7 +21,7 @@ test(
   "changes from two processes at once are both kept",
   () =>
     withSettings(async (path, lockPath) => {
-      const workers = ["model", "details"].map((writes) =>
+      const workers = ["model", "chat"].map((writes) =>
         Bun.spawn([process.execPath, worker, path, lockPath, writes], { stdout: "pipe", stderr: "pipe" }),
       );
       try {
@@ -38,12 +38,12 @@ test(
 test("a save waits while another process holds the lock", () =>
   withSettings(async (path, lockPath) => {
     const held = tryLock(lockPath)!;
-    const saved = openSettings(path, lockPath).saveShowsDetails(true);
+    const saved = openSettings(path, lockPath).setOn("chat", true);
     await Bun.sleep(100);
     expect(await Bun.file(path).exists()).toBe(false);
     held[Symbol.dispose]();
     await saved;
-    expect(await openSettings(path, lockPath).showsDetails()).toBe(true);
+    expect(await openSettings(path, lockPath).isOn("chat")).toBe(true);
   }));
 
 test("a thinking level is saved for one model, and the other fields are kept", () =>
@@ -77,9 +77,11 @@ test("a key from a newer version stays when another one is saved", () =>
 test("a switch that was never set has the default of the table, and a removed model is unset", () =>
   withSettings(async (path, lockPath) => {
     const settings = openSettings(path, lockPath);
-    expect([await settings.isOn("chat"), await settings.isOn("details"), await settings.isOn("notifications")]).toEqual(
-      [false, false, true],
-    );
+    expect([await settings.isOn("chat"), await settings.isOn("chat"), await settings.isOn("notifications")]).toEqual([
+      false,
+      false,
+      true,
+    ]);
     await settings.saveModelOf("subagent-model", { provider: "a", modelId: "one" });
     await settings.saveModelOf("subagent-model", null);
     expect(await settings.savedModelOf("subagent-model")).toBeUndefined();
@@ -96,8 +98,8 @@ test.each([
     await Bun.write(path, text);
     const settings = openSettings(path, lockPath);
     const named = `settings.json is damaged: the value of "${key}" is wrong. Run / settings ${repair} to replace it`;
-    await expect(settings.isOn("details")).rejects.toThrow(named);
-    await expect(settings.setOn("details", false)).rejects.toThrow(named);
+    await expect(settings.isOn("chat")).rejects.toThrow(named);
+    await expect(settings.setOn("chat", false)).rejects.toThrow(named);
     expect(await Bun.file(path).text()).toBe(text);
   }),
 );

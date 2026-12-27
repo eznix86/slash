@@ -99,7 +99,6 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     savedModelOf,
     saveModelOf,
     savedModel: () => savedModelOf("model"),
-    showsDetails: () => isOn("details"),
     async costLimit() {
       return (await load())?.answerCostLimit ?? undefined;
     },
@@ -116,7 +115,6 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
       return (await load())?.thinking ?? {};
     },
     saveModel: (model: ModelChoice) => saveModelOf("model", model),
-    saveShowsDetails: (showDetails: boolean) => setOn("details", showDetails),
     saveThinking: (model: ModelChoice, level: string) =>
       save(({ thinking }) => ({ thinking: { ...thinking, [modelKey(model)]: level } })),
   };

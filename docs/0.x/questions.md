@@ -58,7 +58,7 @@ A folder outside, or one that holds a `.git`, is never free.
 
 A line longer than two rows is shown as `this same command` or `this same folder`. `a` is not offered when slash cannot tell what the command acts on: a variable, a `*`, input from a pipe or a file, or a download.
 
-A question takes a key only after a short pause without any key, so typed text does not answer it. While a steering text or typed-ahead text is there, it takes no key and says `send or clear your text to answer`. Ctrl+O shows a long command. A `!` command is never asked about.
+A question takes a key only after a short pause without any key, so typed text does not answer it. While a steering text or typed-ahead text is there, it takes no key and says `send or clear your text to answer`. While the question is open, Ctrl+O shows all of a long command. A `!` command is never asked about.
 
 ::: warning
 This guards against mistakes, not against an attack. slash does not read the scripts and programs that a command runs, so what they do is not asked about.

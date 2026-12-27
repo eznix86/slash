@@ -1,6 +1,6 @@
 import { type Claim, claimAgent } from "~/commands/run/claim.ts";
 import type { Action } from "~/commands/command-line/action.ts";
-import { showArrival } from "~/commands/sessions/history.ts";
+import { recordArrival, showArrival } from "~/commands/sessions/history.ts";
 import { hasWork, leftBehind, NO_WORK, workIn } from "~/commands/chat/leaving.ts";
 import { openTask } from "~/commands/tasks/open-task.ts";
 import { checkInBackground } from "~/commands/updates/background-check.ts";
@@ -40,6 +40,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
     for (;;) {
       let arrived: Stay;
       try {
+        terminal.arriving();
         arrived = await arrive(app, visit);
       } catch (error) {
         visit = await goBack(app, { visit, back, held, error });
@@ -59,6 +60,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
       }
       keyboard ??= terminal.holdKeyboard();
       const isPrinted = visit.kind === "task" || (visit.kind === "session" && visit.shows === "conversation");
+      await recordArrival(terminal, stay, { isPrinted });
       const printed = isPrinted ? await showArrival(terminal, stay) : { seen: stay.seen };
       if (stay.draft) restoreDraft(terminal, stay.draft);
       const next = await converse(app, stay, unsent, printed);

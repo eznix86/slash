@@ -87,9 +87,7 @@ function header(calls: ToolCall[], palette: Palette) {
   return `${runDot(calls, palette)} ${palette.text("Agents")}${palette.dim(` · ${all}`)}`;
 }
 
-type AgentLayout = { isShown: boolean; isHeaded: boolean };
-
-export function layoutAgents(calls: ToolCall[], columns: number, palette: Palette, { isShown, isHeaded }: AgentLayout) {
+export function layoutAgents(calls: ToolCall[], columns: number, palette: Palette, { isShown }: { isShown: boolean }) {
   if (calls.length === 0) return [];
   const sections = calls.map((call, index) => {
     const isLast = index === calls.length - 1;
@@ -100,5 +98,5 @@ export function layoutAgents(calls: ToolCall[], columns: number, palette: Palett
         : [];
     return { call, lines: [row, ...report] };
   });
-  return isHeaded ? [{ call: undefined, lines: [header(calls, palette)] }, ...sections] : sections;
+  return [{ call: undefined, lines: [header(calls, palette)] }, ...sections];
 }

@@ -128,6 +128,13 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
   }
 
   function receive(read: Key[]) {
+    const at = read.findIndex((key) => key.name === "toggleDetails");
+    if (!captor && at >= 0 && read.length > 1) {
+      for (const part of [read.slice(0, at), read.slice(at, at + 1), read.slice(at + 1)]) {
+        if (part.length > 0) receive(part);
+      }
+      return;
+    }
     const isSpent = watching === undefined && !captor && view.isSpent();
     const typed = isSpent ? read.filter((key) => !STOPPING.has(key.name)) : read;
     if (typed.length > 0) view.pressed();
@@ -197,9 +204,9 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
   return {
     isLent: () => isLent,
     read: onData,
-    capture(onKeys: (keys: Key[]) => Key[]): Disposable {
+    capture(onKeys: (keys: Key[]) => Key[], { keepsTyped = false } = {}): Disposable {
       captor = onKeys;
-      const typedAhead = waiting.splice(0);
+      const typedAhead = keepsTyped ? [] : waiting.splice(0);
       if (typedAhead.length > 0) queueMicrotask(() => receive(typedAhead));
       return { [Symbol.dispose]: () => void (captor = undefined) };
     },

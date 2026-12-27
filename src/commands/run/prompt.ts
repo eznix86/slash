@@ -35,6 +35,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   using _cursor = terminal.hideCursor();
   using work = createWork(app, { conversation: agent, place: claim.place, keepsOnLeaving: true });
   using _bar = work.show();
+  if (action.kind === "prompt") terminal.heard(action.prompt);
   let shown: EntryId | undefined;
   const undo = `${COMMAND_NAME} undo`;
   let figures = await withCard(opened, terminal, undo, () =>

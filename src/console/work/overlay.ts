@@ -10,6 +10,7 @@ import { restoreOnExit } from "~/support/restore-on-exit.ts";
 const OTHER_SCREEN = "\x1b[?1049h";
 const MAIN_SCREEN = "\x1b[?1049l";
 const FROM_THE_TOP = "\x1b[H\x1b[2J";
+const RESTS_AFTER_MS = 100;
 
 export type OverlayOptions = {
   keyboard: Keyboard;
@@ -19,8 +20,7 @@ export type OverlayOptions = {
   resizes: NodeJS.WriteStream;
   leaveMain: () => Disposable;
   news: () => string | undefined;
-  details: () => boolean;
-  left: (details: boolean) => void;
+  left: () => void;
 };
 
 type Open = {
@@ -34,8 +34,9 @@ type Open = {
 };
 
 export function createOverlay(options: OverlayOptions) {
-  const { keyboard, palette, write, size, resizes, leaveMain, news, details, left } = options;
+  const { keyboard, palette, write, size, resizes, leaveMain, news, left } = options;
   let open: Open | undefined;
+  let resting: Timer | undefined;
 
   function paint() {
     if (!open || open.visiting) return;
@@ -60,9 +61,17 @@ export function createOverlay(options: OverlayOptions) {
   function resized() {
     if (!open) return;
     const { columns } = size();
-    const isRewrapped = columns !== open.columns;
+    if (columns !== open.columns) {
+      clearTimeout(resting);
+      resting = setTimeout(rewrap, RESTS_AFTER_MS);
+    }
     open.columns = columns;
-    if (isRewrapped) open.stack.at(-1)?.page.redraw?.();
+    clearScreen();
+    paint();
+  }
+
+  function rewrap() {
+    open?.stack.at(-1)?.page.redraw?.();
     clearScreen();
     paint();
   }
@@ -123,11 +132,12 @@ export function createOverlay(options: OverlayOptions) {
   function close() {
     if (!open) return;
     const closing = open;
+    clearTimeout(resting);
     closing.visiting?.abort();
     for (const { opened } of closing.stack.toReversed()) opened[Symbol.dispose]();
     open = undefined;
     closing.resources.dispose();
-    left(closing.details.shown);
+    left();
     closing.closed.resolve();
   }
 
@@ -135,6 +145,7 @@ export function createOverlay(options: OverlayOptions) {
     if (!open) return;
     if (key.name === "cancel" || key.name === "background") return close();
     if (key.name === "toggleDetails") {
+      if (open.stack.at(-1)!.page.closesOnDetails) return pop();
       open.details.shown = !open.details.shown;
       open.stack.at(-1)?.page.redraw?.();
       clearScreen();
@@ -167,7 +178,7 @@ export function createOverlay(options: OverlayOptions) {
     resources.defer(() => void resizes.off("resize", resized));
     open = {
       stack: [],
-      details: { shown: details() },
+      details: { shown: false },
       drawn: [],
       columns: size().columns,
       resources,
@@ -184,7 +195,7 @@ export function createOverlay(options: OverlayOptions) {
       if (open) return push(page);
       enter();
       push(page);
-      open!.resources.use(keyboard.capture(receive));
+      open!.resources.use(keyboard.capture(receive, { keepsTyped: page.keepsTyped }));
     },
   };
 }

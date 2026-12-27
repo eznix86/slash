@@ -19,6 +19,7 @@ test("! during a run shows the end of the output, ctrl+o shows all, and the agen
   await shown(run, "● You ran seq 101 108 · exit 0\n… 5 lines more\n│ 106\n│ 107\n│ 108");
   run.type("\x0f");
   await shown(run, "│ 101\n│ 102");
+  run.type("\x0f");
   await release();
   const screen = await finished(run);
   expect(count(screen, "● You ran seq")).toBe(1);

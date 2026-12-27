@@ -4,12 +4,13 @@ import { createAnswerOutput } from "~/console/answer-output.ts";
 import type { ActivityStatus } from "~/console/components/activity.ts";
 import { createStreamedAnswer } from "~/console/components/streamed-answer.ts";
 import { createToolGroup, ranCall } from "~/console/components/tool-group.ts";
-import { createDetailsSwitch, createRecall } from "~/console/details.ts";
 import { decoratedReport } from "~/console/decorated-report.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
 import { plainReport } from "~/console/plain-report.ts";
 import { createQuestions } from "~/console/questions.ts";
 import { barLine } from "~/console/work/bar.ts";
+import { detailsPage } from "~/console/work/details-page.ts";
+import { createJournal, journalled, journalledAnswers, recordingSurface } from "~/console/work/journal.ts";
 import type { WorkCounts } from "~/console/work/kinds.ts";
 import { createOverlay } from "~/console/work/overlay.ts";
 import type { Page } from "~/console/work/page.ts";
@@ -51,7 +52,7 @@ export function createTerminal() {
   let work: WorkSource | undefined;
   let update: Notice | undefined;
   const bar = (columns: number) => work && barLine(work.counts(), columns, update);
-  const details = { shown: false };
+  const journal = createJournal();
   const screen = createScreen({
     write: decorated ? toStderr : toStdout,
     size,
@@ -70,7 +71,6 @@ export function createTerminal() {
       screen.paint();
       overlay.paint();
     },
-    showsAll: () => details.shown,
     isTyping: () => steering.draft() !== "" || keyboard.hasTypedAhead(),
   });
   const live = createLiveStatus({
@@ -79,7 +79,7 @@ export function createTerminal() {
     questionPanel,
     repaint: () => screen.paint(),
     rows: () => size().rows,
-    detailsHint: () => (isInteractive ? detailsSwitch.hint() : undefined),
+    detailsHint: () => (isInteractive && journal.hides(size().columns) ? "ctrl+o" : undefined),
     thinkingAside: () => thinking.chosen(),
     stopHint: () => (stopPress && !steering.isDrafting() && !questionPanel.isShown() ? STOP_HINT : undefined),
     bar: (columns) => bar(columns),
@@ -102,38 +102,21 @@ export function createTerminal() {
     show: (text) => notice.show(text),
     warn: (message) => report.warn(oneLine(clean(message))),
   });
-  const recall = createRecall();
-  const tools = createToolGroup(palette, {
-    details,
-    height: () => size().rows - live.inputHeight(size().columns),
-    onFreeze: (calls) => recall.keepCalls(details.shown ? [] : calls),
-  });
+  const tools = createToolGroup(palette, { height: () => size().rows - live.inputHeight(size().columns) });
   const streamed = createStreamedAnswer({
     screen,
     activity,
     afterFrame: decorated ? activity.later : () => {},
-    onThought: recall.keepThought,
-    onFinished: () => detailsSwitch.printHeld(),
     palette,
-    details,
     write: rendered ? toStdout : toStderr,
   });
-  const report = decorated
+  const printed = decorated
     ? decoratedReport({ screen, activity, palette, tools, beforeTool: streamed.finish })
     : plainReport(toStderr);
-  const detailsSwitch = createDetailsSwitch({
-    state: details,
-    screen,
-    streamed,
-    tools,
-    recall,
-    notice,
-    palette,
-    columns: () => size().columns,
-    warn: (message) => report.warn(oneLine(clean(message))),
-  });
+  const report = journalled(printed, journal);
   const cursor = decorated ? toStderr : rendered ? toStdout : undefined;
-  const answers = createAnswerOutput({ screen, activity, streamed, details, decorated, rendered });
+  const drawn = createAnswerOutput({ screen, activity, streamed, decorated, rendered });
+  const answers = journalledAnswers(drawn, journal);
   let sendAway: ((draft: string) => void) | undefined;
   let stopWaiting: (() => void) | undefined;
   let stopPress: ((key: StopKey) => void) | undefined;
@@ -163,11 +146,7 @@ export function createTerminal() {
       stopWaiting();
       return true;
     },
-    toggleDetails() {
-      detailsSwitch.toggle();
-      const cut = details.shown ? questionPanel.tooTallFor(size()) : undefined;
-      if (cut) report.aside(cut);
-    },
+    toggleDetails: () => toggleDetails(),
     cycleThinking: thinking.press,
     suspend() {
       screen.suspend();
@@ -183,6 +162,7 @@ export function createTerminal() {
   const opensScreens = isInteractive && process.stdout.isTTY === true;
 
   let standing: ActivityStatus | undefined;
+  let isWorking = false;
 
   function rest() {
     notice.clear();
@@ -201,6 +181,7 @@ export function createTerminal() {
         : { palette: createPalette({ NO_COLOR: "1" }), columns: Infinity },
   });
   const questions = createQuestions({
+    sent: (text) => journal.say("sent", text),
     screen,
     keyboard,
     palette,
@@ -257,17 +238,29 @@ export function createTerminal() {
     resizes: drawnOn,
     leaveMain,
     news,
-    details: () => details.shown,
-    left(shown) {
-      detailsSwitch.keep(shown);
-      questionPanel.pauseAgain();
-    },
+    left: questionPanel.pauseAgain,
   });
   const pages = createPages({ palette, size });
 
-  function showRan(ran: Ran, shown: "line" | "with output") {
+  function look(page: Page) {
+    if (!overlay.isOpen()) ended = undefined;
+    overlay.open(page);
+  }
+
+  function toggleDetails() {
+    if (questionPanel.expand()) {
+      const tall = questionPanel.tooTallFor(size());
+      if (tall) printed.aside(tall);
+      return;
+    }
+    if (overlay.isOpen()) return overlay.close();
+    look(detailsPage({ palette, journal, activity: activity.line, isWorking: () => isWorking }));
+  }
+
+  function showRan(ran: Ran, detail: "line" | "with output") {
     ranShown.add(ran.id);
-    report.tool(ranCall(ran, shown));
+    journal.tool(ranCall(ran));
+    printed.tool(ranCall(ran, detail));
   }
 
   return {
@@ -275,8 +268,17 @@ export function createTerminal() {
     isInteractive,
     opensScreens,
     holdKeyboard: (): Disposable => (isInteractive ? keyboard.hold() : { [Symbol.dispose]() {} }),
-    watchKeys: (typeAhead: TypeAhead, isDrafting?: boolean): Disposable =>
-      isInteractive ? keyboard.watch(typeAhead, isDrafting) : { [Symbol.dispose]() {} },
+    watchKeys(typeAhead: TypeAhead, isDrafting?: boolean): Disposable {
+      if (!isInteractive) return { [Symbol.dispose]() {} };
+      const watched = keyboard.watch(typeAhead, isDrafting);
+      isWorking = true;
+      return {
+        [Symbol.dispose]() {
+          isWorking = false;
+          watched[Symbol.dispose]();
+        },
+      };
+    },
     notice: notice.show,
     showHint: hint.show,
     isAsking: () => questionPanel.isShown(),
@@ -325,9 +327,12 @@ export function createTerminal() {
     },
     rest,
     pages,
-    forgetDetails: recall.reset,
+    heard: (text: string) => journal.say("sent", clean(text)),
+    arriving: journal.arrive,
+    belongsTo: journal.belongsTo,
+    recorded: () => recordingSurface(journal),
     dim: palette.dim,
-    wholePage: () => createRunView({ palette, details, size, repaint() {}, kept: Infinity }),
+    wholePage: () => createRunView({ palette, details: { shown: false }, size, repaint() {}, kept: Infinity }),
     printPast(text: string) {
       rest();
       screen.print("past", text);
@@ -350,10 +355,7 @@ export function createTerminal() {
     repaintWork(source: WorkSource) {
       if (work === source) screen.paint();
     },
-    look(page: Page) {
-      if (!overlay.isOpen()) ended = undefined;
-      overlay.open(page);
-    },
+    look,
     viewsClosed: overlay.closed,
     closeViews: overlay.close,
     hideCursor(): Disposable {
@@ -372,15 +374,13 @@ export function createTerminal() {
       ranShown.delete(ran.id);
     },
     lend: keyboard.lend,
-    showsDetails: decorated,
     showQuestions: questionPanel.show,
-    useDetails: detailsSwitch.use,
     useThinking: thinking.use,
     applyThinking: thinking.flush,
     chooseThinking: thinking.choose,
     startRun(startedAt: number) {
       ended = undefined;
-      recall.reset();
+      journal.mark();
       activity.startRun(startedAt);
     },
     ...answers,

@@ -9,7 +9,7 @@ Words you can type after `/` are on [Command line](./command-line#words). Words 
 | `/`      | [write to the agent](./working#steer-a-run)                       |
 | Enter    | [send a queued message now](./background-work#send-a-message-now) |
 | `!`      | [run your own command](./your-commands#while-the-agent-works)     |
-| Ctrl+O   | show or hide [details](./working#details)                         |
+| Ctrl+O   | open or close the [details](./working#details) page               |
 | Ctrl+T   | next [thinking level](./models#thinking)                          |
 | Ctrl+B   | send the run to the [background](./background-runs)               |
 | ↓        | open the [list of work](./background-work#the-activity-bar)       |

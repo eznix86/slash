@@ -1,5 +1,4 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
 import {
   background,
   comparable,
@@ -17,23 +16,12 @@ const newProject = useProjects();
 const ENV = { FAUX_THINKING: "1" };
 const ESCAPE = "\x1b";
 
-async function prepared(details: boolean) {
-  const project = await newProject();
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ showDetails: details }));
-  return project;
-}
-
 const direct = (project: Project, script: string, size: Size) =>
   startInTerminal(project, ["-i", "go"], { ...ENV, FAUX_SCRIPT: script }, size);
 
-test.each([
-  [40, false],
-  [80, false],
-  [80, true],
-  [120, true],
-])("at %d columns with details %p an opened run looks like one without a host", async (columns, details) => {
+test.each([40, 80, 120])("at %d columns an opened run looks like one without a host", async (columns) => {
   const size = { columns, rows: 60 };
-  const [plain, hosted] = await Promise.all([prepared(details), prepared(details)]);
+  const [plain, hosted] = await Promise.all([newProject(), newProject()]);
   const without = direct(plain, "opened", size);
   await background(hosted, "opened", ENV, size);
   await Bun.sleep(400);
@@ -45,7 +33,7 @@ test.each([
   await Bun.sleep(200);
   expect(comparable(hosted, opened.display())).toBe(comparable(plain, without.display()));
   expect(opened.display()).toContain("Running");
-  expect(opened.display().includes("First I look.")).toBe(details);
+  expect(opened.display()).not.toContain("First I look.");
   expect(opened.display()).toMatch(/^[• ] Working \(\d+s\)/m);
 
   await Promise.all([release(plain), release(hosted)]);
@@ -55,4 +43,19 @@ test.each([
   without.type(ESCAPE);
   opened.type(ESCAPE);
   expect(await Promise.all([without.child.exited, opened.child.exited])).toEqual([0, 0]);
+});
+
+test("in an opened background task, ctrl+o shows the page and gives the chat back", async () => {
+  const project = await newProject();
+  await background(project, "opened", ENV);
+  const run = await openFirst(project);
+  await shown(run, "Running echo early");
+  run.type("\x0f");
+  expect(await shown(run, /^Details\n[\s\S]*Running echo early/)).toContain("esc back");
+  run.type("\x0f");
+  await shown(run, /^(?!Details)[\s\S]*Running echo early/);
+  await release(project);
+  await shown(run, "Ask anything");
+  run.type(ESCAPE);
+  expect(await run.child.exited).toBe(0);
 });

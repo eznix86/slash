@@ -23,7 +23,6 @@ function screen(...questions: Question[]) {
   const questionPanel = createQuestionPanel({
     palette: createPalette({ NO_COLOR: "1" }),
     repaint: () => {},
-    showsAll: () => false,
     isTyping: () => user.isTyping,
   });
   questionPanel.show(questions, async (question, answer) => {
@@ -198,7 +197,7 @@ test("a reason typed key by key keeps its spaces", () => {
 
 test("the answer keys stand out from their words, and yes from no", () => {
   const palette = createPalette({});
-  const asking = createQuestionPanel({ palette, repaint: () => {}, showsAll: () => false, isTyping: () => false });
+  const asking = createQuestionPanel({ palette, repaint: () => {}, isTyping: () => false });
   asking.show([approval(1)], async () => {});
   jest.advanceTimersByTime(PAUSE_MS);
   const keys = asking.rows(80, 20).at(-1);

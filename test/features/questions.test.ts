@@ -156,6 +156,18 @@ test("a command that the user typed with ! is never asked about", async () => {
   await run.child.exited;
 });
 
+test("a question under the ctrl+o page is noticed there and answered in the chat", async () => {
+  const run = start(bash("sleep 2"), push);
+  await run.shows("sleep 2");
+  run.type("\x0f");
+  await shown(run, /1 question for you\n[^\n]*esc back$/);
+  run.type("\x1b");
+  await run.shows(YN);
+  await run.shows("y once");
+  run.type("y");
+  expect(await finished(run)).toContain("not a git repository");
+});
+
 test("a long command is cut on the line, and ctrl+o shows all of it", async () => {
   const lines = Array.from({ length: 12 }, (_, at) => `echo line-${at}`).join("\n");
   const run = start(bash(`${lines}\ngit push origin main`));

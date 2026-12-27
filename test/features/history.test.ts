@@ -20,9 +20,6 @@ afterEach(() => project.remove());
 const chat = (args: string[] = ["-i"], script = "chat", size?: { columns: number; rows: number }) =>
   startInTerminal(project, args, { FAUX_SCRIPT: script }, size);
 
-const showDetails = (shown: boolean) =>
-  Bun.write(join(project.home, "settings.json"), JSON.stringify({ showDetails: shown }));
-
 async function leave(run: Run) {
   await run.shows(ASKS);
   run.type("\x1b");
@@ -59,6 +56,40 @@ test("a session chosen in the list is printed whole", async () => {
   await leave(run);
 });
 
+test("the ctrl+o page has the conversation that is open, and each turn once", async () => {
+  await project.run("report", ["older question"]);
+  await project.run("report", ["new", "newer question"]);
+  const run = chat();
+  await run.shows(ASKS);
+  async function send(line: string, printed: string) {
+    run.type(`${line}\r`);
+    await shown(run, new RegExp(`${line}\\n[\\s\\S]*${printed}[\\s\\S]*› ${ASKS}$`));
+  }
+  async function choose(key: string, printed: string) {
+    run.type("/s\r");
+    await shown(run, /esc cancel[^\n]*$/);
+    run.type(`${key}\r`);
+    await shown(run, new RegExp(`› /s\\n(?![\\s\\S]*› /s)[\\s\\S]*${printed}[\\s\\S]*› ${ASKS}$`));
+  }
+  async function paged() {
+    run.type("\x0f");
+    const page = await shown(run, /^Details\n/);
+    run.type("\x0f");
+    await until(() => !run.display().startsWith("Details") || undefined);
+    return page;
+  }
+
+  await choose("\x1b[B", "seen 1: older");
+  const older = await paged();
+  expect([occurrences(older, "› older question"), occurrences(older, "› newer question")]).toEqual([1, 0]);
+  await choose("\x1b[A", "seen 1: newer");
+  const back = await paged();
+  expect([occurrences(back, "› older question"), occurrences(back, "› newer question")]).toEqual([0, 1]);
+  await send("/new", "new session");
+  expect(await paged()).not.toContain("question");
+  await leave(run);
+});
+
 test("a single run prints nothing of the conversation", async () => {
   await project.run("report", ["first question"]);
   const run = chat(["second"], "report");
@@ -66,31 +97,30 @@ test("a single run prints nothing of the conversation", async () => {
   expect(run.display()).not.toContain("first question");
 });
 
-test("tool rows are folded as live, and with details on the output is shown", async () => {
+test("the output of earlier turns is folded in the chat and whole on the ctrl+o page", async () => {
   await project.run("command", ["count"]);
-  const folded = chat();
-  await folded.shows(ASKS);
-  expect(folded.display()).toContain("● Ran printf 'one\\ntwo\\n' ✓\n\nDone with it.");
-  expect(folded.display()).not.toContain("│ one");
-  await leave(folded);
-  await showDetails(true);
-  const detailed = chat();
-  await detailed.shows(ASKS);
-  expect(detailed.display()).toContain("│ one\n│ two\n\nDone with it.");
-  await leave(detailed);
+  const run = chat();
+  await run.shows(ASKS);
+  const folded = run.display();
+  expect(folded).toContain("● Ran printf 'one\\ntwo\\n' ✓\n\nDone with it.");
+  expect(folded).not.toContain("│ one");
+  run.type("\x0f");
+  await shown(run, "│ one\n│ two");
+  run.type("\x0f");
+  await shown(run, folded.slice(-60));
+  expect(run.display()).toBe(folded);
+  await leave(run);
 });
 
-test("thinking is shown with the details on only", async () => {
+test("the thinking of earlier turns is on the ctrl+o page only", async () => {
   await project.run("think", ["why"]);
-  const folded = chat();
-  await folded.shows(ASKS);
-  expect(folded.display()).not.toContain("First I look.");
-  await leave(folded);
-  await showDetails(true);
-  const detailed = chat();
-  await detailed.shows(ASKS);
-  expect(detailed.display()).toContain("› why\n\nFirst I look.\n\nThen I answer.\n\nThe answer.");
-  await leave(detailed);
+  const run = chat();
+  await run.shows(ASKS);
+  expect(run.display()).not.toContain("First I look.");
+  run.type("\x0f");
+  await shown(run, "› why\n\nFirst I look.\n\nThen I answer.\n\nThe answer.");
+  run.type("\x0f");
+  await leave(run);
 });
 
 test("a ! command of yours is in the conversation", async () => {
@@ -120,20 +150,6 @@ test("an answer that you stopped is printed as far as it came", async () => {
   const run = chat();
   await run.shows(ASKS);
   expect(run.display()).toContain("› long one\n\nit starts like\n");
-  await leave(run);
-});
-
-test("ctrl+o after a switch does not print the output of the session that you left", async () => {
-  await project.run("report", ["the other one"]);
-  const run = chat(["--new", "-i", "count"], "command");
-  await run.shows(ASKS);
-  run.type("/s\r");
-  await run.shows("Choose a session");
-  run.type("\x1b[B\r");
-  await run.shows(ASKS, 2);
-  run.type("\x0f");
-  await run.shows("Details shown");
-  expect(run.display()).not.toContain("│ one");
   await leave(run);
 });
 
@@ -254,19 +270,6 @@ test("c on an ended task prints its conversation", async () => {
   await list.shows(ASKS);
   expect(list.display()).toContain("› go\n\n● Ran printf 'one\\ntwo\\n' ✓\n\nDone with it.");
   await leave(list);
-});
-
-test("ctrl+o after the conversation is printed does not print it again, and /history then has the details", async () => {
-  await project.run("command", ["count"]);
-  const run = chat();
-  await run.shows(ASKS);
-  run.type("\x0f");
-  await run.shows("Details shown");
-  expect(run.display()).not.toContain("│ one");
-  expect(occurrences(run.display(), "Done with it.")).toBe(1);
-  run.type("/history\r");
-  await run.shows("│ one");
-  await leave(run);
 });
 
 const numbered = Array.from({ length: 700 }, (_, index) => ({ sent: `question ${index}`, answer: `reply ${index}` }));

@@ -6,7 +6,7 @@ export type AnswerOutputOptions = {
   screen: Screen;
   activity: ReturnType<typeof createActivity>;
   streamed: ReturnType<typeof createStreamedAnswer>;
-  details: { shown: boolean };
+  details?: { shown: boolean };
   decorated: boolean;
   rendered: boolean;
 };
@@ -28,7 +28,7 @@ export function createAnswerOutput({ screen, activity, streamed, details, decora
       screen.holdStatus(QUIET_MS);
     },
     endThought() {
-      if (details.shown) streamed.finish();
+      if (details?.shown) streamed.finish();
     },
     textHasFlowedOut: streamed.hasFlowedOut,
     endMessage() {

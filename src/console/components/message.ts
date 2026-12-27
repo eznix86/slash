@@ -11,14 +11,14 @@ const MAX_LAG_MS = 300;
 
 export type MessageOptions = {
   palette: Palette;
-  details: { shown: boolean };
+  details?: { shown: boolean };
   now: () => number;
   write?: (frame: string) => void;
 };
 
 const BLANK: Row = { text: "", continued: false };
 
-export function createMessage({ palette, details, now, write }: MessageOptions) {
+export function createMessage({ palette, details = { shown: false }, now, write }: MessageOptions) {
   const thought = createThought({ palette, now, frameMs: FRAME_MS, maxLagMs: MAX_LAG_MS });
   let text = "";
   let above = 0;
@@ -48,17 +48,6 @@ export function createMessage({ palette, details, now, write }: MessageOptions) 
       const isApart = answer.length > 0 && (thinking.length > 0 || thought.wasPrinted());
       return [...thinking, ...(isApart ? [BLANK] : []), ...answer];
     },
-    release(scrolledOff, columns) {
-      const thinking = thoughtRows(columns);
-      if (scrolledOff.length <= thinking.length) {
-        thought.keep(scrolledOff);
-        return [];
-      }
-      const lead = thinking.length > 0 ? thinking.length + 1 : thought.wasPrinted() ? 1 : 0;
-      thought.keep(thinking);
-      thought.passBy();
-      return [...(thought.wasPrinted() ? [BLANK] : []), ...scrolledOff.slice(lead)];
-    },
     resume(scrolledOff, next) {
       let left = visibleLength(scrolledOff);
       const start = next.findIndex((row) => (left -= visibleLength([row])) < 0);
@@ -75,7 +64,6 @@ export function createMessage({ palette, details, now, write }: MessageOptions) 
   return {
     block,
     hasText,
-    thought,
     isWaiting: () => pacer.isWaiting(text) || (details.shown && thought.isWaiting()),
     append(chunk: string) {
       text += chunk;
@@ -89,7 +77,6 @@ export function createMessage({ palette, details, now, write }: MessageOptions) 
       else thought.catchUp();
       shown = pacer.release(text, now());
     },
-    catchUpThought: thought.catchUp,
     catchUp() {
       thought.catchUp();
       shown = text.length;

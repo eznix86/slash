@@ -13,20 +13,20 @@ export type RunViewOptions = {
   size: () => { columns: number; rows: number };
   repaint: () => void;
   kept?: number;
+  height?: () => number;
 };
 
-export function createRunView({ palette, details, size, repaint, kept }: RunViewOptions) {
+export function createRunView(options: RunViewOptions) {
+  const { palette, details, size, repaint, kept, height = () => size().rows } = options;
   const columns = () => size().columns;
   const paged = createPagedScreen({ columns, repaint, kept });
   const { screen } = paged;
   const activity = createActivity({ repaint, palette });
-  const tools = createToolGroup(palette, { details, height: () => size().rows });
+  const tools = createToolGroup(palette, { details, height });
   const streamed = createStreamedAnswer({
     screen,
     activity,
     afterFrame: activity.later,
-    onThought: () => {},
-    onFinished: () => {},
     palette,
     details,
     write: () => {},
@@ -45,6 +45,8 @@ export function createRunView({ palette, details, size, repaint, kept }: RunView
     wrappedRows: paged.rows,
     activityLine: (columns: number) => activity.line(columns),
     close: rest,
+    report,
+    finish: streamed.finish,
     surface: {
       ...reportedSurface(report, streamed.finish),
       streamsAnswers: true,

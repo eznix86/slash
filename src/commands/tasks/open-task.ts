@@ -3,7 +3,6 @@ import type { CompactionOutcome } from "~/agent/compaction-outcome.ts";
 import type { Conversation } from "~/agent/conversation.ts";
 import { newestSummary, recordedEntries } from "~/agent/recorded-entries.ts";
 import type { App } from "~/app.ts";
-import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
 import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
@@ -33,7 +32,6 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
     for (const warning of warnings) terminal.warn(warning);
     const delivery = store.read(record.id)?.delivery;
     for (const line of delivery ? deliveryLines(delivery) : []) terminal.intro(line);
-    await useSavedDetails(app);
     const session = basename(record.session);
     const opened = linkedAgent(app, joined, {
       session,

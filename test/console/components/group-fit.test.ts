@@ -22,9 +22,9 @@ const bash = (state: "running" | "done", id = "sh"): ToolCall => ({
   state,
 });
 
-function group(calls: ToolCall[], { shown = false, onFreeze = (_: ToolCall[]) => {} } = {}) {
+function group(calls: ToolCall[], { shown = false } = {}) {
   const palette = createPalette({ NO_COLOR: "1" });
-  const tools = createToolGroup(palette, { details: { shown }, height: () => HEIGHT, onFreeze });
+  const tools = createToolGroup(palette, { details: { shown }, height: () => HEIGHT });
   calls.forEach(tools.record);
   const rows = () => tools.block.rows(60).map((row) => row.text);
   return { tools, rows };
@@ -56,19 +56,4 @@ test("more calls than the window has rows are counted, not drawn past it", () =>
   const { rows } = group([...Array.from({ length: 30 }, (_, at) => edit(`e${at}`)), bash("running")]);
   expect(rows().length).toBeLessThanOrEqual(HEIGHT - 4);
   expect(rows().join("\n")).toMatch(/… \d+ earlier calls/);
-});
-
-test.each([
-  ["an edit", [edit("a"), edit("b")]],
-  ["the output of a command", [bash("done"), edit("b")]],
-])("a cut inside %s keeps the rows below it, and the call", (_name, calls) => {
-  const frozen: ToolCall[][] = [];
-  const { rows, tools } = group(calls, { shown: true, onFreeze: (list) => void frozen.push(list) });
-  const before = rows();
-  const above = tools.block.rows(60).slice(0, 5);
-  const kept = tools.block.release!(above, 60);
-  expect(kept).toEqual([]);
-  expect(rows()).toEqual(before.slice(5));
-  tools.block.freeze();
-  expect(frozen.map((list) => list.map((call) => call.id))).toEqual([calls.map((call) => call.id)]);
 });

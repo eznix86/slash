@@ -18,6 +18,8 @@ export type Page = {
   lines: (size: PageSize) => string[];
   press: (key: Key) => void;
   takesEscape?: boolean;
+  closesOnDetails?: boolean;
+  keepsTyped?: boolean;
   open: (controls: PageControls) => Disposable;
   redraw?: () => void;
 };

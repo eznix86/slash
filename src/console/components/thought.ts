@@ -9,7 +9,6 @@ export function createThought({ palette, now, frameMs, maxLagMs }: ThoughtOption
   let text = "";
   let shown = 0;
   let printed = 0;
-  let printedBelow = 0;
   let isPassed = false;
   let pacer = createPacer({ frameMs, maxLagMs });
 
@@ -23,14 +22,6 @@ export function createThought({ palette, now, frameMs, maxLagMs }: ThoughtOption
     return wrapped.slice(start).map((line) => ({ text: palette.dim(line), continued: false }));
   }
 
-  function unprinted() {
-    const source = clean(text).trim();
-    let left = printed + printedBelow;
-    let at = 0;
-    while (left > 0 && at < source.length) if (/\S/.test(source[at++]!)) left--;
-    return source.slice(at).trim();
-  }
-
   function catchUp() {
     shown = text.length;
     pacer.skipTo(shown);
@@ -39,9 +30,6 @@ export function createThought({ palette, now, frameMs, maxLagMs }: ThoughtOption
   return {
     rows,
     catchUp,
-    unprinted,
-    exists: () => clean(text).trim() !== "",
-    isInReach: () => !isPassed && unprinted() !== "",
     isWaiting: () => pacer.isWaiting(text),
     wasPrinted: () => printed > 0,
     append(chunk: string) {
@@ -57,15 +45,9 @@ export function createThought({ palette, now, frameMs, maxLagMs }: ThoughtOption
     passBy() {
       isPassed = true;
     },
-    takePassed() {
-      if (!isPassed) return "";
-      const rest = unprinted();
-      printedBelow += visible(rest);
-      return rest;
-    },
     reset() {
       text = "";
-      shown = printed = printedBelow = 0;
+      shown = printed = 0;
       isPassed = false;
       pacer = createPacer({ frameMs, maxLagMs });
     },

@@ -85,7 +85,6 @@ test("the report of each is shown with the details, and only then", () => {
   const calls = [agent("look", { state: "done", progress: ran(3, 2), output })];
   const surface = show(calls);
   expect(surface.emulator.text()).not.toContain("Two callers.");
-  expect(surface.tools.hasHiddenDetail(80)).toBe(true);
 
   surface.details.shown = true;
   surface.screen.paint();

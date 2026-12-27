@@ -51,6 +51,7 @@ async function chat({ shows, messages, entries, more = {} }: Chat) {
       showNotice: (lines: string[]) => notices.push(...lines),
       fail: (message: string) => failures.push(message),
       wholePage: () => ({ surface: new Proxy({}, { get: () => () => {} }), wrappedRows: () => [] }),
+      recorded: () => new Proxy({}, { get: () => () => {} }),
       ...more,
     } as Record<string, unknown>,
     { get: (given, name: string) => given[name] ?? (() => {}) },

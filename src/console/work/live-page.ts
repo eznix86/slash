@@ -22,7 +22,8 @@ export type LiveSource = {
   title: () => string;
   isEnded: () => boolean;
   show: (controls: PageControls) => Shown;
-  stop: () => void;
+  stop?: () => void;
+  footer?: () => string;
 };
 
 export function livePage(source: LiveSource, palette: Palette): Page {
@@ -34,7 +35,7 @@ export function livePage(source: LiveSource, palette: Palette): Page {
   function footer(unseen: number) {
     if (marks.marked() && !source.isEnded()) return AGAIN;
     if (unseen > 0) return `↓ ${counted(unseen, "new line")} · esc back`;
-    return source.isEnded() ? ENDED : LIVE;
+    return source.footer?.() ?? (source.isEnded() ? ENDED : LIVE);
   }
 
   function redraw() {
@@ -53,9 +54,10 @@ export function livePage(source: LiveSource, palette: Palette): Page {
     },
     press(key) {
       marks.hold();
-      if (typed(key) === "x" && !source.isEnded()) {
+      const { stop } = source;
+      if (stop && typed(key) === "x" && !source.isEnded()) {
         marks.press("stop", () => {
-          source.stop();
+          stop();
           controls?.repaint();
         });
       } else {

@@ -37,17 +37,13 @@ export function createPagedScreen({ columns, repaint, kept = KEPT_ROWS }: PagedO
     suspend() {},
     shows: (candidate) => block === candidate,
     overflows: () => false,
-    reshape(change) {
-      change();
-      repaint();
-    },
     open(next) {
       if (block === next) return;
       commit();
       block = next;
     },
     print(kind, text) {
-      commit();
+      if (block && !block.canMoveDown()) commit();
       keep(kind, toRows(text, columns()));
       repaint();
     },

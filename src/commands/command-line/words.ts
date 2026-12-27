@@ -1,4 +1,4 @@
-import { settingNames } from "~/config/setting-table.ts";
+import { retiredNote, settingNames } from "~/config/setting-table.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
 type Word = {
@@ -134,14 +134,17 @@ export type SettingWords = { name: string; value?: string };
 export function settingWordsIn([word = "", name = "", value, ...more]: string[]): SettingWords | undefined {
   if (wordNamed(word) !== "settings" || more.length > 0 || !name || name.startsWith("-")) return undefined;
   if (value !== undefined) return value && !value.startsWith("-") ? { name, value } : undefined;
-  return settingNames.some((known) => known === name.toLowerCase()) ? { name } : undefined;
+  return isSetting(name) ? { name } : undefined;
+}
+
+function isSetting(name = "") {
+  return retiredNote(name) !== undefined || settingNames.some((known) => known === name.toLowerCase());
 }
 
 export function settingLineIn(message: string) {
   const [, line = ""] = /^\/[ \t]*([a-z]+(?:[ \t]+\S+){1,2})$/i.exec(message.trim()) ?? [];
   const words = line.split(/[ \t]+/);
-  const isKnown = settingNames.some((known) => known === words[1]?.toLowerCase());
-  return isKnown ? settingWordsIn(words) : undefined;
+  return isSetting(words[1]) ? settingWordsIn(words) : undefined;
 }
 
 export function isExitLine(line: string) {

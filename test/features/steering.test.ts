@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { until } from "~test/support/background.ts";
 import { join } from "node:path";
 import { startInTerminal } from "~test/support/terminal.ts";
 import { HELP, count, finished, openLine, project, release, start, fauxCli } from "~test/support/steering-run.ts";
@@ -125,7 +126,9 @@ test("the line takes editing keys and a paste with line breaks, and ctrl+o works
   run.type("\x1b[200~\r\n/second line\x1b[201~");
   await run.shows("/second line");
   run.type("\x0f");
-  await run.shows("Details shown");
+  await run.shows("↑↓ scroll · esc back");
+  run.type("\x0f");
+  await until(() => !run.display().startsWith("Details") || undefined);
   expect(run.display()).toContain("› hello world\n  /second line");
   run.type("\r");
   await release();

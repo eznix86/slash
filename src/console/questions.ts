@@ -9,6 +9,7 @@ import { type Prompt, runPrompt } from "~/console/prompts/prompt.ts";
 import { inputPrompt, listPrompt, type TextQuestion } from "~/console/prompts/questions.ts";
 import { type TodoSource, todoPrompt } from "~/console/prompts/todo-prompt.ts";
 import { type UndoPages, undoPrompt } from "~/console/prompts/undo-prompt.ts";
+import { clean } from "~/console/rendering/clean.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import type { Screen } from "~/console/rendering/screen.ts";
 
@@ -21,9 +22,20 @@ export type QuestionsOptions = {
   rows: () => number;
   before: () => void;
   down: () => boolean;
+  sent: (text: string) => void;
 };
 
-export function createQuestions({ screen, keyboard, palette, drawnOn, write, rows, before, down }: QuestionsOptions) {
+export function createQuestions({
+  screen,
+  keyboard,
+  palette,
+  drawnOn,
+  write,
+  rows,
+  before,
+  down,
+  sent,
+}: QuestionsOptions) {
   function ask<T>(prompt: Prompt<T>, signal?: AbortSignal) {
     before();
     return runPrompt(prompt, { screen, keyboard, drawnOn, write, signal });
@@ -36,8 +48,10 @@ export function createQuestions({ screen, keyboard, palette, drawnOn, write, row
   }
 
   return {
-    askMessage(signal?: AbortSignal, question?: MessageQuestion) {
-      return ask(messagePrompt(palette, rows, { ...question, down }), signal);
+    async askMessage(signal?: AbortSignal, question?: MessageQuestion) {
+      const text = await ask(messagePrompt(palette, rows, { ...question, down }), signal);
+      if (text) sent(clean(text));
+      return text;
     },
     editTodos(source: TodoSource, watch: (repaint: () => void) => void) {
       return watched(todoPrompt(source, palette, rows), watch);

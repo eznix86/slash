@@ -1,7 +1,6 @@
 import type { App } from "~/app.ts";
 import { screenChanges } from "~/commands/screen-changes.ts";
 import { sayFailure } from "~/commands/say-failure.ts";
-import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { Action } from "~/commands/command-line/action.ts";
 import {
   amountIn,
@@ -14,7 +13,14 @@ import {
   tokensIn,
 } from "~/commands/settings/setting-values.ts";
 import type { SettingWords } from "~/commands/command-line/words.ts";
-import { named, type ModelName, type SettingName, SETTINGS, type SwitchName } from "~/config/setting-table.ts";
+import {
+  named,
+  type ModelName,
+  retiredNote,
+  type SettingName,
+  SETTINGS,
+  type SwitchName,
+} from "~/config/setting-table.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import type { SettingsAnswer } from "~/console/prompts/settings-list.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -27,6 +33,8 @@ import { messageOf } from "~/support/message-of.ts";
 const OF_THE_CONVERSATION = { value: "", label: "The model of the conversation" };
 
 export async function settingsCommand(app: App, { setting }: Extract<Action, { kind: "settings" }>) {
+  const retired = setting && retiredNote(setting.name);
+  if (retired) return app.terminal.note(retired);
   if (setting?.value !== undefined) {
     const { name, value } = await setFromText(app, setting.name, setting.value);
     return app.terminal.note(`${name}: ${clean(value)}`);
@@ -38,6 +46,8 @@ export async function settingsCommand(app: App, { setting }: Extract<Action, { k
 }
 
 export async function settingInChat(app: App, { name, value }: SettingWords, chatModel: ModelChoice) {
+  const retired = retiredNote(name);
+  if (retired) return app.terminal.note(retired);
   try {
     if (value === undefined) {
       const row = await shownSetting(app, name);
@@ -46,7 +56,6 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
     const before = await settingRows(app);
     const row = await setFromText(app, name, value);
     app.terminal.note(`${row.name}: ${clean(row.value)}`);
-    if (row.name === "details") await useSavedDetails(app);
     if (row.name === "thinking") await followThinking(app, await defaultModelOf(app), chatModel);
     await noteWhatCounts(app, chatModel, changedSince(before, await settingRows(app)));
   } catch (error) {
@@ -124,7 +133,6 @@ async function flip(app: App, name: SwitchName) {
   const { settings } = app;
   const on = !(await settings.isOn(name));
   await settings.setOn(name, on);
-  if (name === "details") await useSavedDetails(app);
 }
 
 async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | undefined) {

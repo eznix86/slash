@@ -34,7 +34,8 @@ test("ctrl+z suspends with the terminal restored, and fg goes on with the keys",
   run.type("fg\r");
   await run.writes(HIDE_CURSOR, stopped);
   run.type("\x0f");
-  await run.shows("Details shown");
+  await run.shows("↑↓ scroll · esc back");
+  run.type("\x0f");
   await run.shows("% CPU");
   run.type(`${MODES}; echo "after $((1+1))"\r`);
   await run.shows("after 2");
@@ -62,6 +63,30 @@ test("ctrl+z at the chat prompt suspends, and fg returns to the same prompt", as
   await run.shows("$ ", prompts + 1);
   run.type(`echo "left $((1+1))"\r`);
   await run.shows("left 2");
+  await leave(run);
+});
+
+test("ctrl+z on the ctrl+o page gives the shell back, and fg returns to the chat", async () => {
+  const run = shell("chat");
+  run.type(`${CLI} -i\r`);
+  await run.shows("Ask anything");
+  run.type("half\x0f");
+  await run.shows("↑↓ scroll · esc back");
+  run.type("\x1a");
+  await run.shows("Stopped");
+  run.type(`${MODES}; echo "modes $((1+1))"\r`);
+  await run.shows("modes 2");
+  expect(run.screen()).toContain(`${COOKED}modes 2`);
+  expect(run.raw().lastIndexOf("\x1b[?1049l")).toBeGreaterThan(run.raw().lastIndexOf("\x1b[?1049h"));
+  const stopped = run.raw().length;
+  run.type("fg\r");
+  await run.writes(HIDE_CURSOR, stopped);
+  run.type(" way\r");
+  await run.shows("small has seen 1: half way");
+  await run.shows("Ask anything", 2);
+  const prompts = run.screen().split("$ ").length - 1;
+  run.type("\x04");
+  await run.shows("$ ", prompts + 1);
   await leave(run);
 });
 
@@ -115,7 +140,8 @@ test("a run started in the background takes the keys once it is brought forward"
   await run.writes(HIDE_CURSOR, behind);
   await run.shows("Running echo early");
   run.type("\x0f");
-  await run.shows("Details shown");
+  await run.shows("↑↓ scroll · esc back");
+  run.type("\x0f");
   await run.shows("% CPU");
   await leave(run);
 });
