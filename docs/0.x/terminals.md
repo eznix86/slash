@@ -27,7 +27,7 @@ Inside pasted text, Ctrl+] is text. When the visit ends another way, because the
 
 ## Questions
 
-With `Ask before risky actions` on, a command that the agent opens a terminal with is asked about like a `bash` command. So is each line that it types into a shell, when Enter runs it. The question names the terminal: `Run this in t1? pushes to a remote`.
+With `Ask first` on, a command that the agent opens a terminal with is asked about like a `bash` command. So is each line that it types into a shell, when Enter runs it. The question names the terminal: `Run this in t1? pushes to a remote`.
 
 Before each check, slash asks `ps` what is in front in the terminal. Text for a program that reads it itself, such as Python, Node, `psql`, vim or `less`, is not judged. Everything else is judged as a shell: a shell under any name, `ssh`, `su`, `sudo`, `tmux`, `screen`, `docker exec`, `kubectl exec` and every program that slash does not know. When a program that is not judged ends in the middle of a text, the lines after it are not typed into the shell.
 
@@ -42,7 +42,7 @@ Inside `ssh`, a container or another host, no folder is free: a write or a delet
 
 ## Production in a terminal
 
-The [production rules](./production) hold here too, also with `Ask before risky actions` off: only `y` allows, once, and without a terminal the call is refused.
+The [production rules](./production) hold here too, also with `Ask first` off: only `y` allows, once, and without a terminal the call is refused.
 
 - A command to open a terminal, and a typed line, that connects to a production machine is asked about.
 - While `ssh` to a production machine is in front, each line that Enter runs is asked about.

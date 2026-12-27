@@ -21,16 +21,25 @@ import {
   SETTINGS,
   type SwitchName,
 } from "~/config/setting-table.ts";
+import { openAllowed } from "~/config/allowed.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
-import type { SettingsAnswer } from "~/console/prompts/settings-list.ts";
+import type { SettingRow, SettingsAnswer } from "~/console/prompts/settings-list.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
+import { chooseJudge } from "~/models/choose-judge.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 import { messageOf } from "~/support/message-of.ts";
 
-const OF_THE_CONVERSATION = { value: "", label: "The model of the conversation" };
+const UNSET = {
+  "subagent-model": { value: "", label: "The model of the conversation" },
+  model: { value: "", label: "" },
+} satisfies Record<ModelName, { value: string; label: string }>;
+
+const REMOVE_TITLE = "Always allowed in every project. Enter removes one";
+
+type RowName = SettingName | "allowed";
 
 export async function settingsCommand(app: App, { setting }: Extract<Action, { kind: "settings" }>) {
   const retired = setting && retiredNote(setting.name);
@@ -63,20 +72,38 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
   }
 }
 
+const allowedOf = ({ home }: App) => openAllowed(home.allowedFile, home.allowedLockFile);
+
+async function screenRows(app: App): Promise<SettingRow<RowName>[]> {
+  const rows: SettingRow<RowName>[] = await settingRows(app);
+  const count = (await allowedOf(app).list()).length;
+  if (count === 0) return rows;
+  const value = `${count} ${count === 1 ? "command" : "commands"}`;
+  const note = "What you answered g to. No question is asked for it";
+  return [...rows, { kind: "choice", name: "allowed", text: "Always allowed", value, note }];
+}
+
+async function removeAllowed(app: App) {
+  const allowed = allowedOf(app);
+  const listed = await allowed.list();
+  const options = listed.map(({ key, covers }) => ({ value: key, label: clean(covers) }));
+  await allowed.remove(await app.terminal.choose(REMOVE_TITLE, options));
+}
+
 export async function showSettings(app: App, chatModel?: ModelChoice) {
   await askDefaultModel(app);
-  const before = await settingRows(app);
+  const before = await screenRows(app);
   let rows = before;
-  let at: SettingName = "chat";
+  let at: RowName = "chat";
   let problem: string | undefined;
   const changes = screenChanges();
 
-  function toggle(name: SettingName) {
+  function toggle(name: RowName) {
     changes.add(
       async () => {
-        const setting = named(name);
-        if (setting.kind === "switch") await flip(app, setting.name);
-        rows = await settingRows(app);
+        const setting = name === "allowed" ? undefined : named(name);
+        if (setting?.kind === "switch") await flip(app, setting.name);
+        rows = await screenRows(app);
         problem = undefined;
       },
       (error) => (problem = messageOf(error)),
@@ -85,21 +112,25 @@ export async function showSettings(app: App, chatModel?: ModelChoice) {
 
   for (;;) {
     const source = { rows: () => rows, problem: () => problem, toggle };
-    const answer: SettingsAnswer<SettingName> = await app.terminal.editSettings(source, at, changes.paintWith);
+    const answer: SettingsAnswer<RowName> = await app.terminal.editSettings(source, at, changes.paintWith);
     await changes.close();
     if (answer.kind === "closed" && problem !== undefined) throw new Error(problem);
     if (answer.kind === "closed") break;
     at = answer.name;
     try {
-      await openChoice(app, at, chatModel);
+      if (at === "allowed") await removeAllowed(app);
+      else await openChoice(app, at, chatModel);
     } catch (error) {
       if (error instanceof Interrupted) problem = undefined;
       else problem = messageOf(error);
     }
-    rows = await settingRows(app);
+    rows = await screenRows(app);
   }
-  return changedSince(before, rows);
+  return changedSince(settingsOnly(before), settingsOnly(rows));
 }
+
+const settingsOnly = (rows: SettingRow<RowName>[]) =>
+  rows.filter((row): row is SettingRow<SettingName> => row.name !== "allowed");
 
 function changedSince(before: Awaited<ReturnType<typeof settingRows>>, rows: typeof before) {
   return rows.filter((row) => before.find((old) => old.name === row.name)?.value !== row.value);
@@ -142,6 +173,8 @@ async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | 
       return;
     case "model":
       return chooseModel(app, setting.name, chatModel);
+    case "judge":
+      return app.settings.saveJudge(await chooseJudge(app));
     case "thinking": {
       const { model, levels, name: modelName } = await thinkingOfDefault(app);
       if (levels.length < 2) return app.terminal.note(`${modelName} has no thinking levels`);
@@ -181,8 +214,8 @@ async function chooseModel(app: App, name: ModelName, chatModel: ModelChoice | u
   }
   const models = await listModels(app);
   const saved = await app.settings.savedModelOf(name);
-  const current = saved ? modelKey(saved) : OF_THE_CONVERSATION.value;
-  const options = [OF_THE_CONVERSATION, ...models.map(({ key, label }) => ({ value: key, label, hint: key }))];
+  const current = saved ? modelKey(saved) : UNSET[name].value;
+  const options = [UNSET[name], ...models.map(({ key, label }) => ({ value: key, label, hint: key }))];
   const chosen = await app.terminal.choose("Choose the model for subagents", options, current);
   await app.settings.saveModelOf(name, models.find(({ key }) => key === chosen)?.choice ?? null);
 }

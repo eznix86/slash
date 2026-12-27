@@ -59,9 +59,9 @@ test("an Ollama that is down is asked once per opening when the default model is
   const run = settings();
   await run.shows("esc close");
   run.type(" ");
-  await run.shows("› Chat by default           on");
+  await run.shows("› Chat by default        on");
   run.type(" ");
-  await run.shows("› Chat by default           off");
+  await run.shows("› Chat by default        off");
   run.type("\x1b");
   expect(await run.child.exited).toBe(0);
   expect(warnings(run.screen())).toBe(1);
@@ -72,7 +72,7 @@ test("an Ollama that is down is not asked when the default model is of another p
   const run = settings();
   await run.shows("esc close");
   run.type(" ");
-  await run.shows("› Chat by default           on");
+  await run.shows("› Chat by default        on");
   run.type("\x1b");
   expect(await run.child.exited).toBe(0);
   expect(warnings(run.screen())).toBe(0);

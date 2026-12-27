@@ -18,7 +18,7 @@ export function start(script: string, args = ["go"], size?: { columns: number; r
 }
 
 export async function showDetails(showDetails = true) {
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ showDetails }));
+  await project.save({ showDetails });
 }
 
 export async function finished(run: ReturnType<typeof start>) {

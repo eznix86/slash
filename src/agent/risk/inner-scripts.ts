@@ -1,15 +1,19 @@
 import { valuedBy } from "~/agent/risk/flags.ts";
 import type { Invocation } from "~/agent/risk/invocations.ts";
 import type { Word } from "~/agent/risk/shell.ts";
+import { shellOfSlash } from "~/agent/risk/self.ts";
 import { logsIn, sshCall } from "~/agent/risk/ssh.ts";
 import { afterFlags, literal, programOf, REMOVERS, texts } from "~/agent/risk/words.ts";
 
 export const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "fish"]);
 const CONTAINER_TOOLS = new Set(["docker", "podman", "docker-compose", "podman-compose", "kubectl", "oc"]);
 
-type Carried = Pick<Invocation, "program" | "args" | "inputs" | "isVerbatimInput">;
+type Carried = Pick<Invocation, "program" | "args" | "inputs" | "isVerbatimInput" | "named" | "cwd">;
 
-export function scriptIn({ program, args, inputs, isVerbatimInput }: Carried) {
+export function scriptIn(invocation: Carried) {
+  const { program, args, inputs, isVerbatimInput } = invocation;
+  const ofSlash = shellOfSlash(invocation);
+  if (ofSlash) return ofSlash;
   const isFilledIn = (words: Word[]) => (words.length > 0 ? words.some((word) => word.isDynamic) : !isVerbatimInput);
   if (program === "eval") return { script: texts(args).join(" "), carrier: [], isFilled: true };
   if (logsIn(program)) {

@@ -1,6 +1,7 @@
 export type Setting =
   | { kind: "switch"; key: string; text: string; default: boolean; note?: string; needsNotifier?: true }
   | { kind: "model"; key: string; text: string; default: "builtIn" | "conversation"; note?: string }
+  | { kind: "judge"; key: string; text: string; default: "automatic"; note?: string }
   | { kind: "thinking"; key: string; text: string; default: "model"; note?: string }
   | { kind: "amount"; key: string; text: string; default: "off"; note?: string }
   | { kind: "tokens"; key: string; text: string; default: "default" | number; turnsOff?: true; note?: string }
@@ -43,12 +44,19 @@ export const SETTINGS = {
     default: "conversation",
     note: "Subagents run on it, at its price",
   },
-  "risky-actions": {
+  "ask-first": {
     kind: "switch",
     key: "asksBeforeRisky",
-    text: "Ask before risky actions",
+    text: "Ask first",
     default: true,
-    note: "Deletes, pushes, changes outside the folder, deploys and the like",
+    note: "Before deletes, pushes, changes outside the folder, deploys and the like",
+  },
+  "judge-model": {
+    kind: "judge",
+    key: "judgeModel",
+    text: "Judge model",
+    default: "automatic",
+    note: "Decides which commands are asked about. It costs money on each new command",
   },
   "cost-limit": {
     kind: "amount",
@@ -97,6 +105,13 @@ export type OptionName = NamesOf<"option">;
 export type OptionValue<Name extends OptionName = OptionName> = (typeof SETTINGS)[Name]["values"][number];
 
 export const settingNames = Object.keys(SETTINGS) as SettingName[];
+
+const OLD_NAMES: Record<string, SettingName> = { "risky-actions": "ask-first" };
+
+export const settingNamed = (typed: string) => {
+  const name = typed.toLowerCase();
+  return settingNames.find((one) => one === (OLD_NAMES[name] ?? name));
+};
 
 export type NamedSetting = {
   [Name in SettingName]: { name: Name; kind: (typeof SETTINGS)[Name]["kind"] };

@@ -24,7 +24,7 @@ const VALUED = new Map([
   ["npm", flags("-C -w --workspace --prefix --config --cwd --userconfig --registry")],
   ["yarn", flags("--cwd")],
   ["bun", flags("-c --config --cwd --filter")],
-  ["git", flags("-C -c --git-dir --work-tree --namespace")],
+  ["git", flags("-C -c --config-env --git-dir --work-tree --namespace")],
   ["ssh", flags(SSH)],
   ["autossh", flags(SSH, "-M")],
   ["sftp", flags("-B -b -c -D -F -i -J -l -o -P -R -S -s -X")],

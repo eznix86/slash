@@ -2,6 +2,7 @@ import { envApiKeyAuth, type AuthInteraction, type OAuthAuth } from "@earendil-w
 import type { Provider } from "@earendil-works/pi-ai/models";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
+import { withClassifier } from "~test/support/judge.ts";
 
 function keyProvider(id: string, name: string, models: string[]) {
   const tokenSize = process.env.FAUX_SCRIPT === "block" ? { min: 100_000, max: 100_000 } : undefined;
@@ -25,7 +26,7 @@ function keyProvider(id: string, name: string, models: string[]) {
   const auth = { apiKey: { ...apiKey, login } };
   const price = Number(process.env.FAUX_PRICE ?? 0);
   const provider = price ? priced(faux.provider, price) : faux.provider;
-  return { setResponses: faux.setResponses, provider: { ...provider, name, auth } };
+  return { setResponses: faux.setResponses, provider: withClassifier({ ...provider, name, auth }) };
 }
 
 export const alpha = keyProvider("alpha", "Alpha", ["small", "big", "shared"]);

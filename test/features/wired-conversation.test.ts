@@ -118,7 +118,7 @@ test.concurrent.each(WIRES)("a changed thinking level reaches the next request o
       run.type(CTRL_T);
       await run.shows("· thinking");
       const settings = Bun.file(join(project.home, "settings.json"));
-      while (!(await settings.exists())) await Bun.sleep(20);
+      while (!(await settings.text()).includes('"thinking"')) await Bun.sleep(20);
       await release(project);
       return finished(run);
     },

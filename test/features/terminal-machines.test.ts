@@ -30,7 +30,7 @@ beforeEach(
 afterEach(() => project.remove());
 
 async function settings(asksBeforeRisky: boolean, ...machines: object[]) {
-  await writeFile(join(project.home, "settings.json"), JSON.stringify({ asksBeforeRisky }));
+  await project.save({ asksBeforeRisky });
   await writeFile(join(project.home, "machines.json"), JSON.stringify({ machines }));
 }
 

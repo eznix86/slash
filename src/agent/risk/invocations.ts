@@ -37,6 +37,8 @@ import { copyOf, downloadedBy, writtenTo } from "~/agent/risk/written.ts";
 
 export type Invocation = {
   program: string;
+  named: string;
+  reads: Word[];
   args: Word[];
   line: Word[];
   after: Word[][];
@@ -220,13 +222,15 @@ function readOnce(
     if (onMachine || peeled.isNested || peeled.isSudo) distrustTmpdir(scope.variables);
     for (const script of peeled.scripts) runScript(script, forChild(scope, peeled), depth + 1);
     const [head, ...written] = peeled.words;
-    if (!head && command.outputs.length === 0) return;
+    if (!head && command.outputs.length === 0 && command.reads.length === 0) return;
     const named = head && expanded(head, scope.variables);
     const program = named ? basename(named.text.split(" ")[0]!) : "";
     if (named?.isDynamic && named.text.startsWith("$")) unreadable ??= "the program name is in a variable";
     const args = keepsAssignments(program) ? written : written.flatMap((word) => splitWord(word, scope.variables));
     const invocation: Invocation = {
       program,
+      named: named?.text.split(" ")[0] ?? "",
+      reads: command.reads,
       args,
       line: [...peeled.prefix, ...peeled.words],
       after: peeled.after,

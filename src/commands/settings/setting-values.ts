@@ -3,6 +3,7 @@ import {
   named,
   type OptionName,
   type SettingName,
+  settingNamed,
   settingNames,
   SETTINGS,
   type Setting,
@@ -12,10 +13,13 @@ import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts"
 import { spelled } from "~/config/name.ts";
 import type { SettingRow } from "~/console/prompts/settings-list.ts";
 import { listModels } from "~/models/choose-default.ts";
+import { shownJudge } from "~/models/choose-judge.ts";
+import { judgeModels } from "~/models/judge-models.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { compactCount, dollars } from "~/console/measurements.ts";
 
-const CONVERSATION = "conversation";
+type Listed = { key: string; label: string; choice: ModelChoice };
+
 const UNITS: Record<string, number> = { "": 1, k: 1000, m: 1_000_000 };
 
 function offeredSettings({ notifies }: App) {
@@ -55,8 +59,11 @@ async function valueOf(app: App, name: SettingName) {
     case "model": {
       const saved = await app.settings.savedModelOf(setting.name);
       if (saved) return modelKey(saved);
-      return SETTINGS[setting.name].default === "builtIn" ? modelKey(app.defaultModel) : CONVERSATION;
+      const unset = SETTINGS[setting.name].default;
+      return unset === "builtIn" ? modelKey(app.defaultModel) : unset;
     }
+    case "judge":
+      return shownJudge((await app.settings.savedJudge()) ?? SETTINGS["judge-model"].default);
     case "thinking":
       return (await thinkingOfDefault(app)).inEffect ?? "none";
     case "amount": {
@@ -75,7 +82,7 @@ async function valueOf(app: App, name: SettingName) {
 
 function offeredNamed(app: App, typed: string) {
   const offered = offeredSettings(app);
-  const name = offered.find((one) => one === typed.toLowerCase());
+  const name = offered.find((one) => one === settingNamed(typed));
   if (!name) throw new Error(`No setting ${typed}. The settings are ${offered.join(", ")}.`);
   return name;
 }
@@ -96,8 +103,14 @@ export async function setFromText(given: App, typed: string, value: string) {
       await app.settings.setOn(setting.name, value === "on");
       break;
     case "model": {
-      const isUnset = SETTINGS[setting.name].default === CONVERSATION && value === CONVERSATION;
-      await app.settings.saveModelOf(setting.name, isUnset ? null : await connectedModel(app, value));
+      const unset = SETTINGS[setting.name].default;
+      const isUnset = unset !== "builtIn" && value === unset;
+      await app.settings.saveModelOf(setting.name, isUnset ? null : connectedModel(await listModels(app), value));
+      break;
+    }
+    case "judge": {
+      const isWord = value === "ask" || value === "automatic";
+      await app.settings.saveJudge(isWord ? value : connectedModel(await judgeModels(app), value));
       break;
     }
     case "thinking":
@@ -119,8 +132,7 @@ export async function setFromText(given: App, typed: string, value: string) {
   return rowOf(app, name);
 }
 
-async function connectedModel(app: App, value: string): Promise<ModelChoice> {
-  const models = await listModels(app);
+function connectedModel(models: Listed[], value: string): ModelChoice {
   const matches = models.filter(({ key, choice }) => key === value || choice.modelId === value);
   const exact = matches.find(({ key }) => key === value) ?? (matches.length === 1 ? matches[0] : undefined);
   if (exact) return exact.choice;

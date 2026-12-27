@@ -14,7 +14,7 @@ The list of a script shows `production` or `production auto`.
 
 ## The production rules
 
-- slash asks before each `bash`, `write` and `edit`, also with `Ask before risky actions` off. Only `y` allows it, once.
+- slash asks before each `bash`, `write` and `edit`, also with `Ask first` off. Only `y` allows it, once.
 - Without a terminal they are refused. Reading works.
 - slash also asks, with asking off too, before a command connects to a production machine with `ssh`, `ssh-copy-id`, `sftp`, `scp` or `rsync`, also through `-o HostName=`. While a machine is marked, it asks as well when the host is not known before the command runs, such as `ssh "$HOST"`.
 - The rules also hold in a [terminal](./terminals#production-in-a-terminal).
@@ -28,7 +28,7 @@ With auto, a small model checks each `bash` command on the machine, so that you 
 A command goes this way:
 
 1. The rules for [risky actions](./questions) judge it first, also with asking off. When they find something, or the command cannot be read, you are asked. No model is called.
-2. Else the small model judges. It gets the machine name, the start folder and the command, and nothing of the conversation.
+2. Else the small model judges. It gets the machine name, the start folder and the command, and nothing of the conversation. With `judge-model` set to `ask`, no model is called and you are asked.
 3. When it says safe, the command runs, and its row shows it: `Ran on web1 · df -h · haiku-5-5: safe`.
 4. In every other case you are asked, and the question says why. This holds too when no model is named, when it does not answer within 20 seconds, and when the request fails. Without a terminal the command is refused.
 

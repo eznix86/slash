@@ -77,7 +77,7 @@ test("/compact during a run is placed at its next step, and is not sent to the m
 
 test("an open chat compacts shortly before its cache expires, and keeps the draft", async () => {
   await talk();
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactWhenIdle: 20_000 }));
+  await project.save({ compactWhenIdle: 20_000 });
   const clock = join(project.root, "clock");
   const run = startInTerminal(project, ["-i"], { CLOCK_FILE: clock });
   await run.shows(ASKS);
@@ -95,7 +95,7 @@ test("an open chat compacts shortly before its cache expires, and keeps the draf
 });
 
 test("a task that waits compacts shortly before its cache expires, with nobody watching", async () => {
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactWhenIdle: 20_000 }));
+  await project.save({ compactWhenIdle: 20_000 });
   const clock = join(project.root, "clock");
   const run = startInTerminal(project, ["b", "watch"], { CLOCK_FILE: clock });
   expect(await run.child.exited).toBe(0);
@@ -108,7 +108,7 @@ test("a task that waits compacts shortly before its cache expires, with nobody w
 
 test("an automatic compaction shows one line with both sizes", async () => {
   await talk();
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactAt: 20_000 }));
+  await project.save({ compactAt: 20_000 });
   const run = startInTerminal(project, ["-i"]);
   await run.shows(ASKS);
   run.type("one\r");
@@ -123,7 +123,7 @@ test("an automatic compaction shows one line with both sizes", async () => {
   expect(await run.child.exited).toBe(0);
 });
 
-const small = () => Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactAt: 20_000 }));
+const small = () => project.save({ compactAt: 20_000 });
 
 test("a single run waits for the summary that its answer left running, and shows it", async () => {
   await talk();
@@ -190,7 +190,7 @@ test("a background run of one task asks for the short cache, a run in the chat f
 });
 
 test("opening a task that compacted with nobody watching says so once", async () => {
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactWhenIdle: 20_000 }));
+  await project.save({ compactWhenIdle: 20_000 });
   const clock = join(project.root, "clock");
   const env = { CLOCK_FILE: clock };
   expect(await startInTerminal(project, ["b", "watch"], env).child.exited).toBe(0);
@@ -219,7 +219,7 @@ test.each([
   ["default", "default", { compactAt: null }],
 ])("compact-at %s is shown as %s", async (typed, shown, stored) => {
   expect((await project.run("chat", ["settings", "compact-at", typed])).stderr).toBe(`compact-at: ${shown}\n`);
-  expect(await project.read("settings.json")).toEqual(stored);
+  expect(await project.saved()).toEqual(stored);
 });
 
 test("compact-idle takes off and compact-at does not, and a small or wrong amount is refused", async () => {
@@ -231,7 +231,7 @@ test("compact-idle takes off and compact-at does not, and a small or wrong amoun
   expect(await set("compact-idle", "5000")).toBe(
     "/: compact-idle is an amount of tokens from 20K, such as 300K, default or off, not 5000.\n",
   );
-  expect(await project.read("settings.json")).toEqual({ compactWhenIdle: "off" });
+  expect(await project.saved()).toEqual({ compactWhenIdle: "off" });
 });
 
 const lines = (screen: string) => screen.match(/Compacted[^\r\n\x1b]*/g) ?? [];
@@ -266,7 +266,7 @@ test("a task that you compacted after its last answer shows the line when it is 
 });
 
 test("a compaction that nobody watched has one line, which says that it was while idle", async () => {
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ compactWhenIdle: 20_000 }));
+  await project.save({ compactWhenIdle: 20_000 });
   const clock = join(project.root, "clock");
   await waitingTask({ CLOCK_FILE: clock });
   await Bun.write(clock, String(58 * 60_000));

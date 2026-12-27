@@ -85,7 +85,7 @@ describe("a released program", () => {
     return { stdout, stderr, exitCode };
   }
 
-  const save = (stored: object) => Bun.write(join(project.home, "settings.json"), JSON.stringify(stored));
+  const save = (stored: object) => project.save(stored);
   const chat = (env: Record<string, string> = {}, args = ["-i"]) =>
     startInTerminal(project, args, { ...github.env, ...env });
   const installedVersion = async () => (await run(["--version"])).stdout.trim();
@@ -227,7 +227,7 @@ describe("a released program", () => {
     expect((await run(["settings", "updates", "often"])).stderr).toContain(
       "updates is one of automatic, tell, off, not often.",
     );
-    expect(await project.read("settings.json")).toEqual({ updates: "tell" });
+    expect(await project.saved()).toEqual({ updates: "tell" });
   });
 
   test("/ settings offers the three values as a list", async () => {
@@ -239,9 +239,9 @@ describe("a released program", () => {
     session.type("\r");
     await session.shows("esc cancel");
     session.type("\x1b[B\x1b[B\r");
-    await until(async () => (await project.read("settings.json").catch(() => undefined))?.updates);
+    await until(async () => (await project.saved().catch(() => undefined))?.updates);
     session.type("\x1b");
     expect(await session.child.exited).toBe(0);
-    expect(await project.read("settings.json")).toEqual({ updates: "off" });
+    expect(await project.saved()).toEqual({ updates: "off" });
   });
 });

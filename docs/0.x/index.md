@@ -24,7 +24,7 @@ Open a new terminal. slash runs on macOS and Linux. See [Installation](./install
 
 Sign in with a subscription or paste an API key. See [Providers and login](./providers).
 
-You can also skip this step. At the first `/`, slash asks you for a provider and a model, and then runs what you typed.
+You can also skip this step. At the first `/`, slash asks you for a provider and a model, and [who checks commands](./questions#the-judge-model). Then it runs what you typed.
 
 ## Ask
 

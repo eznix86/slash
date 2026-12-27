@@ -1,3 +1,4 @@
+import { testedClassifiers } from "~test/support/judge.ts";
 import { plugin } from "bun";
 import { fauxAssistantMessage, type FauxResponseFactory, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
@@ -70,6 +71,7 @@ process.exitCode = await runCli({
   notifier: notifierInto(process.env.ALERT_FILE),
   argv: process.argv.slice(2),
   providers: [alpha.provider],
+  testedClassifiers,
   defaultModel: { provider: "alpha", modelId: "small" },
   clock: process.env.CLOCK_FILE ? clockFrom(process.env.CLOCK_FILE) : undefined,
 });

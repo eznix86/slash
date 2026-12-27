@@ -45,6 +45,7 @@ function told(reply: Reply) {
     case "dismissed":
     case "once":
     case "always":
+    case "everywhere":
     case "refused":
     case "goOn":
       return { text: NO_ANSWER, shown: ["no answer"] };

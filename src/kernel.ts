@@ -1,5 +1,5 @@
 import type { Provider } from "@earendil-works/pi-ai/models";
-import { type App, openApp } from "~/app.ts";
+import { type App, type AppOptions, openApp } from "~/app.ts";
 import { agentHost } from "~/commands/host/agent-host.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
 import { chatCommand } from "~/commands/chat/chat.ts";
@@ -39,20 +39,21 @@ export type CliOptions = {
   argv: string[];
   providers: readonly Provider[];
   defaultModel: ModelChoice;
+  testedClassifiers?: AppOptions["testedClassifiers"];
   clock?: Clock;
   notifier?: Notifier;
   release?: string;
 };
 
 export async function runCli(options: CliOptions): Promise<number> {
-  const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
+  const { argv, providers, defaultModel, clock = systemClock, notifier, release, testedClassifiers } = options;
   const terminal = createTerminal();
   try {
     const [flag, socket] = argv;
     if (flag === HOST_FLAG && socket !== undefined) {
       const home = await openHome();
       if (release !== undefined) keepRunningProgram(runningProgram, home.directory, version);
-      await agentHost({ home, providers, defaultModel, terminal, clock, notifier }, socket);
+      await agentHost({ home, providers, defaultModel, testedClassifiers, terminal, clock, notifier }, socket);
       return 0;
     }
     endQuietlyOnClosedPipe(process.stdout, process.stderr);
@@ -69,7 +70,7 @@ export async function runCli(options: CliOptions): Promise<number> {
     }
     const home = await openHome();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
-    const app = () => openApp({ home, providers, defaultModel, terminal, clock, notifier, release });
+    const app = () => openApp({ home, providers, defaultModel, testedClassifiers, terminal, clock, notifier, release });
     if (action.kind === "help") {
       if (argv.length === 0 && (await startedFirst(app()))) return 0;
       process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n${HELP}` : HELP);

@@ -17,6 +17,7 @@ export type Simple = {
   inputs: string[];
   isVerbatimInput: boolean;
   isFed: boolean;
+  reads: Word[];
   ends: string[];
   upstream: Simple[];
   subshells: number[];
@@ -224,6 +225,7 @@ export function readScript(text: string): Script {
       inputs: [],
       isVerbatimInput: false,
       isFed: false,
+      reads: [],
       ends: [],
       upstream,
       subshells: [...subshells],
@@ -243,8 +245,10 @@ export function readScript(text: string): Script {
         const isExpanded = !/["'\\]/.test(text.slice(wordAt, at));
         current.isVerbatimInput ||= !isExpanded;
         heredocs.push({ delimiter: target.text, isExpanded, owner: current });
-      } else if (operator === "<") current.isFed = true;
-      else if (operator.includes(">") && !(operator.endsWith("&") && /^\d*-?$/.test(target.text))) {
+      } else if (operator === "<") {
+        current.isFed = true;
+        current.reads.push(target);
+      } else if (operator.includes(">") && !(operator.endsWith("&") && /^\d*-?$/.test(target.text))) {
         current.outputs.push(target);
         if (OVERWRITING.has(operator) || operator === ">&") current.overwritten.push(target);
       }
@@ -270,7 +274,7 @@ export function readScript(text: string): Script {
     function endCommand(operator: string) {
       endWord();
       const isPipe = operator === "|" || operator === "|&";
-      const isEmpty = current.words.length === 0 && current.outputs.length === 0;
+      const isEmpty = current.words.length === 0 && current.outputs.length === 0 && current.reads.length === 0;
       if (operator === "\n" && isEmpty && current.upstream.length > 0) return;
       if (!isEmpty) commands.push(current);
       if (operator) commands.at(-1)?.ends.push(operator);

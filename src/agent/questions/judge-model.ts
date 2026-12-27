@@ -1,18 +1,18 @@
 import type { Context } from "@earendil-works/chord/context";
-import { type AssistantMessage, getSupportedThinkingLevels, type Usage } from "@earendil-works/pi-ai";
+import type { AssistantMessage, Usage } from "@earendil-works/pi-ai";
 import type { ConversationId, HookApi } from "@earendil-works/pi-durable";
+import { consult, objectIn, type Opinion, requested as prompt, type State } from "~/agent/questions/opinion.ts";
+import { redacted } from "~/agent/questions/redact.ts";
 import type { ModelRequest } from "~/agent/subagents/model.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { shortModelName } from "~/console/rendering/model-name.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import { type Machine, machineName } from "~/machines/store.ts";
-import { isRecord } from "~/support/guards.ts";
-import { textOf } from "~/support/message-text.ts";
+import type { JudgeChoice, JudgingModel } from "~/models/judge-models.ts";
 import { unlessAborted } from "~/support/unless-aborted.ts";
 
 const ANSWER_WITHIN_MS = 20_000;
-const LONGEST_ANSWER = 1000;
 const LONGEST_NAME = 40;
 const LONGEST_REASON = 80;
 
@@ -29,32 +29,54 @@ export type Judgement = { kind: "safe"; by: string } | { kind: "ask"; why: strin
 
 export type ToJudge = { machine: Machine; command: string; judge: unknown };
 
+export type LocalJudgement =
+  { kind: "safe" } | { kind: "ask"; why: string; name: string } | { kind: "failed"; why: string };
+
 export type JudgeOptions = {
   requested: ModelRequest | undefined;
+  chosen?: () => Promise<JudgeChoice>;
   withinMs?: number;
   spent: (conversation: ConversationId, model: string, usage: Usage) => Promise<void>;
 };
 
 const printable = (text: string, longest: number) => cut(flatten(clean(text)), longest);
 
-const keysIn = (json: string) => json.match(/"(?:[^"\\]|\\.)*"\s*:?/g)!.filter((token) => token.endsWith(":")).length;
-
 function answerIn(message: AssistantMessage) {
-  if (message.stopReason !== "stop") return undefined;
-  const text = textOf(message);
-  let answer: unknown;
-  try {
-    answer = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (!isRecord(answer) || keysIn(text) !== 2) return undefined;
+  const answer = objectIn(message, { keys: 2 });
+  if (!answer) return undefined;
   const { verdict, reason } = answer;
   if ((verdict !== "safe" && verdict !== "ask") || typeof reason !== "string") return undefined;
   return { verdict, reason };
 }
 
-export function judgeModel({ requested, withinMs = ANSWER_WITHIN_MS, spent }: JudgeOptions) {
+const NONE: JudgeChoice = { kind: "none" };
+
+const unjudged = (why: string) => ({ kind: "failed", why: `could not be judged: ${why}` }) as const;
+
+function localJudgement(opinion: Opinion, by: string): LocalJudgement {
+  switch (opinion.kind) {
+    case "safe":
+      return { kind: "safe" };
+    case "ask":
+      return { kind: "ask", why: opinion.reason, name: opinion.name };
+    case "failed":
+      return unjudged(opinion.how === "unclear" ? `${by} gave no clear answer` : `${by} could not be asked`);
+    default:
+      return opinion satisfies never;
+  }
+}
+
+export function createJudge({
+  requested,
+  chosen = async () => NONE,
+  withinMs = ANSWER_WITHIN_MS,
+  spent,
+}: JudgeOptions) {
+  const within = (context: Context) => {
+    const deadline = AbortSignal.timeout(withinMs);
+    const signal = context.abortSignal ? AbortSignal.any([context.abortSignal, deadline]) : deadline;
+    return { deadline, signal };
+  };
   async function answered(name: string, { machine, command }: ToJudge, api: HookApi, signal: AbortSignal) {
     if (!requested) return { kind: "ask", why: "no other model is available here" } as const;
     const chosen = await requested(name).catch(() => undefined);
@@ -63,13 +85,9 @@ export function judgeModel({ requested, withinMs = ANSWER_WITHIN_MS, spent }: Ju
     signal.throwIfAborted();
 
     const by = shortModelName(model.id);
-    const [lowest] = getSupportedThinkingLevels(model);
-    const data = { machine: machineName(machine), folder: machine.folder ?? "~", command };
-    const message = await api.models.completeSimple(
-      model,
-      { systemPrompt: INSTRUCTIONS, messages: [{ role: "user", content: JSON.stringify(data), timestamp: api.now() }] },
-      { signal, maxTokens: LONGEST_ANSWER, ...(lowest && lowest !== "off" ? { reasoning: lowest } : {}) },
-    );
+    const data = redacted({ machine: machineName(machine), folder: machine.folder ?? "~", command });
+    const prompted = { system: INSTRUCTIONS, data };
+    const message = await prompt(api.models, model, prompted, { signal, now: api.now() });
     await spent(api.conversationId, `${model.provider}/${model.id}`, message.usage);
 
     if (message.stopReason === "error") return { kind: "ask", why: `${by} could not be asked` } as const;
@@ -80,11 +98,42 @@ export function judgeModel({ requested, withinMs = ANSWER_WITHIN_MS, spent }: Ju
     return { kind: "ask", why: `${by} says it ${reason}` } as const;
   }
 
-  return async (toJudge: ToJudge, api: HookApi, context: Context): Promise<Judgement> => {
+  async function consulted(judging: JudgingModel, state: State, api: HookApi, signal: AbortSignal) {
+    const { model } = judging;
+    const { opinion, usage } = await consult(api.models, judging, redacted(state) as State, { signal, now: api.now() });
+    if (usage) await spent(api.conversationId, `${model.provider}/${model.id}`, usage);
+    return localJudgement(opinion, shortModelName(model.id));
+  }
+
+  async function onThisComputer(state: State, api: HookApi, context: Context): Promise<LocalJudgement> {
+    const { deadline, signal } = within(context);
+    let by = "the judge";
+    try {
+      const judging = await unlessAborted(chosen(), signal);
+      if (judging.kind === "ask") return { kind: "failed", why: "is not an obvious read" };
+      if (judging.kind === "none") return unjudged("no model is there to judge it");
+      if (judging.kind === "unusable")
+        return unjudged(`the model ${printable(judging.name, LONGEST_NAME)} cannot be used`);
+      by = shortModelName(judging.model.id);
+      return await unlessAborted(consulted(judging, state, api, signal), signal);
+    } catch {
+      context.abortSignal?.throwIfAborted();
+      if (!deadline.aborted) return unjudged(`${by} could not be asked`);
+      return unjudged(`${by} did not answer in ${withinMs / 1000} seconds`);
+    }
+  }
+
+  async function choice(context: Context) {
+    const chosenNow = await unlessAborted(chosen(), within(context).signal).catch(() => NONE);
+    context.abortSignal?.throwIfAborted();
+    return chosenNow;
+  }
+
+  async function onMachine(toJudge: ToJudge, api: HookApi, context: Context): Promise<Judgement> {
+    if ((await choice(context)).kind === "ask") return { kind: "ask", why: "judge-model is ask" };
     const name = toJudge.judge;
     if (typeof name !== "string" || !name.trim()) return { kind: "ask", why: "no judge was named" };
-    const deadline = AbortSignal.timeout(withinMs);
-    const signal = context.abortSignal ? AbortSignal.any([context.abortSignal, deadline]) : deadline;
+    const { deadline, signal } = within(context);
     try {
       return await unlessAborted(answered(name, toJudge, api, signal), signal);
     } catch {
@@ -93,7 +142,15 @@ export function judgeModel({ requested, withinMs = ANSWER_WITHIN_MS, spent }: Ju
       if (!deadline.aborted) return { kind: "ask", why: `${who} could not be asked` };
       return { kind: "ask", why: `${who} did not answer in ${withinMs / 1000} seconds` };
     }
-  };
+  }
+
+  async function judgingBy(context: Context) {
+    const judging = await choice(context);
+    if (judging.kind !== "chat" && judging.kind !== "classifier") return undefined;
+    return `${judging.model.provider}/${judging.model.id}`;
+  }
+
+  return { onMachine, onThisComputer, judgingBy };
 }
 
-export type Judge = ReturnType<typeof judgeModel>;
+export type Judge = ReturnType<typeof createJudge>;

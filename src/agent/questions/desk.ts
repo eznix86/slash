@@ -3,6 +3,7 @@ import { defineDoc, defineSignal, type HookApi, LiveDoc, type TaskId, type Tx } 
 import { arr, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
 import { createChanges } from "~/agent/changes.ts";
 import { JobsDoc } from "~/agent/jobs/jobs.ts";
+import type { Allowed, AllowedList } from "~/config/allowed.ts";
 import { type Asked, isReply, type Question, type Reply } from "~/support/question.ts";
 import type { Live } from "~/agent/live.ts";
 
@@ -10,7 +11,7 @@ const ReplySignal = defineSignal({
   name: "slash.reply",
   version: 1,
   schema: obj({
-    kind: oneOf(["once", "always", "refused", "chosen", "dismissed", "goOn", "nobody"]),
+    kind: oneOf(["once", "always", "everywhere", "refused", "chosen", "dismissed", "goOn", "nobody"]),
     reason: opt(str()),
     labels: opt(arr(str())),
     other: opt(str()),
@@ -28,7 +29,9 @@ export async function replyTo(api: ReadsSignals, context: Context): Promise<Repl
   return state?.kind === "value" && isReply(state.value) ? state.value : undefined;
 }
 
-type Entry = { task: TaskId; asked: Asked; onAlways: string[] };
+type Entry = { task: TaskId; asked: Asked; onAlways: string[]; onEverywhere?: Allowed[] };
+
+type Grants = { onAlways?: string[]; onEverywhere?: Allowed[] };
 
 type Desk = {
   pending: Entry[];
@@ -37,7 +40,10 @@ type Desk = {
   since: number;
   allowed: number;
   stopped?: { spent: number; limit: number };
+  judged?: Record<string, Verdict>;
 };
+
+export type Verdict = { kind: "safe" } | { kind: "ask"; why: string; name?: string };
 
 const DeskDoc = defineDoc<Desk>({
   kind: "slash.desk",
@@ -52,8 +58,9 @@ const DeskDoc = defineDoc<Desk>({
 export type Spending =
   { kind: "under" } | { kind: "over"; spent: number; next: number } | { kind: "stopped"; spent: number; limit: number };
 
-export function createDesk({ harness, root }: Live) {
+export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
   const changes = createChanges();
+  let hasSaidDamaged = false;
   const deskOf = (tx: Tx) => tx.doc(DeskDoc, root().id);
   const read = async (context: Context) => (await harness().snapshot(DeskDoc, root().id, context)) ?? undefined;
   const update = <T>(change: (desk: Awaited<ReturnType<typeof deskOf>>, tx: Tx) => T, context: Context) =>
@@ -109,7 +116,9 @@ export function createDesk({ harness, root }: Live) {
         desk.pending = desk.pending.filter((one) => one.asked.kind !== "cost");
         return;
       }
-      if (reply.kind === "always") desk.granted.push(...entry.onAlways.filter((key) => !desk.granted.includes(key)));
+      if (reply.kind === "always" || reply.kind === "everywhere") {
+        desk.granted.push(...entry.onAlways.filter((key) => !desk.granted.includes(key)));
+      }
       desk.pending = desk.pending.filter((one) => one.task !== id);
     }, context);
   }
@@ -119,9 +128,15 @@ export function createDesk({ harness, root }: Live) {
     return pending.filter(({ onAlways }) => onAlways.length > 0 && onAlways.every((key) => granted.includes(key)));
   }
 
+  async function keep(id: number, context: Context) {
+    const entry = (await read(context))?.pending.find((one) => one.task === id);
+    if (entry?.onEverywhere) await allowed?.add(entry.onEverywhere);
+  }
+
   async function answer(id: number, reply: Reply, context: Context) {
+    if (reply.kind === "everywhere") await keep(id, context);
     await record(id, reply, context);
-    if (reply.kind === "always") {
+    if (reply.kind === "always" || reply.kind === "everywhere") {
       for (const { task } of await covered(context)) await record(task, { kind: "once" }, context);
     }
     harness().resume();
@@ -136,11 +151,11 @@ export function createDesk({ harness, root }: Live) {
       const total = await spent(context);
       await harness().commit((tx) => answerStarts(tx, total), context);
     },
-    async ask(task: TaskId, asked: Asked, context: Context, onAlways: string[] = []) {
+    async ask(task: TaskId, asked: Asked, context: Context, { onAlways = [], onEverywhere }: Grants = {}) {
       await harness().commit(async (tx) => {
         const desk = await deskOf(tx);
         const kept = await Promise.all(desk.pending.map((entry) => isLive(tx, entry.task)));
-        const next = { task, asked, onAlways };
+        const next = { task, asked, onAlways, ...(onEverywhere ? { onEverywhere } : {}) };
         const isThere = desk.pending.some((entry) => Bun.deepEquals(JSON.parse(JSON.stringify(entry)), next));
         if (isThere && !kept.includes(false)) return;
         desk.pending = desk.pending.filter((entry, at) => kept[at] && entry.task !== task);
@@ -148,6 +163,19 @@ export function createDesk({ harness, root }: Live) {
       }, context);
     },
     granted: async (context: Context) => (await read(context))?.granted ?? [],
+    async everywhere() {
+      const { entries, damaged } = allowed ? await allowed.load() : { entries: [], damaged: undefined };
+      return { keys: entries.map(({ key }) => key), damaged, keeps: allowed !== undefined && damaged === undefined };
+    },
+    sayOnce(damaged: string) {
+      const isSaid = hasSaidDamaged;
+      hasSaidDamaged = true;
+      return isSaid ? undefined : `${damaged} is damaged, so nothing in it counts: fix it or delete it`;
+    },
+    judged: async (key: string, context: Context) => (await read(context))?.judged?.[key],
+    async noteJudged(key: string, verdict: Verdict, context: Context) {
+      await update((desk) => void (desk.judged = { ...desk.judged, [key]: verdict }), context);
+    },
     made: async (context: Context) => (await read(context))?.made ?? [],
     async noteMade(paths: string[], context: Context) {
       const known = (await read(context))?.made ?? [];

@@ -47,6 +47,7 @@ Each list has more keys: [sessions](./sessions#the-list), [tasks](./background-r
 | ------ | ----------------------------------------------------- |
 | `y`    | allow this one action                                 |
 | `a`    | allow what the line says, for the rest of the session |
+| `g`    | allow what `a` allows, in every project               |
 | `n`    | no, with a reason for the agent                       |
 | Ctrl+O | show a long command                                   |
 

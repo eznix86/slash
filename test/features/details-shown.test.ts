@@ -1,5 +1,5 @@
-import { expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { startInTerminal } from "~test/support/terminal.ts";
 import { count, finished, project, showDetails, start, fauxCli, paged } from "~test/support/details-run.ts";
 
@@ -13,7 +13,7 @@ test.each([false, true])("with showDetails %p in an old file the chat stays shor
 });
 
 test("a showDetails of any kind in an old file is no error", async () => {
-  await Bun.write(join(project.home, "settings.json"), '{"showDetails":"yes"}');
+  await project.save({ showDetails: "yes" });
   expect(await finished(start("think"))).toContain("The answer.");
 });
 

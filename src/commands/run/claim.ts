@@ -10,6 +10,7 @@ import { claimInHost } from "~/commands/host/hosted-claim.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import { describePlace, type Place, type PlaceKind } from "~/sessions/place.ts";
 import { isJobOfAShell } from "~/support/foreground.ts";
+import { askJudge } from "~/models/choose-judge.ts";
 import type { Measures } from "~/tasks/protocol.ts";
 import { HostUnavailable } from "~/tasks/start-host.ts";
 
@@ -22,7 +23,7 @@ export type Claim = AsyncDisposable & {
   open: (options: RunOptions, how: { announce: boolean }) => Promise<Opened>;
 };
 
-export type ClaimOptions = { measures: Measures; offersWaysOut?: boolean };
+export type ClaimOptions = { measures: Measures; offersWaysOut?: boolean; asksJudge?: boolean };
 
 export async function claimAgent(app: App, kind: PlaceKind, pick: SessionPick, options: ClaimOptions) {
   if (!canRunInHost()) return claimHere(app, kind, pick, options);
@@ -44,7 +45,7 @@ function canRunInHost() {
 type Here = ClaimOptions & Pick<Opened, "sendAway">;
 
 async function claimHere(app: App, kind: PlaceKind, pick: SessionPick, options: Here): Promise<Claim> {
-  const { offersWaysOut, sendAway } = options;
+  const { offersWaysOut, sendAway, asksJudge } = options;
   const claim = await claimPlace(app, kind, pick, { offersWaysOut });
   const { path, becomesCurrent } = claim.session;
   return {
@@ -52,6 +53,7 @@ async function claimHere(app: App, kind: PlaceKind, pick: SessionPick, options: 
     session: { path, becomesCurrent, id: basename(path) },
     async open({ requestedModel, session }, { announce }) {
       const model = await modelForRun(app, requestedModel);
+      if (asksJudge) await askJudge(app, model);
       const { thinking, conversation } = await openLocal(app, claim, model, {
         session,
         announce,

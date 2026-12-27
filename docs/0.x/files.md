@@ -6,6 +6,7 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | ----------------------------- | --------------------------------------------------------------------- |
 | `auth.json`                   | the logins and API keys                                               |
 | `settings.json`               | the [settings](./settings)                                            |
+| `allowed.json`                | what you answered [`g`](./questions#your-answer) to                   |
 | `machines.json`               | the [machines](./machines)                                            |
 | `updates.json`                | when slash last checked for an [update](./installation#update)        |
 | `programs/<version>/slash`    | the programs in use and the two newest, to go on after an update      |

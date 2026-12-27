@@ -20,11 +20,14 @@ export const FEWEST_TOKENS = 20_000;
 
 export type ModelChoice = { provider: string; modelId: string };
 
+export type JudgeSetting = ModelChoice | "ask" | "automatic";
+
 export type Settings = ReturnType<typeof settingsIn>;
 
 type ValueOf = {
   switch: boolean;
   model: ModelChoice;
+  judge: JudgeSetting;
   thinking: Record<string, string>;
   amount: number;
   tokens: number | "off";
@@ -38,6 +41,7 @@ type Stored = { [One in Entry as One["key"]]?: ValueOf[One["kind"]] | null };
 const IS_VALID = {
   switch: (value) => typeof value === "boolean",
   model: isModelChoice,
+  judge: (value) => value === "ask" || value === "automatic" || isModelChoice(value),
   thinking: isLevels,
   amount: isAmount,
   tokens: isTokens,
@@ -86,6 +90,11 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
   const setOn = (name: SwitchName, on: boolean) => save(() => ({ [SETTINGS[name].key]: on }));
   const saveModelOf = (name: ModelName, model: ModelChoice | null) => save(() => ({ [SETTINGS[name].key]: model }));
 
+  async function savedJudge() {
+    return (await load())?.[SETTINGS["judge-model"].key] ?? undefined;
+  }
+  const saveJudge = (judge: JudgeSetting) => save(() => ({ [SETTINGS["judge-model"].key]: judge }));
+
   async function optionOf(name: OptionName) {
     return (await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default;
   }
@@ -98,6 +107,8 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     saveOption: (name: OptionName, value: OptionValue) => save(() => ({ [SETTINGS[name].key]: value })),
     savedModelOf,
     saveModelOf,
+    savedJudge,
+    saveJudge,
     savedModel: () => savedModelOf("model"),
     async costLimit() {
       return (await load())?.answerCostLimit ?? undefined;
@@ -142,7 +153,9 @@ function replacementOf(name: SettingName) {
     case "switch":
       return setting.default ? "on" : "off";
     case "model":
-      return setting.default === "conversation" ? "conversation" : "<model>";
+      return setting.default === "builtIn" ? "<model>" : setting.default;
+    case "judge":
+      return setting.default;
     case "thinking":
       return "<level>";
     case "amount":

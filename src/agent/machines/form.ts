@@ -61,6 +61,7 @@ export function confirmed(reply: Reply, nobody: string): Confirmed {
     case "dismissed":
     case "once":
     case "always":
+    case "everywhere":
     case "refused":
     case "goOn":
       return { kind: "declined" };

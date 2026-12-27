@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   project = await createProject({ command: [process.execPath, cli] });
-  await writeFile(join(project.home, "settings.json"), JSON.stringify({ asksBeforeRisky: false }));
+  await project.save({ asksBeforeRisky: false });
 });
 afterEach(() => project.remove());
 

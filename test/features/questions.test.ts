@@ -41,7 +41,7 @@ test("y runs the command once, and the next one is asked again", async () => {
   const run = start(push);
   await run.shows(YN);
   expect(run.display()).toContain("  git push origin main");
-  expect(run.display()).toContain("y once · a always in this session: git push origin main · n no");
+  expect(run.display()).toContain("y once · a always in this session: git push origin main · g everywhere · n no");
   await run.shows("y once");
   run.type("y");
   expect(await finished(run)).toContain("not a git repository");
@@ -64,6 +64,16 @@ test("a allows the same command in the same folder in this session only", async 
   await elsewhere.shows("Why not?");
   elsewhere.type("\r");
   await finished(elsewhere);
+});
+
+test("g runs the command and keeps it for later sessions", async () => {
+  const run = start(push);
+  await run.shows(YN);
+  run.type("g");
+  await finished(run);
+  const later = start(push);
+  expect(await finished(later)).not.toContain(RUN);
+  expect(await project().read("allowed.json")).toMatchObject([{ covers: "git push origin main" }]);
 });
 
 test("n asks for a reason, and the agent gets the refusal and the reason", async () => {
@@ -207,4 +217,10 @@ test("a question takes no answer while text is typed ahead, until it is cleared"
   await run.shows("Ask anything");
   run.type("\x1b");
   await run.child.exited;
+});
+
+test("a slash that the agent starts has no terminal, so what it would ask is refused", async () => {
+  const nested = `${project().command.join(" ")} --new '${doing(bash("git -C . push origin main"))}'`;
+  const { stdout } = await ran([doing(bash(nested))]);
+  expect(stdout).toContain("nobody can approve it here. It pushes to a remote");
 });

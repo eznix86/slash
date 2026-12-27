@@ -10,6 +10,7 @@ export async function createProject({
   connected = ["alpha"],
   command = [process.execPath, fauxCli],
   parent = tmpdir(),
+  judge = "automatic" as string | null,
 } = {}) {
   const root = await realpath(await mkdtemp(join(parent, "pi-durable-")));
   const home = join(root, "home");
@@ -17,6 +18,10 @@ export async function createProject({
   await mkdir(folder);
   await mkdir(home);
   const credentials = Object.fromEntries(connected.map((id) => [id, { type: "api_key", key: "stored-key" }]));
+  const settingsFile = join(home, "settings.json");
+  const save = (stored: object) =>
+    writeFile(settingsFile, JSON.stringify({ judgeModel: judge ?? undefined, ...stored }));
+  if (judge !== null) await save({});
   await writeFile(join(home, "auth.json"), JSON.stringify(credentials), { mode: 0o600 });
 
   function env(script: string) {
@@ -40,6 +45,11 @@ export async function createProject({
     env,
     start,
     command,
+    save,
+    async saved() {
+      const { judgeModel, ...stored } = await readFile(settingsFile, "utf8").then(JSON.parse, () => ({}));
+      return judgeModel === judge ? stored : { ...stored, judgeModel };
+    },
     async run(script: string, args: string[], cwd = folder) {
       return finished(start(script, args, cwd));
     },

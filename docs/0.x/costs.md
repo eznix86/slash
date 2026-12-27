@@ -26,6 +26,7 @@ The limit is per answer, in dollars. No new model request starts over it until y
 | [schedules](./schedules)                          | each scheduled run costs                          |
 | [compaction](./compaction)                        | the summary request does not use the prompt cache |
 | the one hour prompt cache                         | writing it costs more than the short one          |
+| a command that is not an obvious read             | the [judge model](./questions#the-judge-model)  |
 | [auto](./production#auto) on a production machine | the small model counts toward the limit           |
 
 ## Spend less

@@ -69,6 +69,9 @@ export function createQuestions({
     choose<T extends string>(title: string, options: Option<T>[], initialValue?: string, signal?: AbortSignal) {
       return ask(listPrompt({ title, options, initialValue, rows }, palette), signal);
     },
+    chooseOrFirst<T extends string>(title: string, options: Option<T>[]) {
+      return ask(listPrompt({ title, options, rows, escapeTakesFirst: true }, palette));
+    },
     chooseOrDelete<T extends string>(
       title: string,
       options: Option<T>[],

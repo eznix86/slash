@@ -7,13 +7,14 @@ export type FormRow = { label: string; value: string };
 export type Asked = { by?: string } & (
   | {
       kind: "approval";
-      verb: "Run" | "Write" | "Edit";
+      verb: "Run" | "Write" | "Edit" | "Read" | "Search";
       machine?: string;
       host?: string;
       reason: string;
       subject: string;
       terminal?: string;
       covers?: string;
+      lasting?: boolean;
       folder?: string;
     }
   | { kind: "choice"; question: string; choices: Choice[]; several: boolean; form?: FormRow[] }
@@ -25,6 +26,7 @@ export type Question = Asked & { id: number };
 export type Reply =
   | { kind: "once" }
   | { kind: "always" }
+  | { kind: "everywhere" }
   | { kind: "refused"; reason?: string }
   | { kind: "chosen"; labels: string[]; other?: string }
   | { kind: "dismissed" }
@@ -38,8 +40,10 @@ const isFormRow = (value: unknown) => isRecord(value) && isText(value.label) && 
 const isOptionalForm = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(isFormRow));
 
 const ASKED = {
-  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder }) =>
-    [verb, reason, subject].every(isText) && [machine, host, terminal, covers, folder].every(isOptionalText),
+  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder, lasting }) =>
+    [verb, reason, subject].every(isText) &&
+    [machine, host, terminal, covers, folder].every(isOptionalText) &&
+    (lasting === undefined || typeof lasting === "boolean"),
   choice: ({ question, choices, several, form }) =>
     isText(question) &&
     Array.isArray(choices) &&
@@ -52,6 +56,7 @@ const ASKED = {
 const REPLIES = {
   once: () => true,
   always: () => true,
+  everywhere: () => true,
   refused: ({ reason }) => isOptionalText(reason),
   chosen: ({ labels, other }) => Array.isArray(labels) && labels.every(isText) && isOptionalText(other),
   dismissed: () => true,

@@ -123,6 +123,7 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
     const letter = typed(key)?.toLowerCase();
     if (letter === "y") reply(question, { kind: "once" });
     else if (letter === "a" && question.covers !== undefined) reply(question, { kind: "always" });
+    else if (letter === "g" && question.lasting) reply(question, { kind: "everywhere" });
     else if (letter === "n") shown.state = { kind: "reason", input: emptyInput };
     else return false;
     return true;
@@ -259,9 +260,15 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
     return [...rows.slice(0, kept).map(palette.muted), keyed(`  … ${hidden} more lines · ${hint}`, palette)];
   }
 
-  function approvalKeys({ verb, machine, covers }: Approval, columns: number): AnswerKey[] {
+  function approvalKeys({ verb, machine, covers, lasting }: Approval, columns: number): AnswerKey[] {
     if (covers === undefined) return [YES_ONCE, NO];
-    const always = (what: string) => [YES_ONCE, { key: "a", does: `always in this session: ${what}` }, NO];
+    const everywhere = lasting ? [{ key: "g", does: "everywhere" }] : [];
+    const always = (what: string) => [
+      YES_ONCE,
+      { key: "a", does: `always in this session: ${what}` },
+      ...everywhere,
+      NO,
+    ];
     const named = always(clean(covers));
     if (keyRows(named, columns).length <= COVERS_ROWS) return named;
     const place = machine === undefined ? "folder" : "file";

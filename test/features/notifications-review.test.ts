@@ -18,7 +18,7 @@ let alerts: string;
 beforeEach(async () => {
   project = await createJobsProject();
   alerts = join(project.root, "alerts");
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ notifications: true }));
+  await project.save({ notifications: true });
 });
 afterEach(async () => {
   endStarted(project);

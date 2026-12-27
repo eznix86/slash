@@ -23,8 +23,7 @@ afterAll(async () => {
   process.env.SLASH_SSH_CONFIG = before;
   await sshd.stop();
 });
-const asking = (asksBeforeRisky: boolean) =>
-  writeFile(join(project.home, "settings.json"), JSON.stringify({ asksBeforeRisky }));
+const asking = (asksBeforeRisky: boolean) => project.save({ asksBeforeRisky });
 
 beforeEach(async () => {
   project = await createProject({ command: [process.execPath, cli], parent: notScratchOfAMachine() });

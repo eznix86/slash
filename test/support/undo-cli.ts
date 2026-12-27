@@ -1,3 +1,4 @@
+import { testedClassifiers } from "~test/support/judge.ts";
 import { fauxAssistantMessage, fauxToolCall, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
 import { join } from "node:path";
 import { runCli } from "~/kernel.ts";
@@ -49,5 +50,6 @@ alpha.setResponses(scripts[(process.env.FAUX_SCRIPT ?? "heard") as keyof typeof 
 process.exitCode = await runCli({
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma],
+  testedClassifiers,
   defaultModel: { provider: "alpha", modelId: "small" },
 });

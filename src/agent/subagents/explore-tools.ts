@@ -1,11 +1,11 @@
-import { readdir } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import type { Context } from "@earendil-works/chord/context";
 import { defineExtension, defineTool, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
 import { obj, opt, str } from "@earendil-works/pi-schema";
 import { createLineMatcher } from "~/agent/subagents/line-matcher.ts";
-import { type Ignores, ignoresAbove } from "~/agent/subagents/search-ignores.ts";
+import { filesBelow } from "~/agent/subagents/search-files.ts";
+import { ignoresAbove } from "~/agent/subagents/search-ignores.ts";
 
 export const MOST_MATCHES = 200;
 export const LONGEST_LINE = 300;
@@ -13,19 +13,6 @@ const LONGEST_SEARCHED_LINE = 2000;
 const LARGEST_FILE = 1024 * 1024;
 const BINARY_PROBE = 8000;
 const SEARCH_MS = 10_000;
-const SKIPPED_FOLDERS = new Set([".git", "node_modules"]);
-
-async function* filesBelow(folder: string, above: Ignores, context: Context): AsyncGenerator<string> {
-  context.abortSignal?.throwIfAborted();
-  const ignores = await above.inside(folder);
-  const entries = await readdir(folder, { withFileTypes: true }).catch(() => []);
-  for (const entry of entries.sort((left, right) => left.name.localeCompare(right.name))) {
-    const path = join(folder, entry.name);
-    if (ignores.has(path, entry.isDirectory())) continue;
-    if (entry.isFile()) yield path;
-    else if (entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name)) yield* filesBelow(path, ignores, context);
-  }
-}
 
 type Search = { path?: string; glob?: string };
 
@@ -44,7 +31,7 @@ async function* searched(
     yield { file: start, shown: relative(cwd, start) };
     return;
   }
-  for await (const file of filesBelow(start, await ignoresAbove(start), context)) {
+  for await (const file of filesBelow(start, await ignoresAbove(start), context.abortSignal)) {
     if (matcher && !matcher.match(relative(start, file))) continue;
     yield { file, shown: relative(cwd, file) };
   }

@@ -4,7 +4,7 @@ import { grantFor } from "~/agent/risk/grant.ts";
 import { fromEveryFolder, type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { globally } from "~/agent/risk/outside.ts";
 import { isFreeRemotely, isScratchThere, isUnder, START_FOLDER, targetOf } from "~/agent/risk/place.ts";
-import { brokenReading, type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
+import { brokenReading, NEVER_KEPT, type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { hostNamesIn, logsIn, operandsOf, portIn, sshCall } from "~/agent/risk/ssh.ts";
 import { has, hasLetter, literal, valueOf } from "~/agent/risk/words.ts";
@@ -216,7 +216,7 @@ async function ofReadCommand(command: string, { machine, reach, workspace }: OnM
   for (const invocation of invocations.flatMap(fromEveryFolder)) {
     for (const rule of await rulesFor(invocation, cwd, workspace)) {
       add({ rule, says: RULES[rule].says });
-      isPlain &&= rule !== "remoteScript" && grantFor(rule, invocation, cwd) !== undefined;
+      isPlain &&= !NEVER_KEPT.has(rule) && grantFor(rule, invocation, cwd) !== undefined;
     }
     for (const finding of reach ? await reachingProduction(invocation, reach) : []) {
       add(finding);

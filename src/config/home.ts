@@ -15,6 +15,8 @@ export async function openHome() {
     authLockFile: join(directory, "auth.lock"),
     settingsFile: join(directory, "settings.json"),
     settingsLockFile: join(directory, "settings.lock"),
+    allowedFile: join(directory, "allowed.json"),
+    allowedLockFile: join(directory, "allowed.lock"),
     machinesFile: join(directory, "machines.json"),
     machinesLockFile: join(directory, "machines.lock"),
     instructionsFile: join(directory, "AGENTS.md"),

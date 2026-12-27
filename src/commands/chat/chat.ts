@@ -19,7 +19,11 @@ export async function chatCommand(app: App, action: Extract<Action, { kind: "cha
   if (!app.terminal.isInteractive) {
     throw new Error(`${COMMAND_NAME} -i needs a terminal for both the keyboard and stderr`);
   }
-  const claim = await claimAgent(app, action.place, action.session, { measures: "turns", offersWaysOut: true });
+  const claim = await claimAgent(app, action.place, action.session, {
+    measures: "turns",
+    offersWaysOut: true,
+    asksJudge: true,
+  });
   await openChat(app, { kind: "session", claim, options: action, shows: "conversation" }, action);
 }
 

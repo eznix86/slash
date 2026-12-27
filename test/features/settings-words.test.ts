@@ -13,8 +13,8 @@ beforeEach(async () => {
 });
 afterEach(() => project.remove());
 
-const save = (stored: object) => Bun.write(join(project.home, "settings.json"), JSON.stringify(stored));
-const saved = () => project.read("settings.json");
+const save = (stored: object) => project.save(stored);
+const saved = () => project.saved();
 const open = (args: string[]) => startInTerminal(project, args, { FAUX_SCRIPT: "chat" });
 const read = (...argv: string[]) => readAction(argv, { readPiped: async () => "", stdinIsTerminal: true });
 

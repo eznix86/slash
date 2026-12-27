@@ -4,7 +4,7 @@ import type { Word } from "~/agent/risk/shell.ts";
 import { afterFlags, literal, texts, valueOf } from "~/agent/risk/words.ts";
 import { underHome } from "~/config/home.ts";
 
-export type Grant = { key: string; covers: string };
+export type Grant = { key: string; covers: string; everywhere?: string };
 
 const MESSAGE_FLAGS = {
   git: /^(-[a-zA-Z]*m|--message)(=|$)/,
@@ -64,5 +64,6 @@ export function grantFor(rule: string, invocation: Invocation, folder: string): 
     ...earlier.map((command) => `after ${command.join(" ")}`),
     ...(cwd === folder ? [] : [`in ${underHome(cwd)}`]),
   ].join(" ");
-  return { key: JSON.stringify([rule, cwd, after.map(texts), words, written, inputs]), covers };
+  const keyed = (where: string) => JSON.stringify([rule, where, after.map(texts), words, written, inputs]);
+  return { key: keyed(cwd), covers, everywhere: keyed(cwd === folder ? "." : cwd) };
 }

@@ -23,7 +23,7 @@ afterEach(async () => {
   await project.remove();
 });
 
-const turn = (on: boolean) => Bun.write(join(project.home, "settings.json"), JSON.stringify({ notifications: on }));
+const turn = (on: boolean) => project.save({ notifications: on });
 
 function run(args: string[], env: Record<string, string> = {}) {
   return finished(

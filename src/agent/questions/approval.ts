@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import { defineDoc, defineExtension, hook, type HookApi, ToolTask } from "@earendil-works/pi-durable";
 import { type QuestionDesk, REPLY_WAKES, replyTo } from "~/agent/questions/desk.ts";
 import type { Judge } from "~/agent/questions/judge-model.ts";
+import { localCommand, type Looking } from "~/agent/questions/local-command.ts";
 import {
   ASKED_FOR,
   asNamed,
@@ -13,7 +14,7 @@ import {
 } from "~/agent/questions/on-machine.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import type { Finding, Judged, Place, ToolUse, Workspace } from "~/agent/risk/finding.ts";
-import { judge, judgeCommand } from "~/agent/risk/judge.ts";
+import { judge, judgeCommand, runsSlash } from "~/agent/risk/judge.ts";
 import { hiddenFindings } from "~/agent/risk/hidden.ts";
 import { productionFindings } from "~/agent/risk/machines.ts";
 import type { Arguments } from "~/agent/terminals/action.ts";
@@ -48,6 +49,7 @@ function verdict(reply: Reply) {
   switch (reply.kind) {
     case "once":
     case "always":
+    case "everywhere":
       return undefined;
     case "refused": {
       const why = reply.reason ? ` Their reason: ${reply.reason}` : "";
@@ -66,7 +68,16 @@ function verdict(reply: Reply) {
 
 const unique = (values: string[]) => [...new Set(values)];
 
-const VERBS = { bash: "Run", write: "Write", edit: "Edit", [TERMINAL_TOOL]: "Run" } as const;
+const VERBS = {
+  bash: "Run",
+  grep: "Search",
+  read: "Read",
+  write: "Write",
+  edit: "Edit",
+  [TERMINAL_TOOL]: "Run",
+} as const;
+
+const isReader = (name: string) => name === "read" || name === "grep";
 
 const isGuarded = (name: string): name is keyof typeof VERBS => Object.hasOwn(VERBS, name);
 
@@ -81,7 +92,16 @@ const MAY_REACH: Finding = {
   says: "may reach a production machine: the line cannot be read",
 };
 
-type Judging = { place: Place; reach: ProductionReach; isAsking: boolean; isAuto: boolean; hasMarked: boolean };
+const IN_TERMINAL: Finding = { rule: "slashTerminal", says: "starts slash in a terminal" };
+
+type Judging = {
+  place: Place;
+  reach: ProductionReach;
+  isAsking: boolean;
+  isAuto: boolean;
+  hasMarked: boolean;
+  looking: Looking;
+};
 
 type Part = Judged & { subject: string };
 
@@ -91,8 +111,16 @@ async function commandPart(command: string, { place, reach, isAsking }: Judging,
   return { subject: command, findings: await productionFindings(command, reach), creates: [] };
 }
 
+function inTerminal(part: Part, { isAsking, place }: Judging): Part {
+  if (!isAsking || !runsSlash(part.subject, place.cwd)) return part;
+  return { ...part, findings: [IN_TERMINAL, ...part.findings] };
+}
+
 async function judgedCall(call: ToolUse, judging: Judging): Promise<Part> {
-  const subject = String(call.name === "bash" ? call.arguments.command : call.arguments.path);
+  const subject = String(call.name === "bash" ? call.arguments.command : (call.arguments.path ?? "."));
+  if (judging.isAsking && call.name === "bash" && !judging.place.machine) {
+    return { subject, ...(await localCommand(subject, judging.place, judging.looking)) };
+  }
   if (judging.isAsking || judging.isAuto) {
     const judged = await judge(call, judging.place);
     const isHidden = judging.isAuto && !judged.findings.some((finding) => finding.rule === "unreadable");
@@ -104,7 +132,7 @@ async function judgedCall(call: ToolUse, judging: Judging): Promise<Part> {
 
 async function callPart(call: ToolUse, isMarked: boolean, judging: Judging): Promise<Part> {
   const part = await judgedCall(call, judging);
-  return isMarked ? { ...part, findings: [ON_PRODUCTION, ...part.findings] } : part;
+  return isMarked && !isReader(call.name) ? { ...part, findings: [ON_PRODUCTION, ...part.findings] } : part;
 }
 
 async function linePart(line: ShellLine, row: string, isElsewhere: boolean, judging: Judging): Promise<Part> {
@@ -152,25 +180,34 @@ type Approval = {
   by: string | undefined;
   machine: Machine | undefined;
   terminal: string | undefined;
+  keeps: boolean;
+  note: string | undefined;
 };
 
-function approvalQuestion({ risky, verb, by, machine, terminal }: Approval) {
+const PRODUCTION_RULES = new Set<Finding["rule"]>(["reachesProduction", "infrastructure"]);
+
+function approvalQuestion({ risky, verb, by, machine, terminal, keeps, note }: Approval) {
   const open = risky.flatMap((part) => part.findings);
   const grants = open.flatMap(({ grant }) => (grant ? [grant] : []));
   const isCovered = grants.length === open.length;
   const elsewhere = unique(open.flatMap((finding) => finding.folder ?? []));
+  const isProduction = machine?.production === true || open.some(({ rule }) => PRODUCTION_RULES.has(rule));
+  const lasting = keeps && isCovered && !isProduction;
   const question = {
     kind: "approval",
     ...(by === undefined ? {} : { by }),
     ...(machine ? asNamed(machine) : {}),
     verb,
-    reason: unique(open.map((finding) => finding.says)).join(", "),
+    reason: unique([...open.map((finding) => finding.says), ...(note ? [note] : [])]).join(", "),
     subject: risky.map((part) => part.subject).join("\n"),
     ...(terminal === undefined ? {} : { terminal }),
     ...(isCovered ? { covers: unique(grants.map((grant) => grant.covers)).join(", ") } : {}),
+    ...(lasting ? { lasting } : {}),
     ...(elsewhere.length > 0 ? { folder: elsewhere.join(", ") } : {}),
   } satisfies Asked;
-  return { question, onAlways: isCovered ? unique(grants.map((grant) => grant.key)) : [] };
+  const onAlways = isCovered ? unique(grants.map((grant) => grant.key)) : [];
+  const onEverywhere = grants.map(({ key, everywhere, covers }) => ({ key: everywhere ?? key, covers }));
+  return { question, grants: { onAlways, ...(lasting ? { onEverywhere } : {}) } };
 }
 
 export type ApprovalOptions = {
@@ -209,7 +246,7 @@ export function approvals(options: ApprovalOptions) {
       case "none":
         return { parts: [], terminal: undefined };
       case "open":
-        return { parts: [await commandPart(wanted.command, judging)], terminal: undefined };
+        return { parts: [inTerminal(await commandPart(wanted.command, judging), judging)], terminal: undefined };
       case "type": {
         const parts = await typedParts(wanted, judging);
         const reaches = parts.some((part) => part.findings.some((finding) => finding.rule === "reachesProduction"));
@@ -219,22 +256,23 @@ export function approvals(options: ApprovalOptions) {
           reaches ? "production" : wanted.where,
         );
         if (wanted.touches !== undefined) terminals().noteChecked(task, checkedAs(wanted.touches, as, judging.reach));
-        return { parts, terminal: wanted.id };
+        return { parts: parts.map((part) => inTerminal(part, judging)), terminal: wanted.id };
       }
     }
   }
 
-  async function findingsFor(call: ToolUse, api: HookApi, context: Context, { machine, saved, isAuto }: OnMachines) {
+  async function findingsFor(call: ToolUse, looking: Looking, { machine, saved, isAuto }: OnMachines) {
+    const { api, context } = looking;
     const isMarked = machine !== undefined && (await isProduction(machine, saved));
     const isAsking = await isOn();
     const cwd = (await api.agent(context)).cwd ?? folder;
     const made = new Set(await desk.made(context));
     const reach = productionReach(saved);
-    const needsWorkspace = (isAuto || isAsking) && machine?.folder !== undefined;
+    const needsWorkspace = (isAuto || isAsking) && !isReader(call.name) && machine?.folder !== undefined;
     const workspace = needsWorkspace ? await workspaceOn(machineName(machine), context) : undefined;
     const place = { cwd, isGlobal, made, machine, reach, workspace };
     const hasMarked = saved.some((one) => one.production);
-    const judging = { place, reach, isAsking, isAuto, hasMarked };
+    const judging = { place, reach, isAsking, isAuto, hasMarked, looking };
 
     return call.name === TERMINAL_TOOL
       ? terminalParts(call.arguments as Arguments, api.taskId, judging)
@@ -271,10 +309,24 @@ export function approvals(options: ApprovalOptions) {
           if (named !== undefined && !machine) return undefined;
           const trust = call.name === "bash" && machine ? await autoTrust(machine, saved) : undefined;
           const isAuto = trust?.kind === "auto";
-          const { parts, terminal } = await findingsFor(call, api, context, { machine, saved, isAuto });
           const granted = await desk.granted(context);
-          const isOpen = ({ grant }: Finding) => isAuto || !grant || !granted.includes(grant.key);
-          const asked = reply ? [] : parts.map((part) => ({ ...part, findings: part.findings.filter(isOpen) }));
+          let kept: ReturnType<QuestionDesk["everywhere"]> | undefined;
+          const everywhere = () => (kept ??= desk.everywhere());
+          const isAllowed = async ({ rule, grant }: Finding) => {
+            if (!grant) return false;
+            if (granted.includes(grant.key)) return true;
+            if (machine?.production || PRODUCTION_RULES.has(rule)) return false;
+            return (await everywhere()).keys.includes(grant.everywhere ?? grant.key);
+          };
+          const looking = { desk, judge: judgeOf, isAllowed, isAnswered: reply !== undefined, api, context };
+          const { parts, terminal } = await findingsFor(call, looking, { machine, saved, isAuto });
+          const open = async (findings: Finding[]) => {
+            const settled = await Promise.all(findings.map(async (one) => !isAuto && (await isAllowed(one))));
+            return findings.filter((_, at) => !settled[at]);
+          };
+          const asked = reply
+            ? []
+            : await Promise.all(parts.map(async (part) => ({ ...part, findings: await open(part.findings) })));
           let risky = asked.filter((part) => part.findings.length > 0);
           if (trust?.kind === "unsure") risky = onProduction(risky, whyUnsure(trust));
           const findings = risky.flatMap((part) => part.findings);
@@ -291,10 +343,12 @@ export function approvals(options: ApprovalOptions) {
             return undefined;
           }
           if (!person) return { block: nobodyCanApprove(reasons.join(" and ")) };
+          const { damaged, keeps } = await everywhere();
           const by = await asker(api, call.arguments.background === true, context);
           const verb = VERBS[call.name];
-          const { question, onAlways } = approvalQuestion({ risky, verb, by, machine, terminal });
-          await desk.ask(api.taskId, question, context, onAlways);
+          const note = damaged === undefined ? undefined : desk.sayOnce(damaged);
+          const { question, grants } = approvalQuestion({ risky, verb, by, machine, terminal, keeps, note });
+          await desk.ask(api.taskId, question, context, grants);
           return { sleep: { signals: REPLY_WAKES } };
         },
         afterTool: async (call, result, api, context) => {

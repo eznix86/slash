@@ -1,4 +1,4 @@
-import { retiredNote, settingNames } from "~/config/setting-table.ts";
+import { retiredNote, settingNamed } from "~/config/setting-table.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
 type Word = {
@@ -138,7 +138,7 @@ export function settingWordsIn([word = "", name = "", value, ...more]: string[])
 }
 
 function isSetting(name = "") {
-  return retiredNote(name) !== undefined || settingNames.some((known) => known === name.toLowerCase());
+  return retiredNote(name) !== undefined || settingNamed(name) !== undefined;
 }
 
 export function settingLineIn(message: string) {

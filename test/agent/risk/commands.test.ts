@@ -147,7 +147,7 @@ const SAFE = [
   "sed -i '' '/^#/d' src/a.ts",
   "sed -i -e '/foo/d' -e 's/a/b/' src/a.ts",
   "rg db:reset src",
-  'grep -rn "migrate:fresh" .',
+  'grep -rn "migrate:fresh" src',
   "git commit -m \"$(cat <<'EOF'\nfix: don't clean the cache\n\nIt's gone.\nEOF\n)\"",
   "find . -name node_modules -prune -exec rm -rf {} +",
   "find . -name __pycache__ -type d -exec rm -rf {} +",

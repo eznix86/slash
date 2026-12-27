@@ -1,3 +1,4 @@
+import { testedClassifiers } from "~test/support/judge.ts";
 import { fauxAssistantMessage, type FauxResponseFactory } from "@earendil-works/pi-ai/providers/faux";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,6 +20,7 @@ alpha.setResponses(Array.from({ length: 20 }, () => report));
 process.exitCode = await runCli({
   argv: process.argv.slice(2),
   providers: [alpha.provider],
+  testedClassifiers,
   defaultModel: { provider: "alpha", modelId: "small" },
   release: ARCHIVE,
 });

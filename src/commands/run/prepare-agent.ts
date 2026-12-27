@@ -11,9 +11,11 @@ import { openMachines } from "~/agent/machines/open-machines.ts";
 import { openMachineStore } from "~/machines/store.ts";
 import { agentTasks } from "~/commands/tasks/agent-tasks.ts";
 import { scheduleAlert } from "~/commands/host/alerts.ts";
+import { openAllowed } from "~/config/allowed.ts";
 import { underHome } from "~/config/home.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
+import { chosenJudge } from "~/models/judge-models.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import { saveCurrentSession } from "~/sessions/current-session.ts";
@@ -75,7 +77,7 @@ export async function openLocal(
         place: place.kind,
         projectFolder: job?.kind === "copy" ? (folder) => projectFolderOf(job, folder) : undefined,
       }),
-      guard: guardOf(app, person),
+      guard: guardOf(app, person, model.provider),
       compaction: compactionSettingsOf(app),
       longCache: session.kind !== "aside",
     },
@@ -99,9 +101,11 @@ export async function openLocal(
 const jobSettingOf = (plan: JobPlan) =>
   plan.kind === "copy" ? { kind: plan.kind, original: plan.inOriginal, work: plan.work } : { kind: plan.kind };
 
-const guardOf = ({ settings }: App, person: boolean) => ({
+const guardOf = ({ settings, catalog, home, testedClassifiers }: App, person: boolean, provider: string) => ({
   person,
-  asksBeforeRisky: () => settings.isOn("risky-actions"),
+  judging: () => chosenJudge({ catalog, settings, testedClassifiers }, provider),
+  allowed: openAllowed(home.allowedFile, home.allowedLockFile),
+  asksBeforeRisky: () => settings.isOn("ask-first"),
   costLimit: () => settings.costLimit(),
 });
 

@@ -215,6 +215,15 @@ test("the rules also hold with asking off, and so does the judge", async () => {
   expect(judged.judged).toHaveLength(1);
 });
 
+test("with judge-model ask the user is asked, and no model is called", async () => {
+  const { reason, judged } = await reasonFor({
+    calls: [onWeb1("echo up")],
+    guard: { judging: async () => ({ kind: "ask" }) },
+  });
+  expect(reason).toBe("works on a production machine: judge-model is ask");
+  expect(judged).toEqual([]);
+});
+
 test.each([
   ["no judge", {}, "no judge was named"],
   ["an unknown judge", { judge: "gpt" }, "the judge gpt cannot be used"],

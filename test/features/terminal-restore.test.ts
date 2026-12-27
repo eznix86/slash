@@ -1,5 +1,4 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
 import { startInTerminal } from "~test/support/terminal.ts";
 import { CLI, COOKED, MODES, script, project, useShellProject } from "~test/support/shell-run.ts";
 
@@ -66,5 +65,5 @@ test("with stdin away from the terminal, no keys are read", async () => {
   await run.shows("% CPU");
   expect(run.raw()).not.toContain("\x1b[?2004h");
   expect(run.screen()).not.toContain("ctrl+o");
-  expect(await Bun.file(join(project.home, "settings.json")).exists()).toBe(false);
+  expect(await project.saved()).toEqual({});
 });

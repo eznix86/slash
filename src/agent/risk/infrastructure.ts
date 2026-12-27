@@ -42,7 +42,7 @@ const onlyReads = ({ program, args, outputs }: Invocation) =>
   outputs.every((word) => isSink(word.text)) &&
   !args.some((word) => JOURNAL_WRITES.test(word.text));
 
-function reachesProduction(invocation: Invocation) {
+function namesProduction(invocation: Invocation) {
   const { program, args, inputs, around, isRemote } = invocation;
   const named = (words: string[]) => words.some((word) => PRODUCTION.test(word));
   if (isRemote && around.some(logsIn) && onlyReads(invocation)) return false;
@@ -64,7 +64,7 @@ const deletesOnGitHub = ({ program, args }: Invocation) =>
     valueOf(args, "-X", "--method").some((word) => /^delete$/i.test(word.text)));
 
 export function infrastructure(invocation: Invocation) {
-  if (reachesProduction(invocation) || deletesOnGitHub(invocation)) return true;
+  if (namesProduction(invocation) || deletesOnGitHub(invocation)) return true;
   const { program, args } = invocation;
   if (!Object.hasOwn(CHANGING, program)) return false;
   if (args.some((word) => /^--dry-run(=(client|server))?$/.test(word.text))) return false;

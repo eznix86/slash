@@ -1,3 +1,4 @@
+import { testedClassifiers } from "~test/support/judge.ts";
 import {
   fauxAssistantMessage,
   type FauxResponseFactory,
@@ -54,5 +55,6 @@ process.exitCode = await runCli({
   notifier: notifierInto(process.env.ALERT_FILE),
   argv: process.argv.slice(2),
   providers: [alpha.provider],
+  testedClassifiers,
   defaultModel: { provider: "alpha", modelId: "small" },
 });

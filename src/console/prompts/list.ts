@@ -11,6 +11,7 @@ export type Option<T extends string = string> = {
   hint?: string;
   tag?: string;
   keepsHint?: boolean;
+  column?: number;
   cannotDelete?: string;
 };
 
@@ -67,7 +68,7 @@ export function editList(options: Option[], list: List, key: Key): List {
   return { filter, selected: isSameText ? list.selected : 0 };
 }
 
-export type ListFooter = { keys?: string; note?: string };
+export type ListFooter = { keys?: string; note?: string; escape?: string };
 
 export function renderList(
   title: string,
@@ -76,7 +77,7 @@ export function renderList(
   columns: number,
   palette: Palette,
   rows = Infinity,
-  { keys, note }: ListFooter = {},
+  { keys, note, escape = "esc cancel" }: ListFooter = {},
 ) {
   const found = matching(options, list);
   const most = Math.max(1, Math.min(MOST_ROWS, rows - ROWS_AROUND_OPTIONS - (note ? 1 : 0)));
@@ -90,16 +91,22 @@ export function renderList(
     ...(found.length > 0 ? shown : [palette.dim("  no match")]),
     ...(hidden > 0 ? [palette.dim(`  … ${hidden} more`)] : []),
     ...(note ? [palette.dim(cut(note, columns))] : []),
-    keyed(cut(["↑↓ select · enter confirm · esc cancel", keys].filter(Boolean).join(" · "), columns), palette),
+    keyed(cut([`↑↓ select · enter confirm · ${escape}`, keys].filter(Boolean).join(" · "), columns), palette),
   ];
 }
 
-function renderOption({ label, hint, tag, keepsHint }: Option, isSelected: boolean, columns: number, palette: Palette) {
+function renderOption(
+  { label, hint, tag, keepsHint, column = 0 }: Option,
+  isSelected: boolean,
+  columns: number,
+  palette: Palette,
+) {
   const shownTag = tag ? `  ${tag}` : "";
   const reserved = keepsHint && hint ? Bun.stringWidth(hint) + 2 : 0;
   const name = cut(label, columns - 2 - shownTag.length - reserved);
-  const room = columns - 4 - Bun.stringWidth(name) - shownTag.length;
-  const shownHint = hint && room > 1 ? `  ${cut(hint, room)}` : "";
+  const gap = " ".repeat(Math.max(0, column - Bun.stringWidth(name)));
+  const room = columns - 4 - Bun.stringWidth(name) - gap.length - shownTag.length;
+  const shownHint = hint && room > 1 ? `${gap}  ${cut(hint, room)}` : "";
   const marked = isSelected ? palette.strong(`› ${name}`) : palette.muted(`  ${name}`);
   return `${marked}${palette.dim(shownHint)}${palette.dim(shownTag)}`;
 }

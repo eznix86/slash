@@ -16,12 +16,12 @@ afterEach(() => project.remove());
 const start = (script: string, args: string[]) =>
   startInTerminal(project, args, { FAUX_SCRIPT: script, FAUX_THINKING: "1" });
 const release = () => Bun.write(join(project.folder, "go"), "");
-const settings = () => project.read("settings.json");
+const settings = () => project.saved();
 async function saved(level: string) {
   const file = Bun.file(join(project.home, "settings.json"));
   while (!(await file.text()).includes(`"alpha/small": "${level}"`)) await Bun.sleep(20);
 }
-const save = (stored: object) => Bun.write(join(project.home, "settings.json"), JSON.stringify(stored));
+const save = (stored: object) => project.save(stored);
 
 test("ctrl+t during a run changes the level of the next request, and saves it for the model", async () => {
   await save({ showDetails: false, thinking: { "other/model": "high" } });
@@ -71,7 +71,7 @@ test("a model without levels says so and saves nothing", async () => {
   await run.shows("This model has no thinking levels");
   await release();
   await finished(run);
-  expect(await Bun.file(join(project.home, "settings.json")).exists()).toBe(false);
+  expect(await project.saved()).toEqual({});
 });
 
 test("at the chat prompt, the level shows at once and holds for the message sent right after", async () => {

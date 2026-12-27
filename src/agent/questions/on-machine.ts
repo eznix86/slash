@@ -18,7 +18,7 @@ export const judgedBefore = (api: HookApi, context: Context) => api.memo<Judged>
 async function judgedOnce(judge: Judge, toJudge: ToJudge, api: HookApi, context: Context) {
   const kept = await judgedBefore(api, context);
   if (kept) return kept;
-  const judged = { machine: toJudge.machine, judgement: await judge(toJudge, api, context) };
+  const judged = { machine: toJudge.machine, judgement: await judge.onMachine(toJudge, api, context) };
   return api.memo<Judged>(JUDGED, judged, context);
 }
 

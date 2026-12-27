@@ -19,7 +19,11 @@ import { Interrupted } from "~/support/interrupt.ts";
 export async function promptCommand(app: App, action: Extract<Action, { kind: "prompt" | "shell" }>) {
   const { terminal } = app;
   const { place, session } = action;
-  await using claim = await claimAgent(app, place, session, { measures: "process", offersWaysOut: true });
+  await using claim = await claimAgent(app, place, session, {
+    measures: "process",
+    offersWaysOut: true,
+    asksJudge: true,
+  });
   const opened = await claim.open(action, { announce: true });
   await using agent = opened.conversation;
   const ran = action.kind === "shell" ? await runInForeground(terminal, action.command) : undefined;

@@ -5,8 +5,10 @@ import { approvals } from "~/agent/questions/approval.ts";
 import { askTool } from "~/agent/questions/ask-tool.ts";
 import { costLimit } from "~/agent/questions/cost-limit.ts";
 import { createDesk } from "~/agent/questions/desk.ts";
-import { judgeModel } from "~/agent/questions/judge-model.ts";
+import { createJudge } from "~/agent/questions/judge-model.ts";
 import type { ModelRequest } from "~/agent/subagents/model.ts";
+import type { AllowedList } from "~/config/allowed.ts";
+import type { JudgeChoice } from "~/models/judge-models.ts";
 import type { Terminals } from "~/agent/terminals/terminals.ts";
 import type { Live } from "~/agent/live.ts";
 
@@ -15,6 +17,8 @@ export type Guard = {
   asksBeforeRisky: () => Promise<boolean>;
   costLimit: () => Promise<number | undefined>;
   judgeWithinMs?: number;
+  judging?: () => Promise<JudgeChoice>;
+  allowed?: AllowedList;
   lookWithinMs?: number;
 };
 
@@ -31,10 +35,11 @@ export type AskingOptions = Live & {
 export function createAsking(options: AskingOptions) {
   const { guard, folder, isGlobal, harness, root, isScheduledRun, terminals, machines } = options;
   const { person, asksBeforeRisky } = guard;
-  const desk = createDesk({ harness, root });
+  const desk = createDesk({ harness, root }, guard.allowed);
   const rootId = () => root().id;
-  const judge = judgeModel({
+  const judge = createJudge({
     requested: options.requested,
+    chosen: guard.judging,
     withinMs: guard.judgeWithinMs,
     spent: (conversation, model, usage) =>
       harness().commit((tx) => recordUsage(tx, conversation, "models", model, usage), BACKGROUND_CONTEXT),

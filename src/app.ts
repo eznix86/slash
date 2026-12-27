@@ -4,6 +4,7 @@ import { FileCredentialStore } from "~/auth/credentials.ts";
 import type { Home } from "~/config/home.ts";
 import { type ModelChoice, openSettings } from "~/config/settings.ts";
 import type { Terminal } from "~/console/terminal.ts";
+import { TESTED_CLASSIFIERS, type TestedClassifier } from "~/models/judge-models.ts";
 import type { Alert, Notifier } from "~/support/alert.ts";
 import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";
@@ -14,17 +15,21 @@ export type AppOptions = {
   home: Home;
   providers: readonly Provider[];
   defaultModel: ModelChoice;
+  testedClassifiers?: readonly TestedClassifier[];
   terminal: Terminal;
   clock: Clock;
   notifier?: Notifier;
   release?: string;
 };
 
-export function openApp({ home, providers, defaultModel, terminal, clock, notifier, release }: AppOptions) {
+export function openApp(options: AppOptions) {
+  const { home, providers, defaultModel, terminal, clock, notifier, release } = options;
+  const { testedClassifiers = TESTED_CLASSIFIERS } = options;
   const settings = openSettings(home.settingsFile, home.settingsLockFile);
   return {
     home,
     defaultModel,
+    testedClassifiers,
     terminal,
     clock,
     catalog: openCatalog(providers, new FileCredentialStore(home.authFile, home.authLockFile), terminal.warn),

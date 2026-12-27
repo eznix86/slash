@@ -35,7 +35,7 @@ function tokensOf(commands: Simple[]) {
       tokens.push({ kind: "keyword", text: words[0].text });
       words = words.slice(1);
     }
-    const isLeft = words.length > 0 || command.outputs.length > 0;
+    const isLeft = words.length > 0 || command.outputs.length > 0 || command.reads.length > 0;
     if (isLeft) tokens.push({ kind: "simple", simple: { ...command, words } });
     for (const text of command.ends) tokens.push({ kind: "operator", text });
   }

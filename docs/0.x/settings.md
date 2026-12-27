@@ -19,7 +19,8 @@ There is one set of settings for every folder and the global conversation.
 | `thinking`       | the thinking level of the default model                                 | the model's own  |
 | `notifications`  | a system notification about background work                             | on               |
 | `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
-| `risky-actions`  | ask before [risky actions](./questions)                                 | on               |
+| `ask-first`      | ask before [risky actions](./questions)                                 | on               |
+| `judge-model`    | the model that [judges commands](./questions#the-judge-model)           | `automatic`      |
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
 | `compact-at`     | the tokens of context at which [compaction](./compaction) starts        | `default`        |
 | `compact-idle`   | compaction while idle above this many tokens                            | `150K`           |
@@ -39,6 +40,7 @@ There is one set of settings for every folder and the global conversation.
 | ------------------------- | ------------------------------------------------------------- |
 | switches                  | `on`, `off`                                                   |
 | `model`, `subagent-model` | a connected model. `subagent-model` also takes `conversation` |
+| `judge-model`             | a connected chat or classifier model, `ask` or `automatic`    |
 | `thinking`                | a thinking level of the model                                 |
 | `cost-limit`              | an amount, or `off`                                           |
 | `compact-at`              | tokens such as `300K`, or `default`                           |
@@ -49,11 +51,15 @@ Tokens are 20K or more. An amount over what the model allows changes nothing.
 
 Exactly two words after `settings` are read as a name and a value, and one setting name alone as a question. In a chat, `/settings <name>` and `/settings <name> <value>` do the same. Quote a prompt of this shape that starts with `settings` or `config`.
 
+The old name `risky-actions` still works for `ask-first`.
+
+Once you answered `g`, the screen has one more row, `Always allowed`: what you answered [`g`](./questions#your-answer) to. Enter removes one.
+
 The details are not a setting: Ctrl+O [shows them](./working#details).
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `subagent-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `notifications`, `subagent-model`, `ask-first`, `judge-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 
