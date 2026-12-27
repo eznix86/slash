@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 bun install --frozen-lockfile
 bun check
 bun lint
-bun fmt --check src test package.json README.md tsconfig.json bunfig.toml
+bun fmt --check src test scripts/*.ts package.json README.md tsconfig.json bunfig.toml
 if [ -n "${RELEASED_AS:-}" ]; then
   bun run build --define "SLASH_PROGRAM='$RELEASED_AS'"
 else

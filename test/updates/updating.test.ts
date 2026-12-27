@@ -4,7 +4,9 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, utimes, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { identifyProgram } from "~/updates/programs.ts";
+import { PUBLIC_KEY } from "~/updates/public-key.ts";
 import { releaseSources } from "~/updates/releases.ts";
+import { newKeys } from "~/updates/signature.ts";
 import { dailyCheck, updateNow, type Updating } from "~/updates/updates.ts";
 import { until } from "~test/support/background.ts";
 import { ARCHIVE, printing, servedReleases } from "~test/support/releases.ts";
@@ -67,7 +69,7 @@ test("a newer version takes the place of the program, and the old one is kept", 
 test("a request carries the name slash and nothing about the user", async () => {
   await github.publish("0.1.1");
   await update(await installed());
-  expect(github.asked.length).toBe(3);
+  expect(github.asked.length).toBe(4);
   for (const { headers } of github.asked) {
     expect(headers["user-agent"]).toBe("slash");
     expect(Object.keys(headers).sort()).toEqual(["accept", "accept-encoding", "connection", "host", "user-agent"]);
@@ -144,6 +146,81 @@ describe("a failure leaves the old program and no file behind", () => {
     expect(await daily(updating)).toBeUndefined();
     await leftAsItWas();
   });
+});
+
+describe("only a release with the right signature is installed", () => {
+  const marker = () => join(root, "started");
+  const marking = (version: string) => `#!/bin/sh\necho started >> '${marker()}'\necho ${version}\n`;
+
+  test("a rightly signed one is started and installed", async () => {
+    const updating = await installed();
+    await github.publish("0.1.1", { program: marking("0.1.1") });
+    expect(await update(updating)).toEqual({ kind: "installed", version: "0.1.1" });
+    expect(existsSync(marker())).toBe(true);
+  });
+
+  async function refused(reason: string, publicKey = github.sources.publicKey) {
+    const updating = await installed();
+    const sources = { ...updating.sources, publicKey };
+    await expect(update({ ...updating, sources })).rejects.toThrow(new Error(`${reason}, so nothing was installed.`));
+    await leftAsItWas();
+    expect(existsSync(marker())).toBe(false);
+  }
+
+  test("no signature", async () => {
+    await github.publish("0.1.1", { program: marking("0.1.1"), signed: "not" });
+    await refused("The release is not signed");
+  });
+
+  const wrong = [
+    ["of another version, as an old release under a new number", { version: "0.1.0" }],
+    ["of another archive name", { archive: "slash-other.tar.gz" }],
+    ["by another key", { privateKey: newKeys().privateKey }],
+  ] as const;
+
+  test.each(wrong)("a signature %s", async (_name, signed) => {
+    await github.publish("0.1.1", { program: marking("0.1.1"), signed });
+    await refused("The signature of the download is not right");
+  });
+
+  const unreadable = [
+    ["that is empty", ""],
+    ["that is too short", "c2hvcnQ="],
+    ["that is not base64", "not a signature!"],
+  ] as const;
+
+  test.each(unreadable)("a signature %s", async (_name, text) => {
+    await github.publish("0.1.1", { program: marking("0.1.1"), signed: { text } });
+    await refused("The signature of the download is not right");
+  });
+
+  test("a program that has no public key yet", async () => {
+    await github.publish("0.1.1", { program: marking("0.1.1") });
+    await refused("The signature of the download is not right", "");
+  });
+
+  test("a changed archive with a new checksum and the old signature", async () => {
+    await github.publish("0.1.1");
+    await github.publish("0.1.1", { program: marking("0.1.1"), signed: "as before" });
+    await refused("The signature of the download is not right");
+  });
+});
+
+test("a signature that cannot be asked for is not called missing", async () => {
+  const updating = await installed();
+  await github.publish("0.1.1");
+  using proxy = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname.endsWith(".sig")) return new Response("Broken", { status: 500 });
+      return fetch(new URL(pathname, github.sources.releases));
+    },
+  });
+  const download = `${proxy.url.href}download`;
+  const sources = { ...updating.sources, download };
+  await expect(update({ ...updating, sources })).rejects.toThrow("answered 500");
+  await leftAsItWas();
 });
 
 test("a stopped download removes its files and does not use up the check of the day", async () => {
@@ -255,6 +332,7 @@ describe("an answer that is larger than any release is refused", () => {
     ["list of releases", "/releases", 5 * 1024 * 1024],
     ["checksum", ".sha256", 1024],
     ["download", ".tar.gz", 300 * 1024 * 1024],
+    ["signature", ".sig", 1024],
   ] as const;
 
   test.each(answers)(
@@ -271,7 +349,7 @@ describe("an answer that is larger than any release is refused", () => {
         },
       });
       const base = proxy.url.href.replace(/\/$/, "");
-      const sources = { releases: `${base}/releases`, download: `${base}/download` };
+      const sources = { ...github.sources, releases: `${base}/releases`, download: `${base}/download` };
       await expect(update({ ...updating, sources })).rejects.toThrow("sent more than");
       await leftAsItWas();
     },
@@ -283,9 +361,8 @@ test("the releases and downloads come from GitHub unless the install names other
   expect(releaseSources({})).toEqual({
     releases: "https://api.github.com/repos/eznix86/slash/releases?per_page=100",
     download: "https://github.com/eznix86/slash/releases/download",
+    publicKey: PUBLIC_KEY,
   });
-  expect(releaseSources({ SLASH_RELEASES_URL: "a", SLASH_DOWNLOAD_URL: "b" })).toEqual({
-    releases: "a",
-    download: "b",
-  });
+  const named = { SLASH_RELEASES_URL: "a", SLASH_DOWNLOAD_URL: "b", SLASH_PUBLIC_KEY: "c", PUBLIC_KEY: "c" };
+  expect(releaseSources(named)).toEqual({ releases: "a", download: "b", publicKey: PUBLIC_KEY });
 });

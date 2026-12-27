@@ -5,7 +5,8 @@ import { underHome } from "~/config/home.ts";
 import { hasCode } from "~/support/files.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import { keepProgram, type RunningProgram } from "~/updates/programs.ts";
-import { type Downloading, publishedSum, saveDownload, type Sources } from "~/updates/releases.ts";
+import { type Downloading, publishedSignature, publishedSum, saveDownload, type Sources } from "~/updates/releases.ts";
+import { isSigned, type Released } from "~/updates/signature.ts";
 import { isVersion } from "~/updates/version.ts";
 
 const STAGING = ".slash-update-";
@@ -78,6 +79,16 @@ async function flush(path: string) {
   await opened.sync();
 }
 
+type Signed = { url: string; publicKey: string; signal: AbortSignal };
+
+async function requireSignature(released: Released, { url, publicKey, signal }: Signed) {
+  const signature = await publishedSignature(url, signal);
+  if (signature === undefined) throw new Error("The release is not signed, so nothing was installed.");
+  if (!isSigned(released, signature, publicKey)) {
+    throw new Error("The signature of the download is not right, so nothing was installed.");
+  }
+}
+
 export async function install(installation: Installation) {
   const { program, directory, sources, version, replaced, signal, downloading } = installation;
   using staging = await stagingBeside(program.path);
@@ -87,6 +98,8 @@ export async function install(installation: Installation) {
   const expected = await publishedSum(`${url}.sha256`, signal);
   const actual = await saveDownload(url, archive, signal, downloading);
   if (actual !== expected) throw new Error("The download is damaged, so nothing was installed.");
+  const signed = { url: `${url}.sig`, publicKey: sources.publicKey, signal };
+  await requireSignature({ version, archive: name, sum: actual }, signed);
 
   const unpacking = { cwd: staging.folder, signal, milliseconds: UNPACKING_MS };
   const unpacked = await printedBy(["tar", "-xzof", archive, "-C", staging.folder, "slash"], unpacking);
