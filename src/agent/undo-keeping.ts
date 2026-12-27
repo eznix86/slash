@@ -5,6 +5,7 @@ import { hook, ToolTask } from "@earendil-works/pi-durable";
 import { eachChange } from "~/agent/changes.ts";
 import { type ConversationStatus, isQuiet } from "~/agent/jobs/status.ts";
 import { noteUndone } from "~/agent/undo-note.ts";
+import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { undoStore } from "~/undo/history.ts";
 import { createRecorder } from "~/undo/recorder.ts";
@@ -12,16 +13,12 @@ import type { Live } from "~/agent/live.ts";
 
 const PROGRAM_STARTED = "started by the program";
 const CHANGING = ["write", "edit", "bash", "terminal"];
-const CARD_WAIT_MS = 300;
+export const CARD_WAIT_MS = 1000;
 
-async function unlessLate<T>(work: Promise<T>, milliseconds: number) {
+async function unlessLate<T>(work: Promise<T>, clock: Clock) {
   const late = Promise.withResolvers<undefined>();
-  const timer = setTimeout(late.resolve, milliseconds, undefined);
-  try {
-    return await Promise.race([work, late.promise]);
-  } finally {
-    clearTimeout(timer);
-  }
+  using _limit = clock.after(CARD_WAIT_MS, () => late.resolve(undefined));
+  return await Promise.race([work, late.promise]);
 }
 
 export type UndoOptions = Pick<Live, "root"> & {
@@ -29,11 +26,12 @@ export type UndoOptions = Pick<Live, "root"> & {
   folder: string;
   isGlobal: boolean;
   warn: (message: string) => void;
+  clock: Clock;
   env: (cwd: string | undefined) => ExecutionEnv;
   jobs: () => { status(after: string | undefined, context_: typeof context): Promise<ConversationStatus> };
 };
 
-export function keepForUndo({ session, folder, isGlobal, warn, env, root, jobs }: UndoOptions) {
+export function keepForUndo({ session, folder, isGlobal, warn, clock, env, root, jobs }: UndoOptions) {
   const store = undoStore(dirname(session));
   const recorder = createRecorder({ store, folder, session, isGlobal, warn });
   let isWatching = false;
@@ -88,7 +86,7 @@ export function keepForUndo({ session, folder, isGlobal, warn, env, root, jobs }
     async changes() {
       if (!recorder.isDirty()) return undefined;
       const status = await jobs().status(undefined, context);
-      return isQuiet(status, "leftOut") ? unlessLate(recorder.take(), CARD_WAIT_MS) : undefined;
+      return isQuiet(status, "leftOut") ? unlessLate(recorder.take(), clock) : undefined;
     },
     end: () => recorder.end(),
   };

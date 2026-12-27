@@ -3,7 +3,7 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxProvider, type FauxModelDefinition } from "@earendil-works/pi-ai/providers/faux";
 import { localConversation } from "~/agent/local-conversation.ts";
 import type { AgentOptions, Agent } from "~/agent/open-agent.ts";
-import { systemClock } from "~/support/clock.ts";
+import { patientForCard } from "~test/support/card-clock.ts";
 import { openTodoList } from "~/todos/store.ts";
 
 export function fauxModels(...definitions: FauxModelDefinition[]) {
@@ -17,7 +17,7 @@ export function fauxAgentOptions(directory: string, models: AgentOptions["models
   return {
     session: join(directory, "session"),
     followsCwd: false,
-    clock: systemClock,
+    clock: patientForCard(),
     todos: openTodoList(directory),
     cwd,
     models,

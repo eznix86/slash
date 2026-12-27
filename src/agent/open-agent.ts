@@ -141,6 +141,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
           folder: cwd,
           isGlobal: followsCwd,
           warn,
+          clock,
           env: envs.at,
           ...opened,
           jobs: () => jobs,

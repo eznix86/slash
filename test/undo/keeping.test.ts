@@ -1,5 +1,6 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import type { HooksOf, ToolTask } from "@earendil-works/pi-durable";
+import { systemClock } from "~/support/clock.ts";
 import { keepForUndo } from "~/agent/undo-keeping.ts";
 import type { ConversationStatus } from "~/agent/jobs/status.ts";
 import { listUndo } from "~/undo/restore.ts";
@@ -22,6 +23,7 @@ test("the run stays open while the result of a command that ended is still to be
     folder: project.folder,
     isGlobal: false,
     warn: console.error,
+    clock: systemClock,
     env: () => undefined as never,
     root: () => ({ waitForIdle: async () => {} }) as never,
     jobs: () => ({
@@ -63,6 +65,7 @@ async function changesKept(name: string, args: Record<string, unknown>) {
     folder: project.folder,
     isGlobal: false,
     warn: console.error,
+    clock: systemClock,
     env: () => ({ absolutePath: async () => ({ ok: true, value: `${project.folder}/a.txt` }) }) as never,
     root: () => ({ waitForIdle: () => idle.promise }) as never,
     jobs: () => ({ status: async () => quiet }),

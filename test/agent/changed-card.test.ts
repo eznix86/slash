@@ -9,6 +9,8 @@ import type { Conversation } from "~/agent/conversation.ts";
 import { openAgent } from "~/agent/open-agent.ts";
 import { hostedConversation } from "~/commands/host/hosted-conversation.ts";
 import { undoStore, openHistory } from "~/undo/history.ts";
+import type { Clock } from "~/support/clock.ts";
+import { lateForCard, patientForCard } from "~test/support/card-clock.ts";
 import { calling } from "~test/support/subagents.ts";
 import { conversationWith, fauxAgentOptions, fauxModels } from "~test/support/faux-agent.ts";
 
@@ -26,7 +28,9 @@ afterEach(() => rm(root, { recursive: true, force: true }));
 const writing = calling(["bash", { command: "echo new > made.txt" }]);
 const done = fauxAssistantMessage("Done.");
 
-async function opened(...responses: FauxResponseStep[]) {
+const opened = (...responses: FauxResponseStep[]) => openedWith(patientForCard(), responses);
+
+async function openedWith(clock: Clock, responses: FauxResponseStep[]) {
   const { faux, models } = fauxModels({ id: "model", contextWindow: 200_000 });
   faux.setResponses(responses);
   const agent = await openAgent(
@@ -34,6 +38,7 @@ async function opened(...responses: FauxResponseStep[]) {
       ...fauxAgentOptions(root, models, folder),
       session: join(root, "home", "project", "session"),
       homeInstructions: join(root, "AGENTS.md"),
+      clock,
     },
     context,
   );
@@ -58,7 +63,7 @@ test("the figures carry the card, and figures read without it leave it for later
 
 test("a late record gives no card and does not hold the end of the turn", async () => {
   const waiting = "echo new > made.txt; while [ ! -f ../go ]; do sleep 0.01; done";
-  await using conversation = await opened(calling(["bash", { command: waiting }]), done);
+  await using conversation = await openedWith(lateForCard, [calling(["bash", { command: waiting }]), done]);
   await conversation.markFigures();
   await conversation.submit({ text: "go", delivery: "prompt" });
   while (!existsSync(join(folder, "made.txt"))) await Bun.sleep(5);
