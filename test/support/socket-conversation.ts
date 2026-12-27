@@ -33,7 +33,10 @@ export function overSocket(direct: Direct): Direct {
     const connecting = connectMessages(path, PROTOCOL_VERSION);
 
     async function ask(request: Request, update?: (body: unknown) => void) {
-      appendFileSync("wired", `${request.kind === "call" ? request.call.name : request.kind}\n`);
+      appendFileSync(
+        join(process.env.SLASH_HOME!, "wired"),
+        `${request.kind === "call" ? request.call.name : request.kind}\n`,
+      );
       return (await connecting).ask(request, update);
     }
 
@@ -44,7 +47,7 @@ export function overSocket(direct: Direct): Direct {
     };
 
     async function close() {
-      appendFileSync("wired", "close\n");
+      appendFileSync(join(process.env.SLASH_HOME!, "wired"), "close\n");
       (await connecting).close();
       await watches.stopAll();
       await server.close();

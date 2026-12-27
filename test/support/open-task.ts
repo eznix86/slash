@@ -1,5 +1,6 @@
 import { afterEach, expect } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openTaskStore } from "~/tasks/store.ts";
@@ -25,6 +26,7 @@ export function useProjects() {
   return async () => {
     const project = await createProject();
     expect(project.home).toContain(tmpdir());
+    await writeFile(join(project.folder, ".gitignore"), "go\n");
     projects.push(project);
     return project;
   };

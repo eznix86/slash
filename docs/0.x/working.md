@@ -82,6 +82,25 @@ still working · you can close the terminal, it goes on · ctrl+b gives your she
 
 This needs the [second process](#two-processes). Without it, the run ends with its terminal.
 
+## What a run changed
+
+A run that changed files ends with a short list, just above the line of figures:
+
+```text
+● 3 files changed +64 -12 · / undo takes it back
+  src/cart.ts +22 -8
+  test/cart.test.ts new +40
+  README.md +2 -4
+48s · 17 MB · 3% CPU · haiku-5-5 · 13K/1M · CH 66%
+```
+
+It counts what changed in the folder, by the tools and by commands, as [undo](./undo) records it. A file that you save while a tool runs is listed too: [`/ undo`](./undo) lists the files and asks before it changes anything. In a chat it covers the last message only, and the command is `/undo`. A run that is stopped or fails shows it too.
+
+- At most 5 files are named, the most changed lines first. A new or deleted file says so. A binary file has no counts.
+- A file over 5 MB or one that cannot be read has no counts. Then the list does not offer undo. It does not offer it either while another run works in the folder.
+- There is no list when slash is not sure of it: a [folder without a snapshot](./undo#folders-without-a-snapshot), no `git`, a file [left alone](./undo#files-left-alone) by undo, another run that changed files here, a resumed run, a command left over from the run before or still running when a chat shows its answer, or a record that is not ready within 300 ms.
+- A [job](./background-runs#a-job-works-alone) that works in a copy has its own report instead.
+
 ## The last line
 
 While the agent works, the line shows the time, the size of the context and the tokens that this answer used:

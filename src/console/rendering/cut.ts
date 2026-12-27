@@ -19,3 +19,15 @@ export function clip(flat: string, room: number) {
   while (characters.length > 0 && Bun.stringWidth(characters.join("")) >= room) characters.pop();
   return room > 0 ? `${characters.join("")}…` : "";
 }
+
+export function cutStart(text: string, room: number) {
+  if (Bun.stringWidth(text) <= room) return text;
+  const characters: string[] = [];
+  let width = 0;
+  for (const { segment } of [...graphemes.segment(text)].reverse()) {
+    width += Bun.stringWidth(segment);
+    if (width >= room) break;
+    characters.unshift(segment);
+  }
+  return room > 0 ? `…${characters.join("")}` : "";
+}

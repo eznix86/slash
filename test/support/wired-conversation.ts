@@ -1,4 +1,5 @@
 import { appendFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Conversation, ViewWatch } from "~/agent/conversation.ts";
 import type { LocalOptions } from "~/agent/local-conversation.ts";
 import type { Agent } from "~/agent/open-agent.ts";
@@ -25,7 +26,7 @@ export function overWire(direct: Direct): Direct {
     const inner = direct(agent, { ...options, warn: (message) => void down(message).then(options.warn) });
 
     async function call<A extends unknown[], R>(name: string, run: (...args: A) => Promise<R>, ...args: A) {
-      appendFileSync("wired", `${name}\n`);
+      appendFileSync(join(process.env.SLASH_HOME!, "wired"), `${name}\n`);
       const received = await up(args);
       const reply: Reply<R> = await run(...received).then(
         (value) => ({ kind: "returned", value }),
@@ -68,7 +69,8 @@ export function overWire(direct: Direct): Direct {
       abort: () => call("abort", inner.abort),
       runFailure: () => call("runFailure", inner.runFailure),
       markFigures: () => call("markFigures", inner.markFigures),
-      figures: () => call("figures", inner.figures),
+      figures: (...args) => call("figures", inner.figures, ...args),
+      dropCard: () => call("dropCard", inner.dropCard),
       setThinking: (level) => call("setThinking", inner.setThinking, level),
       lastExchange: () => call("lastExchange", inner.lastExchange),
       status: (...args) => call("status", inner.status, ...args),

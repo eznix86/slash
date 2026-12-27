@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { createAnnouncements } from "~/console/announcements.ts";
 import { type ClosingFigures, formatDuration, formatMeasurements, type TimedBy } from "~/console/measurements.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
 import type { Report } from "~/console/report.ts";
 
 test.each([
@@ -85,7 +86,8 @@ function closingLine(figures: ClosingFigures, meter: { since?: typeof HOST; time
   const lines: string[] = [];
   const report = { measurements: (line: string) => void lines.push(line) } as unknown as Report;
   using _uptime = spyOn(process, "uptime").mockReturnValue(160);
-  createAnnouncements({ report, rest() {}, showAllText() {} }).measurements(figures, meter);
+  const cardStyle = () => ({ palette: createPalette({ NO_COLOR: "1" }), columns: 80 });
+  createAnnouncements({ report, rest() {}, showAllText() {}, cardStyle }).measurements(figures, meter, "/undo");
   return lines.join("\n");
 }
 

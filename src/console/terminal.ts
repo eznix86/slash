@@ -176,7 +176,15 @@ export function createTerminal() {
     screen.commit();
   }
 
-  const announcements = createAnnouncements({ report, rest, showAllText: streamed.showAllText });
+  const announcements = createAnnouncements({
+    report,
+    rest,
+    showAllText: streamed.showAllText,
+    cardStyle: () =>
+      decorated
+        ? { palette, columns: size().columns }
+        : { palette: createPalette({ NO_COLOR: "1" }), columns: Infinity },
+  });
   const questions = createQuestions({
     screen,
     keyboard,

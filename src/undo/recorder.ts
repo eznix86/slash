@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, sep } from "node:path";
 import { tryLockRemovedOnRelease } from "~/support/lock.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { finishMoves } from "~/undo/aside.ts";
+import { type ChangedFiles, changedFiles } from "~/undo/changed-files.ts";
 import { isStorable, readState, realPathOf, signatureOf } from "~/undo/file-state.ts";
 import { isIgnored } from "~/undo/ignored.ts";
 import { type History, type OpenRun, openHistory, type UndoHistory } from "~/undo/history.ts";
@@ -54,6 +55,9 @@ export function createRecorder(options: RecorderOptions) {
   let state: State = { kind: "closed", keys: new Set() };
   let queue: Promise<void> = Promise.resolve();
   let isWarned = false;
+  let isDirty = false;
+  let isResumed = false;
+  let closed: (ChangedFiles | undefined)[] = [];
 
   function complain(error: unknown) {
     const problem = messageOf(error);
@@ -119,7 +123,10 @@ export function createRecorder(options: RecorderOptions) {
     if (state.kind === "working") closeSpan(state);
     state = { kind: "closed", keys };
     using _lock = lock;
-    await history.close(await history.read(), run, { limits });
+    const saved = await history.close(await history.read(), run, { limits });
+    if (!run.hasChanged) return undefined;
+    const isListed = saved && run.scope.kind === "folder" && !run.isCardless;
+    return { files: isListed ? changedFiles(saved.run, saved) : undefined };
   }
 
   async function open(record: History, title: string) {
@@ -129,7 +136,7 @@ export function createRecorder(options: RecorderOptions) {
     try {
       const watched = watchedFrom(history.stamp("start"));
       const scope = await scopeNow(record, id);
-      const run = { id, folder, session, title, startedAt: Date.now(), hasChanged: false, watched, scope };
+      const run: OpenRun = { id, folder, session, title, startedAt: Date.now(), hasChanged: false, watched, scope };
       return { run, lock };
     } catch (error) {
       lock[Symbol.dispose]();
@@ -147,6 +154,7 @@ export function createRecorder(options: RecorderOptions) {
       const { run, lock } = await open(record, title);
       const keys = state.kind === "closed" ? state.keys : new Set<string>();
       run.hasChanged = keys.size > 0;
+      if (keys.size > 0) run.isCardless = true;
       await history.saveOpen(run).catch((error: unknown) => {
         lock[Symbol.dispose]();
         throw error;
@@ -180,6 +188,7 @@ export function createRecorder(options: RecorderOptions) {
       const { run, lock } = state;
       if (path !== undefined) await note(run, path);
       run.hasChanged = true;
+      if (isResumed) run.isCardless = true;
       await history.saveOpen(run);
       if (state.kind === "working") return void state.keys.add(key);
       await history.noteStrangers(run, limits);
@@ -187,23 +196,49 @@ export function createRecorder(options: RecorderOptions) {
     });
   }
 
+  function end() {
+    if (!isOpen) return queue;
+    isOpen = false;
+    const kept = closed;
+    return queued(async () => {
+      const ended = await finish();
+      if (ended) kept.push(ended.files);
+    });
+  }
+
+  function forget() {
+    closed = [];
+    isResumed = false;
+    if (!isOpen) isDirty = false;
+  }
+
   return {
     isOpen: () => isOpen,
+    isDirty: () => isDirty,
     begin: start,
+    forget,
+    resumed: () => void (isResumed = true),
+    async take() {
+      const turn = closed;
+      const ending = end();
+      forget();
+      await ending;
+      return turn.length === 1 ? turn[0] : undefined;
+    },
     async beforeChange(title: string, path?: string, key = "change") {
+      isDirty = true;
       if (!isOpen) void start(title);
       await openSpan(key, path);
     },
     afterChange: release,
     async working(key: string) {
-      if (isOpen) await openSpan(key);
+      if (isOpen) {
+        isDirty = true;
+        await openSpan(key);
+      }
       return () => release(key);
     },
-    end() {
-      if (!isOpen) return queue;
-      isOpen = false;
-      return queued(finish);
-    },
+    end,
   };
 }
 

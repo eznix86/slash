@@ -114,6 +114,7 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
         context,
       ),
     async resume() {
+      undo.resumed();
       await terminals.tellGone(context);
       harness.resume();
     },
@@ -126,11 +127,17 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
       return (await costStopOf(failure.reason)) ?? { reason: failure.reason, ...detail };
     },
     async markFigures() {
+      undo.forget();
       figuresSinceMark = await startFigures(agent, contextWindow, context);
     },
-    async figures() {
+    dropCard: async () => undo.forget(),
+    async figures(wanted) {
       if (!figuresSinceMark) throw new Error("No figures were marked");
-      return figuresSinceMark();
+      const changed =
+        wanted?.card === false
+          ? undefined
+          : await undo.changes().catch((error: unknown) => void warn(messageOf(error)));
+      return { ...(await figuresSinceMark()), ...(changed && { changed }) };
     },
     async setThinking(level) {
       think(level);
