@@ -186,7 +186,7 @@ const scripts: Record<string, FauxResponseStep[]> = {
     calling("terminal", { action: "open", command: "python3 -q", until: ">>>" }),
     calling("terminal", { action: "type", id: "t1", text: "print(6 * 7)", keys: ["enter"], until: ">>>" }),
     calling("terminal", { action: "type", id: "t1", text: "1\n", until: "never written", timeout: 1 }),
-    calling("terminal", { action: "type", id: "t1", text: "exit()\n" }),
+    calling("terminal", { action: "type", id: "t1", text: "exit()\n", until: "never written", timeout: 15 }),
     calling("terminal", { action: "close", id: "t1" }),
     results,
   ],
