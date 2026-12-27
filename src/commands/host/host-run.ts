@@ -6,7 +6,7 @@ import type { Conversation } from "~/agent/conversation.ts";
 import { serveWatches } from "~/agent/serve-conversation.ts";
 import { type AppOptions, openApp } from "~/app.ts";
 import { claimPlace, type PlaceClaim } from "~/commands/run/place-claim.ts";
-import { prepareAgent } from "~/commands/run/prepare-agent.ts";
+import { openLocal } from "~/commands/run/prepare-agent.ts";
 import { endedTaskAlert } from "~/commands/host/alerts.ts";
 import type { HostEnding } from "~/commands/host/host-life.ts";
 import type { HostScreen } from "~/commands/host/host-screen.ts";
@@ -144,8 +144,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     const { claim, start } = present(claimed);
     const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
     const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
-    const { thinking, open } = await prepareAgent(app, claim, model, how);
-    const agent = await open();
+    const { thinking, conversation: agent } = await openLocal(app, claim, model, how);
     saveHostAddress(claim.session.path, basename(socket));
     const { levels, chosen, inEffect } = thinking;
     const offered = { levels, chosen, inEffect };

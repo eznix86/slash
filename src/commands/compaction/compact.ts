@@ -62,8 +62,7 @@ export async function finishSummary(terminal: Terminal, conversation: Conversati
 export async function compactCommand(app: App, { place }: Extract<Action, { kind: "compact" }>) {
   const session = { kind: "current" } as const;
   await using claim = await claimAgent(app, place, session, { measures: "process" });
-  const open = await claim.prepare({ place, session }, { announce: true });
-  const { conversation } = await open();
+  const { conversation } = await claim.open({ place, session }, { announce: true });
   await using _conversation = conversation;
   if (conversation.hasUnfinishedRun) {
     throw new Error(`The last run did not finish. Resume it with ${COMMAND_NAME} -i, then compact`);

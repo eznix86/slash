@@ -112,8 +112,7 @@ async function arrive(app: App, visit: Visit): Promise<Stay> {
     case "session": {
       const { claim, options, model, shows, seen, draft, leftFinished } = visit;
       const asked = model ? { ...options, requestedModel: modelKey(model) } : options;
-      const open = await claim.prepare(asked, { announce: shows !== "nothing" });
-      const opened = await open();
+      const opened = await claim.open(asked, { announce: shows !== "nothing" });
       const present = { kind: "here", claim, place: claim.place, options, sessionId: claim.session.id } as const;
       const arrival: Turn = { unfinished: opened.conversation.hasUnfinishedRun ? "resume" : undefined };
       const schedules = shows === "nothing" ? "silent" : "announced";
