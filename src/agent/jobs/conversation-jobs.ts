@@ -3,6 +3,7 @@ import { type Conversation, defineExtension, type Harness, type TaskId } from "@
 import { agentJob, type AgentSlots, childOf } from "~/agent/jobs/agent-job.ts";
 import { commandJob, type Working } from "~/agent/jobs/command-job.ts";
 import { conversationStatus } from "~/agent/jobs/conversation-status.ts";
+import { frontCommands } from "~/agent/jobs/front-commands.ts";
 import { jobEndings } from "~/agent/jobs/job-endings.ts";
 import { jobStarts } from "~/agent/jobs/job-starts.ts";
 import { isPending, type Job, JobsDoc, jobsOf } from "~/agent/jobs/jobs.ts";
@@ -50,7 +51,8 @@ export function createConversationJobs({
     }, context);
   });
 
-  const command = commandJob(logs, { machines, working });
+  const front = frontCommands({ logs, working });
+  const command = commandJob(logs, { machines, working, front });
   const agent = agentJob(logs, takeSlot);
 
   const allJobs = async (context: Context) => (await harness().snapshot(JobsDoc, root().id, context))?.jobs ?? [];
@@ -61,7 +63,7 @@ export function createConversationJobs({
     return job;
   }
 
-  const { startCommand, startAgent } = jobStarts({ command, agent });
+  const { startCommand, adoptCommand, startAgent } = jobStarts({ command, agent });
   const endings = jobEndings({ harness, root, logs, allJobs });
   const { stop } = endings;
   const status = conversationStatus({
@@ -108,9 +110,13 @@ export function createConversationJobs({
     changed: status.changed,
     takeSlot,
     startAgent,
+    moveForeground: front.moveAll,
     extensions: [
       defineExtension({ name: "background", tasks: [command, agent], tools: [tool] }),
-      defineExtension({ name: "background-bash", wraps: [backgroundBash(startCommand)] }),
+      defineExtension({
+        name: "background-bash",
+        wraps: [backgroundBash({ start: startCommand, adopt: adoptCommand, front })],
+      }),
     ],
     output,
     stop,

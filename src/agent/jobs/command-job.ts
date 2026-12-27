@@ -1,6 +1,7 @@
 import { defineTask } from "@earendil-works/pi-durable";
 import { abortJob, endThenGather, tell, type TellPhase } from "~/agent/jobs/job-phases.ts";
 import { existsSync } from "node:fs";
+import type { FrontCommands } from "~/agent/jobs/front-commands.ts";
 import type { Ending } from "~/agent/jobs/jobs.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
@@ -27,55 +28,84 @@ const SUPERVISED = [
   "exit $code",
 ].join("\n");
 
-type Input = { job: number; command: string; timeout?: number; isEndless?: boolean; machine?: string; entry?: Machine };
+type Input = {
+  job: number;
+  command: string;
+  timeout?: number;
+  isEndless?: boolean;
+  machine?: string;
+  entry?: Machine;
+  adopted?: true;
+};
 
 export type Working = (key: string) => Promise<() => void>;
 
 type Phase = { phase: "run" } | TellPhase;
 
-export function commandJob(logs: JobLogs, { machines, working }: { machines: Machines; working: Working }) {
+type Options = { machines: Machines; working: Working; front: FrontCommands };
+
+type Result =
+  | { ok: true; value: { exitCode: number; leftProcesses?: boolean; spillPath?: string } }
+  | { ok: false; error: { code: string; message: string; spillPath?: string } };
+
+function endingOf(result: Result, leftovers?: string): Ending {
+  const { spillPath } = result.ok ? result.value : result.error;
+  const spilled = spillPath === undefined ? {} : { fullOutput: spillPath };
+  if (!result.ok) {
+    return result.error.code === "timeout"
+      ? { kind: "timedOut", ...spilled }
+      : { kind: "failed", reason: result.error.message, ...spilled };
+  }
+  const { exitCode, leftProcesses } = result.value;
+  const isMarked = leftovers !== undefined && existsSync(leftovers);
+  return { kind: "exited", code: exitCode, leftProcesses: isMarked || !!leftProcesses, ...spilled };
+}
+
+export function commandJob(logs: JobLogs, { machines, working, front }: Options) {
   return defineTask<Input, Phase, null>({
     name: "slash.command",
     version: 1,
     initial: () => ({ phase: "run" }),
     phases: {
       run: async (task, runtime, context) => {
-        const { job, command, timeout, isEndless, machine, entry } = task.input;
-        const leftovers = logs.leftoversMark(job);
-        const options = {
-          ...(timeout === undefined ? {} : { timeout }),
-          onOutput: (text: string) => logs.append(job, text),
-        };
-        const here = async () => {
-          const env = await runtime.env(context);
-          if (!env) throw new Error("No environment to run the command in");
-          return env.exec(["/bin/bash", "-c", SUPERVISED, "bash", command, leftovers], options, context);
-        };
-        const there = async (name: string) => {
-          try {
-            const env = await machines.env(name, context, { endsLeftovers: true, expected: entry });
-            return await env.exec(command, options, context);
-          } catch (error) {
-            return { ok: false as const, error: { code: "unavailable", message: messageOf(error) } };
-          }
-        };
-        const isPartOfRun = !isEndless && machine === undefined;
-        const done = isPartOfRun ? await working(`command:${job}`) : undefined;
-        const result = await (machine === undefined ? here() : there(machine)).finally(() => done?.());
-        context.abortSignal?.throwIfAborted();
-        const how: Ending = result.ok
-          ? {
-              kind: "exited",
-              code: result.value.exitCode,
-              leftProcesses: existsSync(leftovers) || ("leftProcesses" in result.value && !!result.value.leftProcesses),
+        const { job, command, timeout, isEndless, machine, entry, adopted } = task.input;
+        const started = async () => {
+          const leftovers = logs.leftoversMark(job);
+          const options = {
+            ...(timeout === undefined ? {} : { timeout }),
+            onOutput: (text: string) => logs.append(job, text),
+          };
+          const here = async () => {
+            const env = await runtime.env(context);
+            if (!env) throw new Error("No environment to run the command in");
+            return env.exec(["/bin/bash", "-c", SUPERVISED, "bash", command, leftovers], options, context);
+          };
+          const there = async (name: string) => {
+            try {
+              const env = await machines.env(name, context, { endsLeftovers: true, expected: entry });
+              return await env.exec(command, options, context);
+            } catch (error) {
+              return { ok: false as const, error: { code: "unavailable", message: messageOf(error) } };
             }
-          : result.error.code === "timeout"
-            ? { kind: "timedOut" }
-            : { kind: "failed", reason: result.error.message };
+          };
+          const isPartOfRun = !isEndless && machine === undefined;
+          const done = isPartOfRun ? await working(`command:${job}`) : undefined;
+          const result = await (machine === undefined ? here() : there(machine)).finally(() => done?.());
+          return endingOf(result, leftovers);
+        };
+        const taken = async () => {
+          const result = await front.resultOf(job, context);
+          return result ? endingOf(result) : ({ kind: "interrupted" } as const);
+        };
+        const how = await (adopted ? taken() : started());
+        context.abortSignal?.throwIfAborted();
         await endThenGather(job, how, runtime, context);
       },
       tell: (_task, runtime, context) => tell(logs, runtime, context),
     },
-    abort: (task, runtime, context) => abortJob(task.input.job, logs, runtime, context),
+    abort: async (task, runtime, context) => {
+      await front.stop(task.input.job);
+      await abortJob(task.input.job, logs, runtime, context);
+    },
   });
 }

@@ -39,6 +39,7 @@ export function editInput({ before, after }: Input, key: Key): Input {
     case "end":
       return { before: before + after, after: "" };
     case "enter":
+    case "sendNow":
     case "tab":
     case "endOfInput":
     case "toggleDetails":

@@ -1,4 +1,6 @@
 import type { Waited } from "~/agent/jobs/waiting.ts";
+import type { Moved } from "~/agent/jobs/front-commands.ts";
+import { MOST_COMMANDS } from "~/agent/jobs/tools.ts";
 import type { Conversation, MessageId, Settlement } from "~/agent/conversation.ts";
 import type { Beside } from "~/agent/shell/beside.ts";
 import { reportOfRan } from "~/agent/shell/ran.ts";
@@ -20,6 +22,20 @@ export type SteeredRunOptions = {
 function waitingFor(count: number) {
   const word = count === 1 ? "Waiting for your command" : `Waiting for your ${count} commands`;
   return { word, asides: ["ctrl+c stops"] };
+}
+
+function noticeOf(moved: Moved) {
+  switch (moved) {
+    case "waits":
+      return "Your message waits for the current step";
+    case "full":
+      return `${MOST_COMMANDS} commands already run in the background: your message waits`;
+    case "sent":
+    case "nothingQueued":
+      return undefined;
+    default:
+      return moved satisfies never;
+  }
 }
 
 export function openSteeredRun({ conversation, terminal, interrupt, beside }: SteeredRunOptions) {
@@ -46,6 +62,16 @@ export function openSteeredRun({ conversation, terminal, interrupt, beside }: St
     added();
   }
 
+  function sendNow() {
+    void queue
+      .then(() => conversation.moveCommands())
+      .then((moved) => {
+        const notice = noticeOf(moved);
+        if (notice) terminal.notice(notice);
+      })
+      .catch(() => {});
+  }
+
   const channel = terminal.openSteering((text, mode) => {
     const line = shellLineIn(text);
     if (line !== undefined && beside) {
@@ -57,7 +83,7 @@ export function openSteeredRun({ conversation, terminal, interrupt, beside }: St
     queue = submission.catch(() => {});
     sent.push({ text, submission });
     added();
-  });
+  }, sendNow);
 
   function close() {
     isClosed = true;

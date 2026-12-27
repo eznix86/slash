@@ -18,6 +18,18 @@ A background command is given without `&`. Processes that it leaves running when
 
 What you write with `/` during a run that started by itself goes to the agent, except a [word of the chat](./chat#words-of-the-chat), such as `/tasks`. That one stays at `›` for you to send.
 
+## Send a message now
+
+A message that you send with Enter waits for the step of the agent to end. Press Enter again to move every command that runs in front to the background. Ctrl+Enter sends and moves at once.
+
+- The same process goes on. It is not started again. Its timeout still counts.
+- Processes that it leaves running when it ends are not stopped, as for a command in front.
+- The agent gets the output so far and your message. It gets a message when the command ends, like for any background command.
+- Commands that run side by side all move. Commands on a [machine](./machines) move too.
+- A subagent and its commands do not move, and neither does another tool. A line says `Your message waits for the current step`.
+- With ten commands in the background the command stays in front.
+- A follow-up sent with Tab moves nothing.
+
 ## Waiting
 
 A single run waits until the work has ended, then the agent finishes its answer:

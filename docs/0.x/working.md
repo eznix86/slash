@@ -34,13 +34,16 @@ On a terminal the answer is shown as rendered Markdown. The grays follow `COLORF
 
 While the agent works, press `/` to write to it. A `›` line opens under the answer. This needs a terminal for both the keyboard and stderr.
 
-| Key   | Effect                                            |
-| ----- | ------------------------------------------------- |
-| Enter | send: the agent reads it at its next step         |
-| Tab   | send: the agent takes it after its present answer |
-| Esc   | close the line, send nothing                      |
+| Key         | Effect                                                        |
+| ----------- | ------------------------------------------------------------- |
+| Enter       | send: the agent reads it at its next step                     |
+| Enter again | send it now: the running command goes to the background       |
+| Ctrl+Enter  | both in one press, on terminals that tell it apart from Enter |
+| Tab         | send: the agent takes it after its present answer             |
+| Esc         | close the line, send nothing                                  |
 
 - A message shows as `› text · queued` until the agent takes it.
+- A step lasts as long as its tool calls. While a command of the agent runs, the row adds `· enter again sends it now`. Press Enter again, with no line open. The command [goes on in the background](./background-work#send-a-message-now) and the agent reads your message. A narrow terminal leaves the words out.
 - The run stays open until every message is answered, and while the line is open.
 - Ctrl+C or a failed run drops what was not taken and prints each text in a `Not sent:` line. This includes messages that a killed run had queued. A chat puts the text back at the next `›`.
 - A paste never opens the line. In a chat, `/` is a normal character once you have typed other text.

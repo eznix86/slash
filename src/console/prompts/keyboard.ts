@@ -32,6 +32,7 @@ export type KeyboardView = {
   cycleThinking: () => void;
   sendAway: () => void;
   pressed: () => void;
+  typedAhead: () => void;
   suspend: () => void;
   resume: () => void;
   steer: (key: Key, isTypingAhead: boolean) => boolean;
@@ -122,7 +123,9 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     if (typed.length > 0) view.pressed();
     const keys = (captor ? captor(typed) : typed).filter((key) => !obey(key));
     const isRunning = watching !== undefined && !listener;
-    waiting.push(...(isRunning ? typedDuringRun(keys, waiting) : keys));
+    const kept = isRunning ? typedDuringRun(keys, waiting) : keys;
+    waiting.push(...kept);
+    if (isRunning && kept.length > 0) view.typedAhead();
     if (listener) listener();
     else if (!isRunning) interruptIfCancelled();
   }
@@ -229,6 +232,7 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
       };
     },
     hasTypedAhead: () => textTyped(waiting).trim() !== "",
+    isTypingAhead: () => isDraftKept || textTyped(waiting) !== "",
     next: () => waiting.shift(),
     giveBack(text: string) {
       if (holds === 0 || watching === "discarded") return undefined;

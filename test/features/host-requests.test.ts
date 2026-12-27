@@ -157,11 +157,11 @@ test("opening a job while it delivers says that it is delivering", async () => {
   expect(said).toBe("Task 1 is delivering its changes");
 });
 
-test("a program of the version before can see and stop a task, and cannot open it", async () => {
+test.each([12, 11])("a program of version %i can see and stop a task, and cannot open it", async (version) => {
   await preparing();
-  const older = await connect(11);
+  const older = await connect(version);
   expect(await ask(older, { kind: "ping" })).toMatchObject({ state: expect.any(String) });
-  await expect(ask(older, { kind: "attach" })).rejects.toThrow("protocol version 12, not 11");
+  await expect(ask(older, { kind: "attach" })).rejects.toThrow(`protocol version 13, not ${version}`);
   await ask(older, { kind: "stop" });
   const [pid] = hosts;
   await until(() => !isAlive(pid!) || undefined);

@@ -8,6 +8,6 @@ export function queuedInputs(inbox: InboxState | undefined) {
   return (inbox?.items ?? []).flatMap((item) =>
     item.mode === "write" || item.entry || typeof item.content !== "string"
       ? []
-      : [{ id: item.id, text: item.content }],
+      : [{ id: item.id, text: item.content, mode: item.mode }],
   );
 }

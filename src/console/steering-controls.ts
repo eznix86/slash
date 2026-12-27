@@ -32,12 +32,12 @@ export function createSteeringControls(options: SteeringControlsOptions) {
     showQueued: steering.showQueued,
     showBeside: steering.showBeside,
     isQueued: steering.isQueued,
-    openSteering(send: Send) {
+    openSteering(send: Send, sendNow: () => void) {
       if (isInteractive) {
         steering.accept((text, mode) => {
           beforeSend();
           send(text, mode);
-        });
+        }, sendNow);
       }
       drawnOn.on("resize", screen.paint);
       return {

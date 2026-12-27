@@ -97,13 +97,13 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
 function keepingOwnLines(terminal: Terminal): Terminal {
   return {
     ...terminal,
-    openSteering: (send) =>
+    openSteering: (send, sendNow) =>
       terminal.openSteering((text, mode) => {
         const line = `/${text}`;
         if (!isOwnLine(line) || steeredCompaction(text)) return send(text, mode);
         terminal.giveBack(line);
         terminal.note(`${line} waits at the prompt, it was not sent to the model`);
-      }),
+      }, sendNow),
   };
 }
 

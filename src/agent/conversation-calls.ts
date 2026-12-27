@@ -9,6 +9,7 @@ import type {
   RunFailure,
   Settlement,
 } from "~/agent/conversation.ts";
+import type { Moved } from "~/agent/jobs/front-commands.ts";
 import type { Stopper } from "~/agent/jobs/jobs.ts";
 import type { SubagentInfo, SubagentSteps } from "~/agent/subagents/running.ts";
 import type { ConversationStatus, JobInfo } from "~/agent/jobs/status.ts";
@@ -80,6 +81,9 @@ const isSettlement = (value: unknown): value is Settlement =>
 
 const isQueued = (value: unknown): value is QueuedMessage[] =>
   Array.isArray(value) && value.every((item) => isRecord(item) && isMessageId(item.id) && isText(item.text));
+
+const isMoved = (value: unknown): value is Moved =>
+  value === "nothingQueued" || value === "waits" || value === "full" || value === "sent";
 
 const isRunFailure = (value: unknown): value is RunFailure =>
   isRecord(value) && isText(value.reason) && isOptionalText(value.detail);
@@ -165,6 +169,7 @@ export const CALLS = {
   submit: { takes: one(isMessage), gives: isMessageId },
   settled: { takes: one(isMessageId), gives: isSettlement },
   queued: { takes: none, gives: isQueued },
+  moveCommands: { takes: none, gives: isMoved },
   resume: { takes: none, gives: isNothing },
   waitUntilIdle: { takes: none, gives: isNothing },
   abort: { takes: none, gives: isNothing },

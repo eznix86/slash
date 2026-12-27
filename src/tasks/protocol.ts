@@ -10,12 +10,12 @@ import { isRecord, isOptionalText, isText } from "~/support/guards.ts";
 import { isStarter, type Starter } from "~/tasks/record.ts";
 import { connectMessages, type Connection, Refused, within } from "~/support/socket-messages.ts";
 
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
-const STILL_UNDERSTOOD_VERSIONS = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const STILL_UNDERSTOOD_VERSIONS = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 export const SERVED_TO_OLDER = {
-  versions: [11],
+  versions: [12, 11],
   serves: ({ kind }: Request) => ["ping", "partial", "stop", "output", "stopJob"].includes(kind),
 };
 

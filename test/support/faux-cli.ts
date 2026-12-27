@@ -145,7 +145,18 @@ const naming: FauxResponseFactory = ({ messages }) => {
 const saying = (text: string, command: string) =>
   fauxAssistantMessage([fauxText(text), fauxToolCall("bash", { command })], { stopReason: "toolUse" });
 
+const moving = () => {
+  const rounds = JSON.parse(process.env.MOVING_ROUNDS ?? "[]") as [string, Record<string, unknown>][][];
+  return rounds.map((calls) =>
+    fauxAssistantMessage(
+      calls.map(([name, args]) => fauxToolCall(name, args as never)),
+      { stopReason: "toolUse" },
+    ),
+  );
+};
+
 const scripts: Record<string, FauxResponseStep[]> = {
+  moving: [...moving(), results, report, report, report],
   talking: [
     saying("first line\n", "until [ -e closed ]; do sleep 0.02; done"),
     saying("second line\n", "sleep 20; touch worked"),
