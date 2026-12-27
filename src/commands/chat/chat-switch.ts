@@ -46,7 +46,7 @@ const SLASH_COMMANDS = {
   cron: openSchedule,
   tasks: ({ app, work }) => showWorkList(app, work),
   b: ({ app, work }) => showWorkList(app, work),
-} satisfies Record<Exclude<SlashCommand, "compact">, (chat: Chat) => Promise<Visit | void>>;
+} satisfies Record<Exclude<SlashCommand, "compact" | "exit">, (chat: Chat) => Promise<Visit | void>>;
 
 export function runCommand(chat: Chat, command: keyof typeof SLASH_COMMANDS) {
   return reported(chat.app, async () => (await SLASH_COMMANDS[command](chat)) || undefined);

@@ -9,6 +9,7 @@ import {
   type TokensName,
 } from "~/config/setting-table.ts";
 import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts";
+import { spelled } from "~/config/name.ts";
 import type { SettingRow } from "~/console/prompts/settings-list.ts";
 import { listModels } from "~/models/choose-default.ts";
 import { thinkingFor } from "~/models/thinking.ts";
@@ -127,7 +128,8 @@ async function connectedModel(app: App, value: string): Promise<ModelChoice> {
     throw new Error(`The model ${value} is ambiguous. Use one of: ${matches.map(({ key }) => key).join(", ")}`);
   }
   const keys = models.map(({ key }) => key).join(", ");
-  throw new Error(`No connected model ${value}.${keys ? ` The connected models are ${keys}.` : ""}`);
+  const next = keys ? `The connected models are ${keys}.` : `Run ${spelled("providers")}.`;
+  throw new Error(`No connected model ${value}. ${next}`);
 }
 
 async function setThinking(app: App, value: string) {

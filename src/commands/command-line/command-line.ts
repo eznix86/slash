@@ -18,6 +18,7 @@ Scripts change the list with todos add <text>, todos done <id> and todos remove 
 Scripts change a setting with settings <name> <value>. Without a value it prints the present one.
 ! <command> runs a shell command yourself and hands the result to the agent: ${COMMAND_NAME} ! bun test.
 In a chat, or while the agent works, type !<command>.
+/exit or /quit leaves a chat, as Esc does.
 `;
 
 export async function readAction(argv: string[], { readPiped, stdinIsTerminal }: Input): Promise<Action> {
@@ -31,7 +32,7 @@ export async function readAction(argv: string[], { readPiped, stdinIsTerminal }:
     flags = readFlags(rest);
   } catch (error) {
     if (!(error instanceof CommanderError)) throw error;
-    return { kind: "misused", reason: error.message.replace(/^error: /, "") };
+    return { kind: "misused", reason: reasonOf(error) };
   }
   if (flags.help) return { kind: "help" };
   if (flags.version) return { kind: "version" };
@@ -58,6 +59,14 @@ export async function readAction(argv: string[], { readPiped, stdinIsTerminal }:
   if (flags.words.length > 0) return { kind: "misused" };
   if (first.has("new") || first.has("global")) return { kind: "chat", prompt: undefined, ...run };
   return stdinIsTerminal ? { kind: "help" } : { kind: "misused" };
+}
+
+function reasonOf({ code, message }: CommanderError) {
+  const reason = message.replace(/^error: /, "");
+  if (code !== "commander.unknownOption") return reason;
+  const [unknown, suggestion] = reason.split("\n");
+  const meant = suggestion ? ` ${suggestion.slice(1, -1)}` : "";
+  return `${unknown}.${meant} See ${COMMAND_NAME} help.`;
 }
 
 type BackgroundFlag = {

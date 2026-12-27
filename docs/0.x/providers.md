@@ -8,6 +8,8 @@ slash needs a model provider. Connect one with:
 
 Choose a provider, then sign in with a subscription or paste an API key. The list shows which ways each provider has. After the first sign-in, slash offers the model list.
 
+With nothing connected, `/`, a prompt and a chat start with this list. Without a terminal, they stop and say to run `/ providers`.
+
 API keys from environment variables are not used.
 
 Choose a connected provider again to sign in another way or to disconnect it.

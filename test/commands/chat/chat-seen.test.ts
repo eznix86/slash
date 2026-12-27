@@ -134,6 +134,6 @@ test("a notice that comes while a switch fails is shown when the chat returns", 
   };
   const { notices, failures } = await chat({ shows: "nothing", messages: [], entries: () => entries, more: bar });
   task[Symbol.dispose]();
-  expect(failures).toEqual([`Task ${task.id} does not respond`]);
+  expect(failures).toEqual([`Task ${task.id} does not respond. Stop it with / tasks stop ${task.id}.`]);
   expect(notices).toEqual(["● the build ended"]);
 });

@@ -1,5 +1,6 @@
 import type { App } from "~/app.ts";
 import type { Action } from "~/commands/command-line/action.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { describeFailure, Interrupted } from "~/support/interrupt.ts";
 import { testConnection } from "~/machines/connections.ts";
@@ -10,6 +11,7 @@ import {
   type MachineStore,
   machineName,
   MARKED_AS,
+  NoMachine,
   openMachineStore,
   type ProductionMark,
   productionMark,
@@ -51,7 +53,10 @@ export async function machinesCommand(app: App, { change }: Extract<Action, { ki
     return app.terminal.note(`Added ${change.name}`);
   }
   if (change?.verb === "remove") {
-    await store.remove(change.name);
+    await store.remove(change.name).catch((error: unknown) => {
+      if (!(error instanceof NoMachine)) throw error;
+      throw new Error(`${error.message}. See ${COMMAND_NAME} machines.`);
+    });
     return app.terminal.note(`Removed ${change.name}`);
   }
   if (app.terminal.opensScreens) return void (await showMachines(app));

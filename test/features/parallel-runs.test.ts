@@ -93,7 +93,7 @@ test("a second run on a busy session is refused with its title and both ways out
     stdout: "",
     stderr:
       `/: Another run is already working in ${project.folder}, on "fix the login". ` +
-      "Use / n <prompt> for a new session, or / s to choose another.\n",
+      "Use / new <prompt> for a new session, or / sessions to choose another.\n",
   });
   expect(await project.sessions()).toHaveLength(1);
   expect((await project.run("report", ["new", "aside"])).exitCode).toBe(0);
@@ -103,7 +103,7 @@ test("a busy global session names the global ways out", async () => {
   await working(["g", "wait"]);
   const second = await project.run("report", ["g", "me too"]);
   expect(second.stderr).toContain("in the global conversation");
-  expect(second.stderr).toContain("Use / g n <prompt> for a new session, or / g s to choose another.");
+  expect(second.stderr).toContain("Use / g new <prompt> for a new session, or / g sessions to choose another.");
 });
 
 test("new runs share run.lock, and a previous version that wants it alone finds the folder busy", async () => {
@@ -123,7 +123,7 @@ test("while a previous version holds run.lock, no new run starts and nothing is 
   for (const args of [["more"], ["new", "more"]]) {
     expect(await project.run("report", args)).toMatchObject({
       exitCode: 1,
-      stderr: `/: Another run is already working in ${project.folder}\n`,
+      stderr: `/: Another run is already working in ${project.folder}. Try again when it has ended.\n`,
     });
   }
   expect(await project.run("report", ["sessions", "delete", id])).toMatchObject({

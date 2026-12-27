@@ -5,8 +5,9 @@ import type { ConversationStatus } from "~/agent/jobs/status.ts";
 import type { IdleCompaction } from "~/commands/compaction/idle-compaction.ts";
 import { hasWork, leaveQuestion, type LeftWork, workIn } from "~/commands/chat/leaving.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
+import { refusedLine } from "~/commands/chat/refused-line.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
-import { slashCommandIn, switchesIn } from "~/commands/command-line/words.ts";
+import { isExitLine, slashCommandIn, switchesIn } from "~/commands/command-line/words.ts";
 import type { Draft, LeaveKey } from "~/console/prompts/message.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { Interrupted } from "~/support/interrupt.ts";
@@ -114,6 +115,8 @@ export async function nextInput(terminal: Terminal, stay: Stay, idle: Idle, gone
   const question = {
     draft,
     above: watched.onMachine,
+    isExit: isExitLine,
+    refusal: refusedLine,
     leaveWarning: (key: LeaveKey, sent: string) => leaveWarning(stay, watched.work(), key, sent),
   };
   try {

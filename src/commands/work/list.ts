@@ -1,5 +1,6 @@
 import type { App } from "~/app.ts";
 import { hasWork, leaveQuestion } from "~/commands/chat/leaving.ts";
+import { NO_TASKS } from "~/commands/tasks/task-words.ts";
 import { type Listed, stopOrRemove } from "~/commands/tasks/task-actions.ts";
 import { visitTerminal } from "~/commands/work/terminal-visit.ts";
 import { agentView, commandView } from "~/commands/work/views.ts";
@@ -148,6 +149,6 @@ export function openWorkList(app: App, work: Work) {
 
 export async function showWorkList(app: App, work: Work) {
   const [all] = await Promise.all([otherTasks(work), work.read()]);
-  if (workRows(app, { ...work.snapshot(), all }).length === 0) return app.terminal.note("No tasks");
+  if (workRows(app, { ...work.snapshot(), all }).length === 0) return app.terminal.note(NO_TASKS);
   app.terminal.look(listPage(app, work, all));
 }

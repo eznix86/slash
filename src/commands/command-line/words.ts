@@ -3,7 +3,7 @@ import { shellLineIn } from "~/support/user-command.ts";
 
 type Word = {
   aliases: readonly string[];
-  position: "first" | "alone";
+  position: "first" | "alone" | "chat";
   inChat: boolean;
   takesGlobal?: boolean;
   switches?: boolean;
@@ -94,6 +94,7 @@ export const WORDS = {
   },
   update: { aliases: [], position: "alone", inChat: true, does: "update slash to the newest version" },
   help: { aliases: ["h"], position: "alone", inChat: true, does: "show the help" },
+  exit: { aliases: ["quit"], position: "chat", inChat: true, does: "leave the chat" },
 } as const satisfies Record<string, Word>;
 
 export const DELETE_SESSION = "delete";
@@ -143,6 +144,32 @@ export function settingLineIn(message: string) {
   return isKnown ? settingWordsIn(words) : undefined;
 }
 
+export function isExitLine(line: string) {
+  return wordNamed(line.trim().replace(/^\/[ \t]*/, "")) === "exit";
+}
+
+const SCRIPT_FORMS: Partial<Record<WordName, { verbs: readonly string[]; id: RegExp }>> = {
+  tasks: { verbs: TASK_VERBS, id: /^\d+$/ },
+  cron: { verbs: [REMOVE_SCHEDULE], id: /^[0-9a-f]{6}$/i },
+};
+
+export function scriptFormIn(line: string) {
+  const [, word = "", verb = "", id = ""] = /^\/[ \t]*([a-z]+)[ \t]+([a-z]+)[ \t]+(\S+)$/i.exec(line.trim()) ?? [];
+  const name = wordNamed(word);
+  const form = name && SCRIPT_FORMS[name];
+  return form?.verbs.includes(verb.toLowerCase()) && form.id.test(id) ? name : undefined;
+}
+
+export function isOutsideChat(name: WordName) {
+  return !WORDS[name].inChat;
+}
+
+export function chatSpellings() {
+  return names()
+    .filter((name) => WORDS[name].inChat)
+    .flatMap((name) => spellings(name).map((spelling) => ({ name, spelling })));
+}
+
 export function slashCommandIn(message: string): SlashCommand | undefined {
   const [, text = ""] = /^\/[ \t]*([a-z]+)$/i.exec(message.trim()) ?? [];
   const name = wordNamed(text);
@@ -180,7 +207,7 @@ export type TypedLine =
   | { kind: "background"; prompt: string }
   | { kind: "setting"; setting: SettingWords }
   | { kind: "compact"; instructions: string | undefined }
-  | { kind: "command"; command: Exclude<SlashCommand, "compact"> }
+  | { kind: "command"; command: Exclude<SlashCommand, "compact" | "exit"> }
   | { kind: "prompt"; prompt: string };
 
 export function typedLine(message: string): TypedLine {
@@ -193,15 +220,14 @@ export function typedLine(message: string): TypedLine {
   const compaction = compactionIn(message);
   if (compaction) return { kind: "compact", ...compaction };
   const command = slashCommandIn(message);
-  if (command && command !== "compact") return { kind: "command", command };
+  if (command && command !== "compact" && command !== "exit") return { kind: "command", command };
   return { kind: "prompt", prompt: message };
 }
 
 export function wordTable() {
-  const words = names().map((name): Row => [
-    spellings(name).join(", "),
-    `${WORDS[name].position}: ${WORDS[name].does}`,
-  ]);
+  const words = names()
+    .filter((name) => WORDS[name].position !== "chat")
+    .map((name): Row => [spellings(name).join(", "), `${WORDS[name].position}: ${WORDS[name].does}`]);
   return table([
     ...words,
     [`sessions ${DELETE_SESSION} <id>`, "delete one session"],

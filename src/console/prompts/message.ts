@@ -29,11 +29,14 @@ export type MessageQuestion = {
   above?: () => string | undefined;
   leaveWarning?: (key: LeaveKey, sent: string) => string | undefined;
   down?: () => boolean;
+  isExit?: (sent: string) => boolean;
+  refusal?: (sent: string) => { text: string; sendsAgain: boolean } | undefined;
 };
 
 export function messagePrompt(palette: Palette, rows: () => number, question: MessageQuestion = {}): Prompt<string> {
-  const { draft = { input: emptyInput }, above, leaveWarning, down } = question;
+  const { draft = { input: emptyInput }, above, leaveWarning, down, isExit, refusal } = question;
   let warned: string | undefined;
+  let refused: { line: string; text: string } | undefined;
 
   function asked(key: LeaveKey, sent: string) {
     const warning = leaveWarning?.(key, sent);
@@ -42,19 +45,35 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
     return undefined;
   }
 
+  function entered(before: typeof refused) {
+    const sent = sendable(draft.input.before + draft.input.after);
+    if (isExit?.(sent)) return asked("Enter", "");
+    const found = refusal?.(sent);
+    if (!found || (found.sendsAgain && before?.line === sent)) return asked("Enter", sent);
+    refused = { line: sent, text: found.text };
+    return undefined;
+  }
+
+  function statusLines(columns: number) {
+    if (refused) return [palette.text(refused.text)];
+    const status = warned ? palette.text(warned) : above?.() && palette.dim(above()!);
+    return status ? [cut(status, columns)] : [];
+  }
+
   return {
     takesEscape: true,
     lines(columns) {
-      const status = warned ? palette.text(warned) : above?.() && palette.dim(above()!);
       const typed = draftText(draft.input, palette, columns, rows() - ROWS_AROUND_MESSAGE, PLACEHOLDER);
       const isShellLine = shellLineIn(draft.input.before + draft.input.after) !== undefined;
       const hint = isShellLine ? [palette.dim(cut(SHELL_HINT, columns))] : [];
-      return [...(status ? [cut(status, columns)] : []), typed, ...hint];
+      return [...statusLines(columns), typed, ...hint];
     },
     press(key) {
+      const before = refused;
+      refused = undefined;
       if (key.name === "escape") return asked("Esc", "");
       if (key.name === "endOfInput") return asked("Ctrl+D", "");
-      if (key.name === "enter") return asked("Enter", sendable(draft.input.before + draft.input.after));
+      if (key.name === "enter") return entered(before);
       warned = undefined;
       if (key.name === "down" && !draft.input.before && !draft.input.after && down?.()) return undefined;
       draft.input = editDraft(draft.input, key);

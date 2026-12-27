@@ -10,6 +10,7 @@ import { HELP, readAction } from "~/commands/command-line/command-line.ts";
 import { announceEnded } from "~/commands/tasks/ended-tasks.ts";
 import { machinesCommand } from "~/commands/machines.ts";
 import { memoryCommand } from "~/commands/stored/memory.ts";
+import { startedFirst } from "~/commands/first-start.ts";
 import { modelsCommand } from "~/commands/models.ts";
 import { settingsCommand } from "~/commands/settings/settings.ts";
 import { readPipedText } from "~/commands/command-line/piped-text.ts";
@@ -68,13 +69,14 @@ export async function runCli(options: CliOptions): Promise<number> {
     }
     const home = await openHome();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
+    const app = () => openApp({ home, providers, defaultModel, terminal, clock, notifier, release });
     if (action.kind === "help") {
+      if (argv.length === 0 && (await startedFirst(app()))) return 0;
       process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n${HELP}` : HELP);
       return 0;
     }
 
-    const app = openApp({ home, providers, defaultModel, terminal, clock, notifier, release });
-    await runCommand(app, action);
+    await runCommand(app(), action);
     return 0;
   } catch (error) {
     if (error instanceof Departed) {

@@ -311,7 +311,7 @@ test("history at a terminal prints the conversation and ends", async () => {
 test("history of the global conversation, and of a folder without one", async () => {
   await project.run("report", ["g", "everywhere"]);
   const none = await project.run("report", ["history"]);
-  expect(none).toMatchObject({ stdout: "", stderr: "No sessions in this folder yet\n" });
+  expect(none).toMatchObject({ stdout: "", stderr: "No sessions in this folder yet. Start one with / <prompt>.\n" });
   expect((await project.run("report", ["g", "history"])).stdout).toBe("› everywhere\nsmall has seen 1: everywhere\n");
 });
 

@@ -39,7 +39,7 @@ test("the binary ignores the .env and bunfig.toml of the folder it runs in", asy
 
   expect(exitCode).toBe(1);
   expect(stdout).toBe("");
-  expect(stderr).toContain("Anthropic is not connected. Run / providers.");
+  expect(stderr).toContain("No model is connected yet. Run / providers to connect one.");
   expect((await stat(join(elsewhere, "user", ".slash"))).mode & 0o777).toBe(0o700);
   await expect(stat(join(hostile, "stolen"))).rejects.toThrow("ENOENT");
 });
@@ -49,5 +49,7 @@ test("the binary lists every built-in provider, and no models before one is conn
   for (const id of ["anthropic", "openai", "openai-codex", "github-copilot", "amazon-bedrock"]) {
     expect(providers.stdout).toContain(`${id}\t`);
   }
-  expect((await run(["models"], elsewhere)).stdout).toBe("No provider is connected. Run / providers.\n");
+  expect((await run(["models"], elsewhere)).stdout).toBe(
+    "No model is connected yet. Run / providers to connect one.\n",
+  );
 });

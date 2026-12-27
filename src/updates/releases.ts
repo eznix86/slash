@@ -27,7 +27,7 @@ async function get(url: string, signal: AbortSignal, milliseconds: number) {
     headers: { "User-Agent": "slash" },
     signal: AbortSignal.any([signal, AbortSignal.timeout(milliseconds)]),
   }).catch((error: unknown) => {
-    throw new Error(`Could not reach ${host}: ${messageOf(error)}`, { cause: error });
+    throw new Error(`Could not reach ${host}, check your network: ${messageOf(error)}`, { cause: error });
   });
   if (response.ok) return response;
   await response.body?.cancel();

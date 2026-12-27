@@ -6,7 +6,7 @@ import { answer, finishUnfinishedRun, joinRun } from "~/agent/run.ts";
 import { followQuestions } from "~/commands/run/follow-questions.ts";
 import { hintThatItGoesOn } from "~/commands/run/stay-hint.ts";
 import { compactingWhenAsked } from "~/commands/compaction/steered-compaction.ts";
-import { isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
+import { isExitLine, isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
 import type { TypeAhead } from "~/console/prompts/keyboard.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { abortOnCtrlC, type Interrupt, pressCtrlC } from "~/support/interrupt.ts";
@@ -15,6 +15,7 @@ import { asTyped, type Ran } from "~/support/user-command.ts";
 import { goneOf, type Opened } from "~/commands/run/opened.ts";
 
 const HELD_HERE = "Ctrl+B waits until your command has ended";
+const NOT_LEFT = "/exit was not sent to the model. Ctrl+C stops the run.";
 
 export type Unfinished = "resume" | "join" | "woken";
 
@@ -39,7 +40,7 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
   const tracked = { ...opened, conversation: recorded.conversation };
   const { conversation, away, isSubmitted } = sending(tracked, terminal, prompt, ran);
   const beside = createBeside(terminal);
-  const steered = compactingWhenAsked(unfinished === "woken" ? keepingOwnLines(terminal) : terminal, conversation);
+  const steered = compactingWhenAsked(keptBack(terminal, unfinished), conversation);
   const waits = options.waitsForJobs ? { canBeSentAway: away !== undefined } : undefined;
   let isAway = false;
   using _away =
@@ -98,13 +99,14 @@ function returnUnsent(terminal: Terminal, prompt: string | undefined, ran: Ran |
   if (!ran && prompt !== undefined) terminal.giveBack(prompt);
 }
 
-function keepingOwnLines(terminal: Terminal): Terminal {
+function keptBack(terminal: Terminal, unfinished: Unfinished | undefined): Terminal {
   return {
     ...terminal,
     openSteering: (send, sendNow) =>
       terminal.openSteering((text, mode) => {
+        if (isExitLine(text)) return terminal.note(NOT_LEFT);
         const line = `/${text}`;
-        if (!isOwnLine(line) || steeredCompaction(text)) return send(text, mode);
+        if (unfinished !== "woken" || !isOwnLine(line) || steeredCompaction(text)) return send(text, mode);
         terminal.giveBack(line);
         terminal.note(`${line} waits at the prompt, it was not sent to the model`);
       }, sendNow),

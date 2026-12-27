@@ -37,6 +37,12 @@ describe("/ machines", () => {
     expect((await ran("machines")).stdout).toBe("No machines saved\n");
   });
 
+  test("removing an unknown machine says where the machines are listed", async () => {
+    expect((await ran("machines", "remove", "nowhere")).stderr).toEndWith(
+      "There is no machine nowhere. See / machines.\n",
+    );
+  });
+
   test("a host with its own port needs no entry in the ssh config", async () => {
     const host = `127.0.0.1:${sshd.port}`;
     expect((await ran("machines", "add", host)).stderr).toContain(`Added ${host}`);

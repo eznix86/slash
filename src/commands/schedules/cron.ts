@@ -3,6 +3,7 @@ import { openChat } from "~/commands/chat/chat.ts";
 import { chooseSchedule, nextShown } from "~/commands/schedules/schedule-picker.ts";
 import { visitSchedule } from "~/commands/schedules/schedule-visit.ts";
 import { folderShown, removeSchedule, savedSchedules } from "~/commands/schedules/saved-schedules.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 
@@ -24,7 +25,7 @@ export async function cronCommand(app: App) {
 
 export async function removeScheduleCommand(app: App, { id }: { id: string }) {
   const found = (await savedSchedules(app)).find((schedule) => schedule.id === id);
-  if (!found) throw new Error(`Unknown schedule: ${id}. See / cron.`);
+  if (!found) throw new Error(`Unknown schedule: ${id}. See ${COMMAND_NAME} cron.`);
   await removeSchedule(app, found);
   app.terminal.note(`Removed: ${found.title}`);
 }

@@ -50,6 +50,13 @@ When one of these is the whole message, the chat runs it. A space after the slas
 | `/compact`                    | [summarize](./compaction) the conversation  |
 | `/compact <instructions>`     | summarize, and say what to keep             |
 | `/help`, `/h`                 | list these                                  |
+| `/exit`, `/quit`              | end the chat, as Esc does                   |
 | `!<command>`                  | [run a command yourself](./your-commands)   |
+
+`exit` and `quit` alone on the line also end the chat. During a run, `/exit` is not sent to the model. Ctrl+C stops the run.
+
+A mistyped word such as `/modles` is not sent. The chat names the command that is near it, and keeps the line so that you can edit it. A second Enter sends it as it is.
+
+A command that works only outside a chat, such as `/providers`, is not sent. The same goes for a line of a script, such as `/tasks stop 1`: type `/tasks` alone instead.
 
 After a switch, the chat shows the first line and the conversation. It does not switch to a session that another run holds or that cannot be opened.

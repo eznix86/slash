@@ -8,6 +8,7 @@ import type { Schedule } from "~/agent/schedules/store.ts";
 import { describeWhen } from "~/agent/schedules/when.ts";
 import type { App } from "~/app.ts";
 import { underHome } from "~/config/home.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { hostAddress } from "~/sessions/host-address.ts";
 import { type PlaceKind, placeKindOf } from "~/sessions/place.ts";
 import { sessionIds } from "~/sessions/session-ids.ts";
@@ -117,7 +118,7 @@ export async function removeSchedule(app: App, { id, title, session }: SavedSche
     if (held) return await removeSaved(session, id, context);
   }
   const socket = hostAddress(session);
-  const busy = `"${title}" is open in another run. Remove it there with /cron.`;
+  const busy = `"${title}" is open in another run. Remove it there with ${COMMAND_NAME} cron.`;
   if (socket === undefined) throw new Error(busy);
   try {
     await askHost(openTaskStore(app.home).socketPath(socket), { kind: "removeSchedule", id }, 5000);
