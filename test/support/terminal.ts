@@ -6,6 +6,7 @@ import { emulateScreen } from "~test/support/screen.ts";
 type Project = Awaited<ReturnType<typeof createProject>>;
 
 const WIDE = { columns: 120, rows: 40 };
+const LONG_RUN_MS = 15_000;
 
 const AS_A_JOB = ["perl", join(import.meta.dir, "as-a-job.pl")];
 
@@ -26,6 +27,11 @@ export function startInTerminal(project: Project, args: string[], env: Record<st
     },
   });
   const child = isJob ? asTheProgram(spawned) : spawned;
+  const longRun = setTimeout(() => {
+    console.error(`Still running: ${args.join(" ")}\n${JSON.stringify(screen.slice(-3000))}`);
+  }, LONG_RUN_MS);
+  longRun.unref();
+  void spawned.exited.then(() => clearTimeout(longRun));
   return {
     child,
     type: (keys: string) => child.terminal!.write(keys),
