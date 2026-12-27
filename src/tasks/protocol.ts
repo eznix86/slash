@@ -10,9 +10,14 @@ import { isRecord, isOptionalText, isText } from "~/support/guards.ts";
 import { isStarter, type Starter } from "~/tasks/record.ts";
 import { connectMessages, type Connection, Refused, within } from "~/support/socket-messages.ts";
 
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
-const STILL_UNDERSTOOD_VERSIONS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const STILL_UNDERSTOOD_VERSIONS = [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+
+export const SERVED_TO_OLDER = {
+  versions: [11],
+  serves: ({ kind }: Request) => ["ping", "partial", "stop", "output", "stopJob"].includes(kind),
+};
 
 export type Measures = "process" | "turns";
 
@@ -25,7 +30,9 @@ export type Start = {
   person: boolean;
 };
 
-export type Open = { kind: "open"; model: ModelChoice; announce: boolean };
+export type Open = { kind: "open"; model: ModelChoice; announce: boolean; asJob?: boolean };
+
+export type WorksIn = "copy" | "folder";
 
 export type BecomeTask = {
   kind: "background";
@@ -48,6 +55,7 @@ export type Request =
   | { kind: "removeSchedule"; id: string }
   | { kind: "attach" }
   | { kind: "detach" }
+  | { kind: "abandon" }
   | { kind: "call"; call: Call }
   | { kind: "watch"; watch: number; of?: number }
   | { kind: "unwatch"; watch: number };
@@ -62,7 +70,7 @@ export type Thinking = {
 
 export type Answers = {
   open: { hasUnfinishedRun: boolean; thinking: Thinking };
-  background: { task: number };
+  background: { task: number; title?: string; notifies?: boolean; worksIn?: WorksIn };
   close: Nothing;
   ping: { state?: "running" | "waiting"; asking?: boolean; jobs?: JobInfo[]; schedules?: ScheduleInfo[] };
   partial: { answer?: string };
@@ -71,6 +79,7 @@ export type Answers = {
   stopJob: Nothing;
   removeSchedule: Nothing;
   detach: Nothing;
+  abandon: Nothing;
 };
 
 export type Draft = { text: string; isRunning: boolean };
@@ -87,6 +96,8 @@ export type ScreenUpdate =
       compacted?: CompactionOutcome;
     }
   | { kind: "intro"; text: string }
+  | { kind: "delivered"; text: string }
+  | { kind: "preparing"; text: string }
   | { kind: "warning"; text: string };
 
 const isThinking = (value: unknown): value is Thinking =>
@@ -99,7 +110,12 @@ const isThinking = (value: unknown): value is Thinking =>
 const ANSWERS = {
   open: (value: unknown): value is Answers["open"] =>
     isRecord(value) && typeof value.hasUnfinishedRun === "boolean" && isThinking(value.thinking),
-  background: (value: unknown): value is Answers["background"] => isRecord(value) && typeof value.task === "number",
+  background: (value: unknown): value is Answers["background"] =>
+    isRecord(value) &&
+    typeof value.task === "number" &&
+    isOptionalText(value.title) &&
+    (value.notifies === undefined || typeof value.notifies === "boolean") &&
+    (value.worksIn === undefined || value.worksIn === "copy" || value.worksIn === "folder"),
   close: isRecord,
   ping: (value: unknown): value is Answers["ping"] =>
     isRecord(value) &&
@@ -114,13 +130,14 @@ const ANSWERS = {
   stopJob: isRecord,
   removeSchedule: isRecord,
   detach: isRecord,
+  abandon: isRecord,
 } satisfies { [Kind in keyof Answers]: (value: unknown) => value is Answers[Kind] };
 
 type Read<Kind extends Request["kind"]> = (
   body: Record<string, unknown>,
 ) => Extract<Request, { kind: Kind }> | undefined;
 
-type Bare = "close" | "ping" | "partial" | "stop" | "attach" | "detach";
+type Bare = "close" | "ping" | "partial" | "stop" | "attach" | "detach" | "abandon";
 
 const bare =
   <Kind extends Bare>(kind: Kind) =>
@@ -157,9 +174,11 @@ const REQUESTS = {
     if (measures !== "process" && measures !== "turns") return undefined;
     return { kind: "start", place, session: pick, offersWaysOut, measures, person };
   },
-  open({ model, announce }) {
+  open({ model, announce, asJob }) {
     const chosen = readModel(model);
-    return chosen && typeof announce === "boolean" ? { kind: "open", model: chosen, announce } : undefined;
+    if (!chosen || typeof announce !== "boolean") return undefined;
+    if (asJob !== undefined && typeof asJob !== "boolean") return undefined;
+    return { kind: "open", model: chosen, announce, asJob };
   },
   background({ draft, pending, title, startedBy }) {
     if (!isText(draft) || !isOptionalText(pending) || !isOptionalText(title)) return undefined;
@@ -175,6 +194,7 @@ const REQUESTS = {
   attach: bare("attach"),
   removeSchedule: ({ id }) => (isText(id) ? { kind: "removeSchedule", id } : undefined),
   detach: bare("detach"),
+  abandon: bare("abandon"),
   call(body) {
     const call = readCall(body.call);
     return call && { kind: "call", call };
@@ -199,6 +219,8 @@ export function readScreenUpdate(body: unknown): ScreenUpdate | undefined {
   switch (kind) {
     case "warning":
     case "intro":
+    case "delivered":
+    case "preparing":
       return isText(text) ? { kind, text } : undefined;
     case "claimed": {
       const { session, becomesCurrent } = body;

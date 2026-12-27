@@ -3,6 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Word } from "~/agent/risk/shell.ts";
+import { isRegeneratedName } from "~/support/regenerated.ts";
 
 export type Target =
   { kind: "path"; path: string; written: string; word: Word } | { kind: "scratch" } | { kind: "unknown"; word: Word };
@@ -16,32 +17,6 @@ const MOST_ASKED = 1000;
 const LINKS_FOLLOWED = 20;
 const REPOSITORY_DEPTH = 3;
 
-const REGENERATED = new Set([
-  "node_modules",
-  "dist",
-  "build",
-  "out",
-  "target",
-  "coverage",
-  "tmp",
-  "__pycache__",
-  ".venv",
-  "venv",
-  ".tox",
-  ".cache",
-  ".parcel-cache",
-  ".svelte-kit",
-  ".next",
-  ".nuxt",
-  ".turbo",
-  ".pytest_cache",
-  ".mypy_cache",
-  ".ruff_cache",
-  ".DS_Store",
-  "test-results",
-  "playwright-report",
-]);
-
 const LOCK_FILES = new Set([
   "package-lock.json",
   "npm-shrinkwrap.json",
@@ -50,8 +25,6 @@ const LOCK_FILES = new Set([
   "bun.lock",
   "bun.lockb",
 ]);
-
-export const isRegeneratedName = (name: string) => REGENERATED.has(name) || name.endsWith(".tsbuildinfo");
 
 const isRelockable = (path: string) =>
   LOCK_FILES.has(basename(path)) && existsSync(join(dirname(path), "node_modules"));

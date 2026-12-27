@@ -2,6 +2,7 @@ import type { Link } from "~/agent/remote-conversation.ts";
 import { Departed } from "~/support/interrupt.ts";
 import { type Connection, Ended, Refused, within } from "~/support/socket-messages.ts";
 import {
+  type Answers,
   askOver,
   type BecomeTask,
   type Open,
@@ -17,6 +18,7 @@ const NOT_IN_TIME = "No answer in time";
 
 export type JoinOptions = {
   intro: (line: string) => void;
+  delivered?: (line: string) => void;
   warn: (warning: string) => void;
   lost: () => Error;
 };
@@ -29,7 +31,7 @@ type Joined<Kind extends Start["kind"] | "attach"> = Extract<
 export async function joinHost<Request extends Start | { kind: "attach" }>(
   connection: Connection,
   request: Request,
-  { intro, warn, lost }: JoinOptions,
+  { intro, delivered = intro, warn, lost }: JoinOptions,
 ) {
   const joined = Promise.withResolvers<Joined<Request["kind"]>>();
   const gone = new AbortController();
@@ -68,7 +70,11 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
     const update = readScreenUpdate(body);
     if (update?.kind === "warning") warn(update.text);
     else if (update?.kind === "intro") intro(update.text);
-    else if (update) joined.resolve(update as Joined<Request["kind"]>);
+    else if (update?.kind === "delivered") delivered(update.text);
+    else if (update?.kind === "preparing") {
+      clearTimeout(late);
+      intro(update.text);
+    } else if (update) joined.resolve(update as Joined<Request["kind"]>);
   });
   function ended() {
     if (!leaving && !gone.signal.aborted) gone.abort(lost());
@@ -97,13 +103,14 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
       gone: gone.signal,
       leave,
       depart,
+      abandon: () => void connection.ask({ kind: "abandon" }).catch(() => {}),
       open: (opening: Omit<Open, "kind">) => through(() => askOver<"open">(connection, { kind: "open", ...opening })),
       close: () => through(() => askOver<"close">(connection, { kind: "close" })),
-      background(leavingWith: Omit<BecomeTask, "kind">, line: (task: number) => string) {
+      background(leavingWith: Omit<BecomeTask, "kind">, line: (task: Answers["background"]) => string) {
         const asked = askOver<"background">(connection, { kind: "background", ...leavingWith });
-        const departed = asked.then(({ task }) => {
-          depart(new Departed(line(task)));
-          return task;
+        const departed = asked.then((became) => {
+          depart(new Departed(line(became)));
+          return became;
         });
         departing = departed.then(
           () => {},

@@ -13,8 +13,7 @@ afterEach(() => project.remove());
 test("ctrl+c while a chat resumes puts the given message back at the next prompt", async () => {
   const killed = startInTerminal(project, ["count"], { FAUX_SCRIPT: "slow" });
   await killed.shows("token20 ");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const run = startInTerminal(project, ["-i", "fix the tests"], { FAUX_SCRIPT: "chat" });
   await run.shows("Retrying");

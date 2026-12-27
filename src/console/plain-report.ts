@@ -9,6 +9,7 @@ import { flatten, oneLine } from "~/console/rendering/one-line.ts";
 import type { Report } from "~/console/report.ts";
 import {
   MACHINE_TOOLS,
+  MODELS_TOOL,
   NAME_SESSION_TOOL,
   onMachine,
   REMEMBER_TOOL,
@@ -36,7 +37,7 @@ export function plainReport(write: (text: string) => void): Report {
         return;
       }
       if (call.name === AGENT_TOOL) return agentLine(call, line);
-      if ([REMEMBER_TOOL, TERMINAL_TOOL, NAME_SESSION_TOOL, ...MACHINE_TOOLS].includes(call.name))
+      if ([REMEMBER_TOOL, TERMINAL_TOOL, NAME_SESSION_TOOL, MODELS_TOOL, ...MACHINE_TOOLS].includes(call.name))
         return doneLine(call, line);
       if (call.name === USER_COMMAND) return userCommandLines(call, line);
       const { on, target } = onMachine(call.name, call.args, mainArgument(call.args));
@@ -63,7 +64,7 @@ function userCommandLines(call: ToolCall, line: (text: string) => void) {
 function doneLine(call: ToolCall, line: (text: string) => void) {
   const { verbs, target } = wordsOf(call);
   const what = oneLine(clean(target));
-  if (call.state === "done") line(`${verbs[1]} ${what}`);
+  if (call.state === "done") line(`${verbs[1]} ${what}`.trimEnd());
   if (call.state === "failed") line(`Couldn't ${verbs[2]} ${what} · ${oneLine(clean(call.reason ?? ""))}`);
   if (call.state === "stopped") line(`Stopped ${what}`);
 }

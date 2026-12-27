@@ -166,8 +166,7 @@ test("/compact during a resumed run that fails leaves the chat at its prompt", a
   await killed.shows(ASKS);
   killed.type("work\r");
   await killed.shows("Thinking");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   await Bun.write(join(project.folder, "broken"), "");
   const run = startInTerminal(project, ["-i"]);

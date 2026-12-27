@@ -21,6 +21,12 @@ export function pressCtrlC(pid: number) {
   process.kill(pid, "SIGINT");
 }
 
+let runs = 0;
+
+export function interruptRun() {
+  if (runs > 0) pressCtrlC(process.pid);
+}
+
 export function abortOnCtrlC(abort: () => Promise<unknown>) {
   let aborting: Promise<unknown> | undefined;
   const onSignal = () => {
@@ -28,6 +34,7 @@ export function abortOnCtrlC(abort: () => Promise<unknown>) {
     aborting.catch(() => {});
   };
   process.once("SIGINT", onSignal);
+  runs++;
   async function abortIfRequested() {
     if (!aborting) return false;
     await abort();
@@ -47,6 +54,7 @@ export function abortOnCtrlC(abort: () => Promise<unknown>) {
       if (await abortIfRequested()) throw new Interrupted();
     },
     async [Symbol.asyncDispose]() {
+      runs--;
       while (undelivered) await undelivered;
       process.removeListener("SIGINT", onSignal);
       await aborting?.catch(() => {});

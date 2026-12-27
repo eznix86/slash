@@ -21,6 +21,7 @@ import type { Place } from "~/sessions/place.ts";
 import { sessionNameFile } from "~/sessions/session-name.ts";
 import { openTodoList } from "~/todos/store.ts";
 import { memoryFor } from "~/commands/stored/memory.ts";
+import { isCopyFolder, type JobPlan, projectFolderOf } from "~/jobs/plan.ts";
 import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { PlaceClaim } from "~/commands/run/place-claim.ts";
 
@@ -29,13 +30,14 @@ type Preparation = {
   announce: boolean;
   person: boolean;
   isToldByTheEnd?: (run: ScheduleRun) => boolean;
+  job?: JobPlan;
 };
 
 export async function prepareAgent(
   app: App,
   claim: PlaceClaim,
   model: ModelChoice,
-  { session, announce, person, isToldByTheEnd }: Preparation,
+  { session, announce, person, isToldByTheEnd, job }: Preparation,
 ) {
   const { terminal } = app;
   const { place } = claim;
@@ -50,7 +52,9 @@ export async function prepareAgent(
     const agent = await openAgent(
       {
         session: claim.session.path,
-        cwd: place.cwd,
+        cwd: job?.kind === "copy" ? job.work : place.cwd,
+        job: job && jobSettingOf(job),
+        isLeftCopy: (folder) => isCopyFolder(app.home.directory, folder),
         todos: openTodoList(place.sessions),
         memory: memoryFor(place, app.home),
         sessionName: sessionNameFile(claim.session.path),
@@ -61,6 +65,7 @@ export async function prepareAgent(
         homeInstructions: app.home.instructionsFile,
         warn: terminal.warn,
         requestedModel: requestedModels(app),
+        modelList: { catalog: app.catalog, subagentModel: () => app.settings.savedModelOf("subagent-model") },
         subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
         scheduleRan(run) {
           if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));
@@ -68,7 +73,11 @@ export async function prepareAgent(
         clock: app.clock,
         machines,
         machineStore: openMachineStore(app.home),
-        tasks: agentTasks(app, { session: claim.session.path, place: place.kind }),
+        tasks: agentTasks(app, {
+          session: claim.session.path,
+          place: place.kind,
+          projectFolder: job?.kind === "copy" ? (folder) => projectFolderOf(job, folder) : undefined,
+        }),
         guard: guardOf(app, person),
         compaction: compactionSettingsOf(app),
         longCache: session.kind !== "aside",
@@ -84,6 +93,9 @@ export async function prepareAgent(
   };
   return { thinking, open };
 }
+
+const jobSettingOf = (plan: JobPlan) =>
+  plan.kind === "copy" ? { kind: plan.kind, original: plan.inOriginal, work: plan.work } : { kind: plan.kind };
 
 const guardOf = ({ settings }: App, person: boolean) => ({
   person,

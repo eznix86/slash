@@ -1,12 +1,16 @@
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import { findModel } from "~/agent/model-for-run.ts";
+import { closeModels } from "~/agent/model-search.ts";
 import { COMMAND_NAME, spelled } from "~/config/name.ts";
 import { type ModelChoice, modelKey, type Settings } from "~/config/settings.ts";
 import type { Catalog } from "~/models/catalog.ts";
 import { thinkingFor } from "~/models/thinking.ts";
+import { MODELS_TOOL } from "~/console/components/tool-words.ts";
 import { messageOf } from "~/support/message-of.ts";
 
 export type RequestedModel = { model: ModelChoice; thinking: ModelThinkingLevel | null };
+
+const MOST_NAMED = 10;
 
 export type ModelRequest = (name: string) => Promise<RequestedModel>;
 
@@ -18,8 +22,12 @@ export function requestedModels({ catalog, settings }: { catalog: Catalog; setti
     try {
       return await findModel(catalog, name, (await settings.savedModel())?.provider);
     } catch (error) {
-      const keys = available.map((model) => `${model.provider}/${model.id}`).join(", ");
-      throw new Error(`${messageOf(error)} Connected models: ${keys}`, { cause: error });
+      const reason = messageOf(error).replace(/\.?$/, ".");
+      const near = closeModels(available, name, MOST_NAMED)
+        .map((model) => `${model.provider}/${model.id}`)
+        .filter((key) => !reason.includes(key));
+      const like = near.length > 0 ? ` Connected models like it: ${near.join(", ")}.` : "";
+      throw new Error(`${reason}${like} Search with ${MODELS_TOOL}.`, { cause: error });
     }
   }
 

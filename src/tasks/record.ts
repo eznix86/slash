@@ -1,4 +1,5 @@
-import { isRecord } from "~/support/guards.ts";
+import { type Delivery, isDelivery } from "~/jobs/delivery.ts";
+import { isOptionalText, isRecord } from "~/support/guards.ts";
 
 export type Outcome = { kind: "finished" } | { kind: "failed"; reason: string } | { kind: "stopped" };
 
@@ -14,9 +15,13 @@ export type TaskDetails = {
   socket: string;
   fromForeground?: boolean;
   startedBy?: Starter;
+  copy?: string;
 };
 
-export type TaskRecord = TaskDetails & { id: number; announces?: boolean; end?: TaskEnd };
+export type TaskRecord = TaskDetails & { id: number; announces?: boolean; end?: TaskEnd; delivery?: Delivery };
+
+export const mayHoldChanges = ({ copy, delivery, end }: TaskRecord) =>
+  copy !== undefined && (delivery?.copy !== undefined || end === undefined);
 
 const SOCKET_NAME = /^[0-9a-f-]+\.sock$/;
 const LONGEST_TITLE = 200;
@@ -37,7 +42,9 @@ export function isTaskRecord(value: unknown): value is TaskRecord {
     typeof value.socket === "string" &&
     SOCKET_NAME.test(value.socket) &&
     (value.startedBy === undefined || isStarter(value.startedBy)) &&
-    (value.end === undefined || isEnd(value.end))
+    (value.end === undefined || isEnd(value.end)) &&
+    isOptionalText(value.copy) &&
+    (value.delivery === undefined || isDelivery(value.delivery))
   );
 }
 

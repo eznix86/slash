@@ -2,14 +2,20 @@ import { rmSync } from "node:fs";
 import { performCall } from "~/agent/conversation-calls.ts";
 import { partialAnswer } from "~/agent/partial-answer.ts";
 import type { AppOptions } from "~/app.ts";
+import type { Doing } from "~/commands/host/host-job.ts";
 import { createHostLife } from "~/commands/host/host-life.ts";
 import { createHostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
 import { Ended, type Peer, serveMessages, within } from "~/support/socket-messages.ts";
-import { PROTOCOL_VERSION, readRequest, type Request } from "~/tasks/protocol.ts";
+import { type BecomeTask, PROTOCOL_VERSION, readRequest, type Request, SERVED_TO_OLDER } from "~/tasks/protocol.ts";
 import { holdSocket } from "~/tasks/store.ts";
 
 const START_WAIT_MS = 10_000;
+
+const BUSY_WITH = {
+  preparing: "preparing its copy of the project",
+  delivering: "delivering its changes",
+} satisfies Record<Doing, string>;
 
 const REFUSED_WHILE_ENDING: readonly Request["kind"][] = [
   "open",
@@ -25,18 +31,37 @@ export async function agentHost(options: AppOptions, socket: string) {
   const life = createHostLife();
   const finished = Promise.withResolvers<void>();
   const stop = () => life.end("stopped");
-  const screen = createHostScreen(() => {
-    if (run.task() === undefined) return life.end("abandoned");
-    run.stopWatches();
-    run.sayAsking();
-    run.compactWhileWaiting();
-    endWhenLeft();
+  const screen = createHostScreen((isSendingAway) => {
+    if (life.isEnding()) return;
+    if (run.task() !== undefined) return lookAfter();
+    if (isSendingAway) return;
+    if (!run.isBusy()) return life.end("abandoned");
+    sendAway({ kind: "background", draft: "" }).then(lookAfter, () => life.end("abandoned"));
   });
-  const run = createHostRun({ options, screen, socket, onIdle: () => endWhenLeft() });
+  const run = createHostRun({
+    options,
+    screen,
+    socket,
+    onIdle: () => endWhenLeft(),
+    onBroken: () => life.end("left"),
+  });
 
   function endWhenLeft() {
     const isIdle = !run.isBusy() && !run.isScheduled();
     if (run.task() !== undefined && !screen.isTaken() && isIdle) life.end("left");
+  }
+
+  function lookAfter() {
+    run.stopWatches();
+    run.sayAsking();
+    run.compactWhileWaiting();
+    endWhenLeft();
+  }
+
+  async function sendAway(request: BecomeTask) {
+    const task = await run.background(request);
+    process.on("SIGTERM", stop);
+    return task;
   }
 
   function held(peer: Peer) {
@@ -68,11 +93,20 @@ export async function agentHost(options: AppOptions, socket: string) {
         await held(peer).close();
         return {};
       case "background": {
-        const starting = held(peer);
+        held(peer);
         screen.leaving();
-        const task = await starting.background(request);
-        process.on("SIGTERM", stop);
-        return { task };
+        try {
+          const became = await sendAway(request);
+          if (!screen.isTaken()) lookAfter();
+          return { ...became, title: run.title(became.task), notifies: await run.notifies() };
+        } catch (error) {
+          screen.stayed();
+          if (!screen.isTaken()) {
+            if (run.task() === undefined) life.end("abandoned");
+            else lookAfter();
+          }
+          throw error;
+        }
       }
       case "ping":
         if (run.task() === undefined) return {};
@@ -97,7 +131,17 @@ export async function agentHost(options: AppOptions, socket: string) {
       case "attach": {
         const task = run.task();
         if (task === undefined) throw new Error("This task has not started yet");
-        if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        const refuseIfTaken = () => {
+          if (screen.isTaken()) throw new Error(`Task ${task} is open on another screen`);
+        };
+        refuseIfTaken();
+        const doing = run.doing();
+        if (doing) {
+          await update({ kind: "preparing", text: `Task ${task} is ${BUSY_WITH[doing]}` });
+          await run.ready();
+          if (life.isEnding()) throw new Ended(`Task ${task} has ended`);
+          refuseIfTaken();
+        }
         await screen.take(peer, update, run.opening());
         return {};
       }
@@ -108,6 +152,9 @@ export async function agentHost(options: AppOptions, socket: string) {
           await finished.promise;
         }
         screen.release(peer);
+        return {};
+      case "abandon":
+        if (screen.holds(peer) && run.task() === undefined) life.end("abandoned");
         return {};
       case "call":
         return performCall(held(peer).conversation(), request.call);
@@ -122,7 +169,13 @@ export async function agentHost(options: AppOptions, socket: string) {
     }
   }
 
-  const server = serveMessages({ path: socket, version: PROTOCOL_VERSION, read: readRequest, handle: answer });
+  const server = serveMessages({
+    path: socket,
+    version: PROTOCOL_VERSION,
+    older: SERVED_TO_OLDER,
+    read: readRequest,
+    handle: answer,
+  });
   within(START_WAIT_MS, life.asked).catch(() => life.end("abandoned"));
   const ending = await life.over;
   if (ending === "abandoned") exitNow(socket);

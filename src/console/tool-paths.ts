@@ -1,8 +1,22 @@
 import type { AgentProgress } from "~/console/components/agent-progress.ts";
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ToolCall } from "~/console/components/tool-group.ts";
+import { isWithin } from "~/jobs/plan.ts";
+
+const projectsOfCopies = new Map<string, string>();
+
+export function showCopyAsProject(copy: string, project: string) {
+  projectsOfCopies.set(copy, project);
+}
+
+function inProject(path: string) {
+  for (const [copy, project] of projectsOfCopies) {
+    if (isWithin(path, copy)) return join(project, relative(copy, path));
+  }
+  return path;
+}
 
 export function withShortPath(call: ToolCall): ToolCall {
   const { path, machine } = call.args;
@@ -11,8 +25,9 @@ export function withShortPath(call: ToolCall): ToolCall {
     : call;
 }
 
-export function shortPath(path: string) {
-  if (!isAbsolute(path) || path.split(sep).includes("..")) return path;
+export function shortPath(written: string) {
+  if (!isAbsolute(written) || written.split(sep).includes("..")) return written;
+  const path = inProject(written);
   const inFolder = below(process.cwd(), path);
   if (inFolder !== undefined) return inFolder || ".";
   const inHome = below(homedir(), path);

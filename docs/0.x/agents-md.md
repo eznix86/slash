@@ -9,7 +9,7 @@ Run `bun test` before you say a change is done.
 
 ## The starter file
 
-The [install script](./installation#install-script) writes a short `~/.slash/AGENTS.md` when you have none. It asks the agent for short answers, to ask when a request is unclear, to read a file before it changes it, to change only what the task needs, to run the checks, and to commit and push only when you ask. It goes with every request, so edit it to fit you. The script never changes a file that is there.
+The [install script](./installation#install-script) writes a `~/.slash/AGENTS.md` when you have none. It asks the agent to do the whole task on its own, to check its work, to answer in short sentences, and to commit and push only when you ask. It also has rules for comments, tests, TypeScript, git, releases, servers, investigations and subagents. It ends with open questions, such as which small model reads web pages. The agent asks one when a task needs it, writes your answer into the file as a rule, and removes the question. After the last one the section is gone. In a chat the agent asks when a request is unclear. In a background job it decides, and asks only when a wrong choice is costly. The file goes with every request, about 3,200 tokens, so edit it to fit you. The script never changes a file that is there.
 
 ## Which files are read
 

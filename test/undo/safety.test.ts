@@ -218,7 +218,7 @@ test("a last run with nothing to put back does not hide the run before", async (
 
 const manyMore = () => sh("touch one two three four");
 
-test("a store that is wiped takes the history with it", async () => {
+test("a folder that grows too big keeps the history it has", async () => {
   await put("a.txt", "0");
   await run(() => put("a.txt", "1"));
   await mkdirParent();
@@ -226,7 +226,7 @@ test("a store that is wiped takes the history with it", async () => {
   await run(() => {}, { limits: { files: 3, milliseconds: 2500 } });
 
   const record = await history();
-  expect([record.coverage.kind, record.runs.length]).toEqual(["tooBig", 0]);
+  expect([record.coverage.kind, record.runs.length]).toEqual(["whole", 2]);
 });
 
 async function mkdirParent() {
@@ -239,9 +239,9 @@ test("the limits hold for every snapshot", async () => {
   const limits = { files: 3, milliseconds: 2500 };
   await run(() => put("a.txt", "1"), { limits });
   manyMore();
-  await run(() => {}, { limits });
+  await run(() => put("a.txt", "2"), { limits });
 
-  expect((await history()).coverage.kind).toBe("tooBig");
+  expect((await history()).runs.map((each) => each.reach)).toEqual(["usual", "partial"]);
 });
 
 test("the history is written under the lock, also after a failure", async () => {

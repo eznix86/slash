@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import type { Change } from "~/undo/changes.ts";
 import { blobOf, readState } from "~/undo/file-state.ts";
 
-export type Doubt = "besideRun" | "cutOff" | "mayBeOlder" | "onlyCopy";
+export type Doubt = "besideRun" | "cutOff" | "mayBeOlder" | "onlyCopy" | "editedBetween";
 
 export type Strangers = { paths: string[]; blobs: string[]; inodes: number[] };
 

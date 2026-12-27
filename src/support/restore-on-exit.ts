@@ -1,33 +1,61 @@
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGQUIT", "SIGHUP"] as const;
+const CLOSED_TERMINAL = "SIGHUP";
 const pending = new Set<() => void>();
+const lastWords = new Set<() => void>();
 
 export function restoreOnExit(restore: () => void): Disposable {
-  if (pending.size === 0) listen();
+  listenWhileNeeded();
   pending.add(restore);
   return {
     [Symbol.dispose]() {
       if (!pending.delete(restore)) return;
       restore();
-      if (pending.size === 0) stopListening();
+      stopListeningWhenDone();
     },
   };
+}
+
+export function sayBeforeKilled(say: () => void): Disposable {
+  listenWhileNeeded();
+  lastWords.add(say);
+  return {
+    [Symbol.dispose]() {
+      if (lastWords.delete(say)) stopListeningWhenDone();
+    },
+  };
+}
+
+const isNeeded = () => pending.size + lastWords.size > 0;
+
+function listenWhileNeeded() {
+  if (!isNeeded()) listen();
+}
+
+function stopListeningWhenDone() {
+  if (!isNeeded()) stopListening();
 }
 
 function restoreAll() {
   const restores = [...pending].reverse();
   pending.clear();
-  for (const restore of restores) {
+  attempt(restores);
+  stopListeningWhenDone();
+}
+
+function attempt(actions: Iterable<() => void>) {
+  for (const action of actions) {
     try {
-      restore();
+      action();
     } catch {
       continue;
     }
   }
-  stopListening();
 }
 
 function dieRestored(signal: NodeJS.Signals) {
   if (process.listenerCount(signal) > 1) return;
+  if (signal !== CLOSED_TERMINAL) attempt(lastWords);
+  lastWords.clear();
   restoreAll();
   process.kill(process.pid, signal);
 }

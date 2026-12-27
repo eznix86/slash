@@ -76,7 +76,7 @@ test("steering and queued messages work, then the task waits for you until Esc",
 test("Ctrl+B says that the task goes on and leaves it running", async () => {
   const { project, run } = await opened("held");
   run.type(CTRL_B);
-  await run.shows("Task 1 goes on · / tasks");
+  await run.shows("Task 1 works in the background: go · / tasks to look");
   await exited(run);
   await goesOnToTheEnd(project);
 });

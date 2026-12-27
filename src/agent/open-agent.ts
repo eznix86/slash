@@ -28,6 +28,7 @@ import { machineManagement } from "~/agent/machines/managing.ts";
 import { machineInstructions, machineTools } from "~/agent/machines/tools.ts";
 import { keptMemoryNote } from "~/agent/memory-note.ts";
 import { memoryTools } from "~/agent/memory-tool.ts";
+import { type ModelList, modelTools } from "~/agent/model-tool.ts";
 import { nameTools, type SessionName } from "~/agent/name-tool.ts";
 import { watchRequests } from "~/agent/model-requests.ts";
 import { createAsking, type Guard } from "~/agent/questions/asking.ts";
@@ -39,7 +40,8 @@ import { type TaskControls, taskTools } from "~/agent/tasks/tool.ts";
 import { createTerminals } from "~/agent/terminals/terminals.ts";
 import { terminalTools } from "~/agent/terminals/tool.ts";
 import { todoTools } from "~/agent/todo-tool.ts";
-import { keepForUndo } from "~/agent/undo-keeping.ts";
+import { jobExtension, type JobSetting } from "~/agent/job-section.ts";
+import { keepForUndo, noUndo } from "~/agent/undo-keeping.ts";
 import { type Network, systemNetwork } from "~/agent/web/network.ts";
 import { webTools } from "~/agent/web/tools.ts";
 import type { TodoStore } from "~/todos/store.ts";
@@ -100,6 +102,7 @@ export type AgentOptions = {
   memory?: Memory;
   sessionName?: SessionName;
   requestedModel?: ModelRequest;
+  modelList?: ModelList;
   subagentModel?: SubagentDefault;
   scheduleRan?: (run: ScheduleRun) => void;
   clock: Clock;
@@ -109,6 +112,8 @@ export type AgentOptions = {
   machineStore?: MachineStore;
   guard?: Guard;
   longCache?: boolean;
+  job?: JobSetting;
+  isLeftCopy?: (folder: string) => boolean;
   compaction?: { at: () => Promise<number | undefined>; idleAbove: () => Promise<number | "off"> };
 };
 
@@ -126,17 +131,20 @@ export async function openAgent(options: AgentOptions, context: Context) {
   const registry = createRegistry();
   const instructions = instructionFiles({ homeFile: homeInstructions, warn });
   const envs = executionEnvs(cwd);
-  const undo = keepForUndo({
-    session,
-    folder: cwd,
-    isGlobal: followsCwd,
-    warn,
-    env: envs.at,
-    root: () => root,
-    jobs: () => jobs,
-  });
+  const undo =
+    options.job?.kind === "copy"
+      ? noUndo()
+      : keepForUndo({
+          session,
+          folder: cwd,
+          isGlobal: followsCwd,
+          warn,
+          env: envs.at,
+          root: () => root,
+          jobs: () => jobs,
+        });
   const memory = options.memory && (await keptMemoryNote(options.memory, warn));
-  const shared = workspace(instructions, cwd, memory, [undo.hook]);
+  const shared = workspace(instructions, cwd, memory, undo.hooks);
   const machines = options.machines ?? machinesFrom([]);
   const guard = options.guard ?? UNGUARDED;
   const asking = createAsking({
@@ -185,7 +193,9 @@ export async function openAgent(options: AgentOptions, context: Context) {
   });
   const terminals = createTerminals({ harness: () => harness, root: () => root, changed: jobs.changed, warn });
   const web = webTools({ network: options.network ?? systemNetwork, clock });
+  const lookup = options.modelList && modelTools(options.modelList);
   const { offered, ownToSubagents } = subagents({
+    lookup,
     web,
     guards: asking.everywhere,
     workspace: shared,
@@ -212,6 +222,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     reach,
   ];
   if (tasks) toolSets.push(tasks);
+  if (lookup) toolSets.push(lookup);
   if (options.machineStore) {
     const isOffered = machines.saved.length > 0;
     const { desk } = asking;
@@ -220,6 +231,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   }
   if (options.memory) toolSets.push(memoryTools(options.memory));
   if (options.sessionName) toolSets.push(nameTools(options.sessionName));
+  if (options.job) toolSets.push(jobExtension(options.job));
   const extensions = [...toolSets, ...asking.everywhere, shared];
   for (const extension of new Set([...extensions, ...ownToSubagents])) registry.install(extension);
 
@@ -267,12 +279,12 @@ export async function openAgent(options: AgentOptions, context: Context) {
   try {
     root = await harness.root(context, { agent: { model, cwd } });
     const owner = (await root.agent(context)).cwd;
-    if (!followsCwd && owner !== cwd) {
+    if (!followsCwd && owner !== cwd && !(owner && options.isLeftCopy?.(owner))) {
       throw new Error(
         `The session ${session} belongs to ${owner}, not ${cwd}. Start one here with ${COMMAND_NAME} --new.`,
       );
     }
-    await root.configure({ model, thinkingLevel, ...(followsCwd ? { cwd } : {}) }, context);
+    await root.configure({ model, thinkingLevel, cwd }, context);
     usersSession = await harness.commit(async (tx) => (await tx.doc(ProviderDoc, root.id)).sessionId, context);
     await jobs.follow(context);
     await asking.follow(context);

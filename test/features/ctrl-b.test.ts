@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { join } from "node:path";
 import { lastExchangeOf } from "~/sessions/session-summary.ts";
 import { isAlive } from "~test/support/background.ts";
 import { appears, commandPid, CTRL_B, ESCAPE, faultyCli, start } from "~test/support/hosted.ts";
@@ -7,7 +8,7 @@ import { openLine } from "~test/support/steering-run.ts";
 
 setDefaultTimeout(20_000);
 const newProject = useProjects();
-const GOES_ON = "Task 1 goes on in the background · / tasks";
+const GOES_ON = "Task 1 works in the background: go · / tasks to look";
 
 test("Ctrl+B leaves the shell command running, and its output is there when the task is opened", async () => {
   const project = await newProject();
@@ -76,7 +77,7 @@ test("a prompt that was just sent in an opened task is not lost by Ctrl+B", asyn
   opened.type("more\r");
   await appears(project, "held-mark");
   opened.type(CTRL_B);
-  await opened.shows("Task 1 goes on · / tasks");
+  await opened.shows("Task 1 works in the background: go · / tasks to look");
   expect(await ended(project)).toMatchObject({ kind: "finished" });
   await release(project, "free-mark");
   await hostsOver(project);
@@ -94,4 +95,15 @@ test("Ctrl+B says that it is not possible when no background process starts", as
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("% CPU");
   expect(hostPids(project)).toEqual([]);
+});
+
+test("with notifications on, the line after Ctrl+B says that a notification comes", async () => {
+  const project = await newProject();
+  const run = start(project, "survivor", ["go"], { ALERT_FILE: join(project.root, "alerts") });
+  await commandPid(project);
+  run.type(CTRL_B);
+  await run.shows(GOES_ON);
+  await run.shows("you get a notification when it is done");
+  await release(project);
+  await ended(project);
 });

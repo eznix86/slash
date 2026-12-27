@@ -7,16 +7,16 @@ type Opening = Extract<ScreenUpdate, { kind: "claimed" }> | Omit<Extract<ScreenU
 
 type Send = (update: ScreenUpdate) => Promise<void>;
 
-export function createHostScreen(onLeave: () => void) {
+export function createHostScreen(onLeave: (isExpected: boolean) => void) {
   const warnings: string[] = [];
   let attached: { peer: Peer; send: Send; released: PromiseWithResolvers<void>; isLeaving: boolean } | undefined;
 
   function release(peer = attached?.peer) {
     if (!attached || attached.peer !== peer) return;
-    const { released } = attached;
+    const { released, isLeaving } = attached;
     attached = undefined;
     released.resolve();
-    onLeave();
+    onLeave(isLeaving);
   }
 
   return {
@@ -25,6 +25,9 @@ export function createHostScreen(onLeave: () => void) {
     isWatched: () => attached !== undefined && !attached.isLeaving,
     leaving() {
       if (attached) attached.isLeaving = true;
+    },
+    stayed() {
+      if (attached) attached.isLeaving = false;
     },
     holds: (peer: Peer) => attached?.peer === peer,
     tell: (update: ScreenUpdate) => void attached?.send(update),

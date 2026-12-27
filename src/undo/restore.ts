@@ -3,9 +3,11 @@ import { join, sep } from "node:path";
 import type { Step } from "~/undo/changes.ts";
 import {
   ABSENT,
+  caseTwins,
   copying,
   type Current,
   isSameState,
+  isThereByName,
   linkedAbove,
   type Make,
   readState,
@@ -67,6 +69,7 @@ const DOUBTS = {
   besideRun: true,
   cutOff: true,
   mayBeOlder: true,
+  editedBetween: true,
 } satisfies Record<DoubtKind, true>;
 
 export const isDoubted = (kind: Finding["kind"]): kind is DoubtKind => kind in DOUBTS;
@@ -83,7 +86,10 @@ function inspect(folder: string, change: Candidate, changes: Candidate[]): Findi
   const blocked = { change, current: ABSENT, kind: "blocked" } satisfies Finding;
   const link = linkedAbove(folder, change.path);
   if (link !== undefined && !changes.some((each) => each.path === link && madeLink(folder, each))) return blocked;
-  const { state: current } = link === undefined ? readState(join(folder, change.path)) : { state: ABSENT };
+  const isTwinElsewhere =
+    caseTwins(changes.map((each) => each.path)).has(change.path) && !isThereByName(folder, change.path);
+  const isAway = link !== undefined || isTwinElsewhere;
+  const { state: current } = isAway ? { state: ABSENT } : readState(join(folder, change.path));
   if (current.kind === "unkept") return blocked;
   if (isSameState(current, change.before)) return { change, current, kind: "already" };
   if (isMissing(change)) return blocked;
@@ -189,11 +195,13 @@ function choose(findings: Finding[], shown: Offer, { includesChanged }: Choice) 
   return { wanted, left: paths(left) };
 }
 
+const folded = ({ change }: Finding) => change.path.toLowerCase();
+
 function inSafeOrder(wanted: Finding[]) {
   const writes = wanted.filter(({ change }) => change.before.kind !== "absent");
   const rank = ({ change }: Finding) => {
     if (change.before.kind !== "absent") return 1;
-    return writes.some((write) => overlaps(write.change.path, change.path, "/")) ? 0 : 2;
+    return writes.some((write) => overlaps(folded(write), change.path.toLowerCase(), "/")) ? 0 : 2;
   };
   return wanted.toSorted((one, other) => rank(one) - rank(other));
 }
@@ -303,7 +311,8 @@ export async function applyUndo(store: string, shown: Offer, choice: Choice): Pr
   if (busy) return { kind: "busy", run: busy };
   const record = await history.read();
   const offer = offered(store, record, shown.direction, shown.past);
-  if (!offer || offer.run.id !== shown.run.id) return { kind: "outdated" };
+  const isAsShown = offer?.run.id === shown.run.id && offer.run.endedAt === shown.run.endedAt;
+  if (!offer || !isAsShown) return { kind: "outdated" };
   const { run, direction, findings } = offer;
   if (offer.passes && direction === "undo") {
     retire(record, run, []);

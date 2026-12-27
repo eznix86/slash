@@ -15,7 +15,7 @@ test.each([["-b"], ["--background"], ["b"]])("%s starts a run, says so, and its 
   expect(started).toEqual({
     exitCode: 0,
     stdout: "",
-    stderr: `Task 1 started · / tasks\n/ in ${project().folder} · alpha/small · new session\n`,
+    stderr: `Task 1 works in its own copy of the project: fix it · / tasks to look\n/ in ${project().folder} · alpha/small · new session\n`,
   });
   expect(await ended(1)).toMatchObject({ kind: "finished", figures: { cost: expect.any(Number) } });
   await hostOver();
@@ -30,7 +30,7 @@ test.each([["-b"], ["--background"], ["b"]])("%s starts a run, says so, and its 
 
 test("a run that waits is listed as running, and two starts at once get two numbers", async () => {
   const both = await Promise.all([start("held", "one"), start("held", "two")]);
-  expect(both.map((one) => one.stderr.split(" started")[0]).sort()).toEqual(["Task 1", "Task 2"]);
+  expect(both.map((one) => one.stderr.split(" works")[0]).sort()).toEqual(["Task 1", "Task 2"]);
   const listed = (await tasks()).stdout;
   expect(listed.split("\n").map((line) => line.split("\t").slice(0, 2))).toEqual([
     ["2", "running"],
@@ -93,7 +93,7 @@ test("the session of a running task cannot be deleted, and can once it has ended
 test("commands get the same environment as in a normal run", async () => {
   const seen = async () => {
     const lines = (await Bun.file(join(project().folder, "env.txt")).text()).split("\n");
-    return lines.filter((line) => !/^(_|SHLVL|OLDPWD)=/.test(line));
+    return lines.filter((line) => !/^(_|SHLVL|PWD|OLDPWD)=/.test(line));
   };
   await project().run("environment", ["go"]);
   const normal = await seen();
@@ -163,7 +163,9 @@ test("a host that was killed leaves an interrupted task", async () => {
   process.kill(hostPids()[0]!, "SIGKILL");
   await hostOver();
   expect((await tasks()).stdout).toStartWith("1\tinterrupted\t");
-  expect((await tasks("read", "1")).stderr).toBe("› doomed\nTask 1 was interrupted before it ended\n");
+  expect((await tasks("read", "1")).stderr).toMatch(
+    /^› doomed\nthe copy is in .+\/_copies\/[0-9a-f]{8}\nTask 1 was interrupted before it ended\n$/,
+  );
 });
 
 test("a host that is stuck does not respond, and stop says so", async () => {

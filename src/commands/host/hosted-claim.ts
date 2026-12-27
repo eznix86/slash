@@ -4,9 +4,9 @@ import type { App } from "~/app.ts";
 import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import type { Claim, ClaimOptions } from "~/commands/run/claim.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
-import { COMMAND_NAME } from "~/config/name.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import type { Place } from "~/sessions/place.ts";
+import { sayBeforeKilled } from "~/support/restore-on-exit.ts";
 import { joinHost } from "~/tasks/host-link.ts";
 import { startHost } from "~/tasks/start-host.ts";
 import { openTaskStore } from "~/tasks/store.ts";
@@ -22,6 +22,7 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
     { kind: "start", place: place.kind, session: pick, offersWaysOut, measures, person: terminal.isInteractive },
     { intro: terminal.intro, warn: terminal.warn, lost: () => new Error(LOST) },
   );
+  const endsWithItsClient = sayBeforeKilled(joined.abandon);
   const { session: path, becomesCurrent } = joined.first;
   const id = basename(path);
   return {
@@ -43,10 +44,12 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
               () => {},
               () => {},
             ),
-          goesOn: (task) => `Task ${task} goes on in the background · ${COMMAND_NAME} tasks`,
         });
       };
     },
-    [Symbol.asyncDispose]: joined.leave,
+    async [Symbol.asyncDispose]() {
+      using _ = endsWithItsClient;
+      await joined.leave();
+    },
   };
 }

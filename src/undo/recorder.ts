@@ -88,7 +88,7 @@ export function createRecorder(options: RecorderOptions) {
       await history.keepIndex(id);
       return { kind: "folder", ...taken.snapshot };
     }
-    if (taken.kind === "tooSlow" && record.runs.length + record.undone.length > 0) return touched("partial");
+    if (record.runs.length + record.undone.length > 0) return touched("partial");
     await history.repository.remove();
     await history.repository.create();
     record.runs = [];

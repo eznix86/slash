@@ -64,7 +64,7 @@ test("list and read show the tasks of this folder and those started here, with t
 test("a wrong model or folder is refused, and no task starts", async () => {
   const { stdout } = await ran([doing(startOf("a", { model: "nowhere" }), startOf("b", { folder: "missing" }))]);
 
-  expect(stdout).toContain("Unknown model: nowhere. Use provider/id, or see / models. Connected models: alpha/small");
+  expect(stdout).toContain("Unknown model: nowhere. Use provider/id, or see / models. Search with available_models.");
   expect(stdout).toContain(`No such folder: ${project().folder}/missing`);
   expect(records()).toEqual([]);
 });

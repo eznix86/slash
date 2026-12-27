@@ -53,7 +53,17 @@ While the agent works, press `/` to write to it. A `›` line opens under the an
 | Ctrl+B | send the run to the [background](./background-runs)     |
 | Ctrl+Z | stop the screen only. The agent works on. `fg` shows it |
 
-A failed run exits with code 1. A command that still runs when slash is stopped or its terminal closes is ended too. If a run dies before it ends, the next run finishes it first.
+A failed run exits with code 1. A command that still runs when slash is stopped is ended too. If a run dies before it ends, the next run finishes it first.
+
+## Close the terminal
+
+A run does not need its terminal. Close it, or kill the screen with `kill -9`, and a run that works becomes a [background run](./background-runs), as with Ctrl+B. A chat that waits at `›` with nothing in the background ends, also when it has schedules. A run that works for 30 seconds says once:
+
+```text
+still working · you can close the terminal, it goes on · ctrl+b gives your shell back
+```
+
+This needs the [second process](#two-processes). Without it, the run ends with its terminal.
 
 ## The last line
 
@@ -108,4 +118,4 @@ git diff | / review this change
 
 ## Two processes
 
-On a terminal, under a shell with job control, the agent works in a process of its own and `/` is its screen. The run still ends when its terminal closes, when the screen dies or on Ctrl+C. Pipes and scripts use one process. When the second process cannot start, a line says so, and Ctrl+B is not possible in that run.
+On a terminal, under a shell with job control, the agent works in a process of its own and `/` is its screen. The run goes on when its [terminal closes](#close-the-terminal). It ends on Ctrl+C, and when the screen gets SIGTERM or SIGQUIT. Pipes and scripts use one process. When the second process cannot start, a line says so, and Ctrl+B is not possible in that run.

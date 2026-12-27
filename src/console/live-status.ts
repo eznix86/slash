@@ -1,4 +1,5 @@
 import { createActivity } from "~/console/components/activity.ts";
+import { createHint } from "~/console/components/hint.ts";
 import { createNotice } from "~/console/components/notice.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -20,6 +21,7 @@ export function createLiveStatus(options: LiveStatusOptions) {
   const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, bar } = options;
   const activity = createActivity({ repaint, palette });
   const notice = createNotice(repaint);
+  const hint = createHint(repaint);
 
   function activityLine(columns: number) {
     const note = notice.current();
@@ -39,6 +41,7 @@ export function createLiveStatus(options: LiveStatusOptions) {
   return {
     activity,
     notice,
+    hint,
     lines(columns: number, { isQuiet }: { isQuiet: boolean }) {
       const counted = bar(columns);
       const below = counted === undefined ? [] : [palette.dim(counted)];
@@ -48,7 +51,9 @@ export function createLiveStatus(options: LiveStatusOptions) {
       const above = activityLine(columns);
       const steered = questionPanel.isShown() ? askedRows(columns, most) : steeredRows(columns, most);
       const fits = above !== undefined && (steered.length === 0 || steered.length + 2 <= height);
-      const lines = [...(fits ? [above] : []), ...steered, ...below];
+      const hinted = questionPanel.isShown() ? [] : hint.rows(columns).map((row) => palette.dim(row));
+      const hasRoom = hinted.length + steered.length + 2 <= height;
+      const lines = [...(fits ? [above] : []), ...(hasRoom ? hinted : []), ...steered, ...below];
       return lines.length > 0 ? lines.join("\n") : undefined;
     },
   };

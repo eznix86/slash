@@ -80,12 +80,19 @@ export function createTerminal() {
     bar: (columns) => bar(columns),
   });
 
+  let isAnswering = false;
+  let afterwards: string[] = [];
+  function answered() {
+    isAnswering = false;
+    for (const line of afterwards.splice(0)) announcements.intro(line);
+  }
+
   function openWork() {
     if (!work || barLine(work.counts(), size().columns) === undefined) return false;
     work.open();
     return true;
   }
-  const { activity, notice } = live;
+  const { activity, notice, hint } = live;
   const thinking = createThinkingSwitch({
     show: (text) => notice.show(text),
     warn: (message) => report.warn(oneLine(clean(message))),
@@ -126,6 +133,7 @@ export function createTerminal() {
   let stopWaiting: (() => void) | undefined;
   const keyboard = createKeyboard((escape) => void output.write(escape), {
     sendAway: () => sendAway?.(steering.draft()),
+    pressed: () => hint.show(undefined),
     steer(key, isTypingAhead) {
       const isIdle = !questionPanel.isShown() && !steering.isDrafting() && !isTypingAhead;
       if (key.name === "down" && isIdle && openWork()) return true;
@@ -240,6 +248,8 @@ export function createTerminal() {
     watchKeys: (typeAhead: TypeAhead, isDrafting?: boolean): Disposable =>
       isInteractive ? keyboard.watch(typeAhead, isDrafting) : { [Symbol.dispose]() {} },
     notice: notice.show,
+    showHint: hint.show,
+    isAsking: () => questionPanel.isShown(),
     restoreDraft: steering.restore,
     onSendAway(action: (draft: string) => void): Disposable {
       sendAway = action;
@@ -256,10 +266,20 @@ export function createTerminal() {
     fail(text: string) {
       announcements.fail(text);
       over("the run failed");
+      answered();
     },
     measurements(...figures: Parameters<typeof announcements.measurements>) {
       announcements.measurements(...figures);
       over("the answer is ready");
+      answered();
+    },
+    startMeter() {
+      isAnswering = true;
+      return announcements.startMeter();
+    },
+    afterAnswer(line: string) {
+      if (isAnswering) afterwards.push(line);
+      else announcements.intro(line);
     },
     rest,
     pages,

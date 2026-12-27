@@ -27,7 +27,7 @@ The agent can hand work to another agent and get a short report back.
 
 ## Which model
 
-A subagent uses your model, or the one that you chose with `subagent-model` in [settings](./settings). When it is clearly useful, the agent can name another connected model itself, such as a cheaper one for a simple search. You can also ask for one.
+A subagent uses your model, or the one that you chose with `subagent-model` in [settings](./settings). When it is clearly useful, the agent can name another connected model itself, such as a cheaper one for a simple search. You can also ask for one. It [looks the model up](./models#models-the-agent-knows) first. A `worker` can look models up too.
 
 ```bash
 / use haiku subagents to find dead code

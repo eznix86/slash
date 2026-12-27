@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isAlive, until } from "~test/support/background.ts";
 import { doing, useAgentTasks } from "~test/support/agent-tasks.ts";
 import { alertsIn } from "~test/support/alerts.ts";
+import { writeInEveryFolder } from "~test/support/copies.ts";
 import { hostPids, openFirst, shown } from "~test/support/open-task.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -115,13 +116,13 @@ test("in the chat of a task Ctrl+B leaves a question at the prompt open, and n t
   const scripted = { ...project(), command: [process.execPath, fauxCli] };
   const first = startInTerminal(scripted, ["-b", "go"], { FAUX_SCRIPT: "behind" });
   expect(await first.child.exited).toBe(0);
-  await Bun.write(join(project().folder, "go"), "");
+  await writeInEveryFolder(project(), "go");
   await waiting();
   const opened = await openFirst(project());
   await shown(opened, RUN);
   await Bun.sleep(100);
   opened.type(CTRL_B);
-  await opened.shows("Task 1 goes on");
+  await opened.shows("Task 1 works in the background");
   expect(await opened.child.exited).toBe(0);
   const again = await openFirst(project());
   await shown(again, RUN);

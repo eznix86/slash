@@ -9,6 +9,43 @@ A background run works in its own process and returns your shell at once.
 
 `-b`, `--background` and the word `b` do the same. The run uses a new session and leaves the current one alone. It goes on when you close the terminal. It cannot be used with `-i` or `--session`, and takes no `!` command.
 
+## A job works alone
+
+A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still asks before a [risky action](./questions), and when a wrong choice would cost much.
+
+```text
+Task 4 works in its own copy of the project: fix the login test · / tasks to look
+```
+
+### Its own copy
+
+The job works in a copy of the project, so you can go on with your files. The project is the git repository around your folder, or else the folder. The copy holds everything, also uncommitted changes and ignored files such as `node_modules` and `.env`. It is in `~/.slash/_copies`, and on macOS and many Linux disks it takes little space. The session, memory, todos and the task belong to your folder, not to the copy.
+
+A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, and in a linked worktree, a submodule or a project whose `.git` is a link. It does the same when the copy cannot be made, and names the reason.
+
+### Delivery
+
+When a run of the job has finished, and no background command or subagent of it still works, slash puts its changes into your folder:
+
+```text
+changed  src/auth.ts +3 -1 · test/login.test.ts +8 -2 · in ~/code/app
+```
+
+- A file that you changed too is merged.
+- When the two cannot be merged, your file stays. The agent gets one message to solve it in its copy. When it cannot, you see `conflict` and the path of the copy. A file that is not text, or deleted by one side, is left to you at once.
+- Ignored files and `.git` are never changed. Ignored files that the job made or changed stay in the copy and are named. Files in `node_modules` and in usual build and cache folders are not.
+- Changes in a repository inside the project, and files over 5 MB, stay in the copy and are named.
+- Commits and stashes of the job go to a branch `slash/task-<number>`, then `-2`, `-3`. New tags of the job come over under their own name. When you have a tag of that name, the task says so and keeps the copy. With a branch named `slash` of your own, the name is `slash-task-<number>`. Your branches do not move. The changed files are also in your folder.
+- A linked worktree or submodule inside the project that points outside of the copy gets an empty repository of its own in the copy. A job cannot commit to your repository through it.
+- When the delivery stops in the middle, for example on a full disk, the task says that it is not complete. What was written can be undone, and the rest is in the copy.
+- [`/ undo`](./undo) takes back the whole job.
+
+A failed or stopped job delivers nothing. Its task says `changes are in <path>`. A copy with nothing left in it is removed when the task ends. A task whose copy still holds something is kept until you remove it.
+
+While a job copies or delivers, you can open it. It says that it is preparing, then opens.
+
+Ctrl+B and tasks that the agent starts work in your folder, as before. So does a task that you go on with `c`.
+
 ## The list of tasks
 
 `/ tasks` lists the runs of all folders, running ones first.
@@ -21,7 +58,7 @@ A background run works in its own process and returns your shell at once.
 | `x`, Backspace, Delete, twice | stop a running task, or remove an ended one       |
 | Esc                           | close                                             |
 
-Removing a task keeps its session. The newest 50 ended tasks are kept. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it.
+Removing a task keeps its session, and deletes its copy. When the copy holds changes that were not delivered, the list says so before the second press. The newest 50 ended tasks are kept, and all that have such a copy. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it.
 
 In a script:
 
@@ -48,9 +85,14 @@ A waiting task that an older version of slash started goes on in the current one
 
 ## Send a run to the background
 
-Press Ctrl+B in a run or a chat. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it finished.
+Press Ctrl+B in a run or a chat, or [close the terminal](./working#close-the-terminal) while it works. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it finished.
 
-At the `›` of a chat with nothing running, Ctrl+B only says so.
+```text
+Task 3 works in the background: fix the login test · / tasks to look
+you get a notification when it is done
+```
+
+The second line comes when `notifications` is on. At the `›` of a chat with nothing running, Ctrl+B only says so.
 
 ## When a run ends
 
@@ -60,7 +102,7 @@ The next `/` on a terminal says once which runs have finished, failed or were in
 Task 3 finished: fix the login test · / tasks
 ```
 
-Turn on `notifications` in [settings](./settings) to get a notification.
+You also get a system notification. Turn `notifications` off in [settings](./settings) when you do not want it.
 
 ## Tasks the agent starts
 

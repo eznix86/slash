@@ -27,6 +27,7 @@ import type { ModelChoice } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
 import { createTerminal } from "~/console/terminal.ts";
 import type { Notifier } from "~/support/alert.ts";
+import { CLOSED_PIPE_EXIT, endQuietlyOnClosedPipe, isPipeClosed } from "~/support/closed-pipe.ts";
 import { Departed, describeFailure, Interrupted } from "~/support/interrupt.ts";
 import { type Clock, systemClock } from "~/support/clock.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
@@ -53,6 +54,7 @@ export async function runCli(options: CliOptions): Promise<number> {
       await agentHost({ home, providers, defaultModel, terminal, clock, notifier }, socket);
       return 0;
     }
+    endQuietlyOnClosedPipe(process.stdout, process.stderr);
     const readPiped = () => readPipedText(() => terminal.note("Waiting for the piped text to end"));
     const action = await readAction(argv, { readPiped, stdinIsTerminal: process.stdin.isTTY === true });
     if (action.kind === "misused") {
@@ -79,6 +81,7 @@ export async function runCli(options: CliOptions): Promise<number> {
       terminal.note(error.message);
       return 0;
     }
+    if (isPipeClosed()) return CLOSED_PIPE_EXIT;
     terminal.fail(describeFailure(error));
     return error instanceof Interrupted ? 130 : 1;
   }

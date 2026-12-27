@@ -33,8 +33,7 @@ test("compiled: a run killed mid-answer streams, and the next one resumes it", a
   const killed = startInTerminal(project, ["count"], { FAUX_SCRIPT: "slow" });
   await killed.shows("token20 ");
   expect(killed.screen()).not.toContain("token1999");
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 
   const { stdout, exitCode } = await project.run("resumed", ["and then?"]);
   expect(exitCode).toBe(0);
@@ -66,7 +65,7 @@ test("compiled: a sign-in in the terminal stores the key", async () => {
 
 test("compiled: a background run starts its own process from the binary", async () => {
   const started = await project.run("report", ["-b", "go"]);
-  expect(started.stderr).toStartWith("Task 1 started");
+  expect(started.stderr).toStartWith("Task 1 works in its own copy of the project");
   const answer = async () => (await project.run("report", ["tasks", "read", "1"])).stdout;
   await until(async () => (await answer()) || undefined);
   expect(await answer()).toBe("small has seen 1: go\n");

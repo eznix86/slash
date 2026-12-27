@@ -148,6 +148,18 @@ printWidth = 120
       "./src/machines",
       "./src/undo",
     ] },
+    { target = "./src/jobs", from = [
+      "./src/main.ts",
+      "./src/kernel.ts",
+      "./src/commands",
+      "./src/app.ts",
+      "./src/tasks",
+      "./src/agent",
+      "./src/sessions",
+      "./src/auth",
+      "./src/models",
+      "./src/console",
+    ] },
     { target = "./src/support", from = [
       "./src/main.ts",
       "./src/kernel.ts",
@@ -167,3 +179,6 @@ printWidth = 120
     ] },
   ] },
 ]
+
+[test]
+preload = ["./test/support/quiet-notifications.ts"]

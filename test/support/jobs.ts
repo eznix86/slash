@@ -1,3 +1,4 @@
+import { inAnyFolder } from "~test/support/copies.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isAlive, until } from "~test/support/background.ts";
@@ -19,9 +20,9 @@ export const agent = (task: string) =>
 
 export const createJobsProject = () => createProject({ command: [process.execPath, jobsCli] });
 
-export function pidsIn({ folder }: Project, file = "pids") {
-  const path = join(folder, file);
-  return existsSync(path) ? readFileSync(path, "utf8").trim().split("\n").map(Number) : [];
+export function pidsIn(project: Project, file = "pids") {
+  const path = inAnyFolder(project, file);
+  return path ? readFileSync(path, "utf8").trim().split("\n").map(Number) : [];
 }
 
 export const gone = (pids: number[]) => until(() => (pids.some(isAlive) ? undefined : true));

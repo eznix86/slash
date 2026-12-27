@@ -22,13 +22,17 @@ type SubagentOptions = Omit<AgentToolOptions, "extensionsFor"> & {
   web: Extension;
   machines: Extension;
   guards: Extension[];
+  lookup?: Extension;
 };
 
-export function subagents({ workspace, web, machines, guards, ...options }: SubagentOptions) {
+export function subagents({ workspace, web, machines, guards, lookup, ...options }: SubagentOptions) {
   const roles = { explore: role("explore"), worker: role("worker") } satisfies Record<Kind, Extension>;
   const tool = agentTool({
     ...options,
-    extensionsFor: (kind) => [TOOLS[kind], web, machines, ...guards, workspace, roles[kind]],
+    extensionsFor: (kind) => {
+      const looking = kind === "worker" && lookup ? [lookup] : [];
+      return [TOOLS[kind], ...looking, web, machines, ...guards, workspace, roles[kind]];
+    },
   });
   return {
     offered: defineExtension({

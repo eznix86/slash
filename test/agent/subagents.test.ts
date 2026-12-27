@@ -237,7 +237,7 @@ test("a model that is not known is a tool error that names the connected ones", 
   const { answer } = await ask();
 
   expect(answer).toContain("Unknown model: nothing");
-  expect(answer).toContain("Connected models: faux/model, faux/other");
+  expect(answer).toContain("Search with available_models.");
 });
 
 test("stopping the run stops every subagent and the ones that wait", async () => {

@@ -164,10 +164,10 @@ function piped(reader: string) {
   );
 }
 
-test.each(["head -1", "true"])("history that is read by `%s` ends quietly", async (reader) => {
+test.each(["head -1", "true"])("history larger than the pipe that is read by `%s` ends quietly", async (reader) => {
   await project.run("report", ["earlier"]);
   await addExchanges(project, [{ sent: "long", answer: "a line\n".repeat(60_000) }]);
-  expect((await piped(reader)).stderr).toBe("exit 0\n");
+  expect((await piped(reader)).stderr).toBe("exit 141\n");
 });
 
 const linesAbove = (screen: string) => screen.split("\n").length;

@@ -10,6 +10,7 @@ import { runCli } from "~/kernel.ts";
 import { ollamaProvider } from "~/models/ollama.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
 import { notifierInto } from "~test/support/alerts.ts";
+import { hintingAfter } from "~test/support/hinting-clock.ts";
 import { agentsScript, handOver, type Play, play, reportsResults, resultsIn, textOf } from "~test/support/subagents.ts";
 import { alpha, beta, gamma } from "~test/support/providers.ts";
 import { blockAnswer, longAnswer, slowAnswer } from "~test/support/texts.ts";
@@ -141,7 +142,15 @@ const naming: FauxResponseFactory = ({ messages }) => {
   return fauxAssistantMessage(known.length > 0 ? `named before: ${JSON.stringify(known)}` : "no name yet");
 };
 
+const saying = (text: string, command: string) =>
+  fauxAssistantMessage([fauxText(text), fauxToolCall("bash", { command })], { stopReason: "toolUse" });
+
 const scripts: Record<string, FauxResponseStep[]> = {
+  talking: [
+    saying("first line\n", "until [ -e closed ]; do sleep 0.02; done"),
+    saying("second line\n", "sleep 20; touch worked"),
+    fauxAssistantMessage("Done with it."),
+  ],
   naming: Array.from({ length: 6 }, () => naming),
   agents: Array.from({ length: 30 }, () => agentsScript()),
   survivor: [bash(survivor), results],
@@ -386,6 +395,7 @@ beta.setResponses(scripts.report ?? []);
 
 process.exitCode = await runCli({
   notifier: notifierInto(process.env.ALERT_FILE),
+  clock: hintingAfter(process.env.HINT_AFTER),
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma, anthropicProvider(), ollamaProvider()],
   defaultModel: { provider: "alpha", modelId: "small" },

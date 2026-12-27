@@ -33,7 +33,7 @@ export const SETTINGS = {
     kind: "switch",
     key: "notifications",
     text: "Notifications",
-    default: false,
+    default: true,
     needsNotifier: true,
     note: "When a background task or a scheduled run ends or waits",
   },

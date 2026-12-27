@@ -30,7 +30,7 @@ test("without a terminal the settings are a name and a value per line, and notif
     stdout: "pipe",
     stderr: "pipe",
   });
-  expect((await finished(sender)).stdout).toContain("details\toff\nnotifications\toff\n");
+  expect((await finished(sender)).stdout).toContain("details\toff\nnotifications\ton\n");
 });
 
 test("a script sets each setting by name and value", async () => {

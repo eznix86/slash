@@ -9,8 +9,7 @@ async function leftQueued(...texts: string[]) {
   await killed.shows("Thinking");
   for (const [index, text] of texts.entries()) await openLine(killed, `${text}\t`, index + 1);
   await killed.shows(`› ${texts.at(-1)} · queued`);
-  killed.child.kill("SIGKILL");
-  await killed.child.exited;
+  await killed.killWithItsHost();
 }
 
 test("ctrl+c on a resumed run names the message that the killed process had queued", async () => {

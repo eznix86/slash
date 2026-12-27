@@ -6,7 +6,8 @@ import type { App } from "~/app.ts";
 import { useSavedDetails } from "~/commands/run/saved-switches.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
 import type { Stay } from "~/commands/chat/stay.ts";
-import { enterFolder } from "~/commands/tasks/task-folder.ts";
+import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
+import { enterFolder, showAsProject } from "~/commands/tasks/task-folder.ts";
 import { noteOn } from "~/commands/tasks/task-words.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import { saveCurrentSession } from "~/sessions/current-session.ts";
@@ -25,10 +26,13 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
   const { model, thinking, firstLine, warnings, draft, compacted } = joined.first;
   try {
     enterFolder(record);
+    await showAsProject(app.home.directory, record);
     const kind = placeKindOf(record.session, app.home);
     const place = await describePlace(kind, process.cwd(), app.home);
     terminal.intro(firstLine);
     for (const warning of warnings) terminal.warn(warning);
+    const delivery = store.read(record.id)?.delivery;
+    for (const line of delivery ? deliveryLines(delivery) : []) terminal.intro(line);
     await useSavedDetails(app);
     const session = basename(record.session);
     const opened = linkedAgent(app, joined, {
@@ -37,7 +41,6 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
       thinking,
       hasUnfinishedRun: false,
       close: joined.leave,
-      goesOn: () => `Task ${record.id} goes on · ${COMMAND_NAME} tasks`,
     });
     return {
       ...opened,
@@ -78,7 +81,12 @@ async function attach({ terminal }: App, store: TaskStore, record: TaskRecord) {
     return await joinHost(
       connection,
       { kind: "attach" },
-      { intro: terminal.intro, warn: terminal.warn, lost: () => new Departed(whatBecameOf(store, id)) },
+      {
+        intro: terminal.intro,
+        delivered: terminal.afterAnswer,
+        warn: terminal.warn,
+        lost: () => new Departed(whatBecameOf(store, id)),
+      },
     );
   } catch (error) {
     if (error instanceof Refused) {
