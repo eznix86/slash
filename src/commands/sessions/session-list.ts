@@ -1,4 +1,5 @@
 import type { App } from "~/app.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { currentSessionNow } from "~/sessions/current-session.ts";
@@ -15,7 +16,9 @@ const DAY = 24 * HOUR;
 export const titleOf = ({ title, name }: ListedSession) => cut(clean(name ?? title), 200);
 
 export function noSessions(place: Place) {
-  return place.kind === "global" ? "No global sessions yet" : "No sessions in this folder yet";
+  return place.kind === "global"
+    ? `No global sessions yet. Start one with ${COMMAND_NAME} g <prompt>.`
+    : `No sessions in this folder yet. Start one with ${COMMAND_NAME} <prompt>.`;
 }
 
 export async function askSession(app: App, place: Place, openId?: string) {

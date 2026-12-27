@@ -1,3 +1,4 @@
+import { COMMAND_NAME } from "~/config/name.ts";
 import { askHost } from "~/tasks/protocol.ts";
 import type { TaskRecord } from "~/tasks/record.ts";
 import type { TaskStore } from "~/tasks/store.ts";
@@ -5,7 +6,7 @@ import type { TaskStore } from "~/tasks/store.ts";
 const END_WAIT_MS = 30_000;
 
 export async function stopTask(store: TaskStore, record: TaskRecord) {
-  const silent = `Task ${record.id} does not respond`;
+  const silent = `Task ${record.id} does not respond. Try ${COMMAND_NAME} tasks stop ${record.id} again.`;
   try {
     await askHost(store.socketPath(record.socket), { kind: "stop" });
   } catch {

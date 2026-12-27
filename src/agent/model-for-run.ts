@@ -1,15 +1,20 @@
 import type { Catalog } from "~/models/catalog.ts";
 import { spelled } from "~/config/name.ts";
+import { chooseProvider } from "~/auth/choose-provider.ts";
 import { connect, type SignIn } from "~/auth/connect.ts";
-import { chooseDefaultModel, type ModelChooser } from "~/models/choose-default.ts";
+import { chooseDefaultModel, type ModelChooser, NONE_CONNECTED } from "~/models/choose-default.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { newestOfFamily } from "~/models/family.ts";
 
 export async function modelForRun(app: SignIn, requested: string | undefined): Promise<ModelChoice> {
   const { catalog, settings, terminal, defaultModel } = app;
+  const connected = await catalog.connectedIds();
+  if (connected.size === 0) {
+    if (!terminal.isInteractive) throw new Error(NONE_CONNECTED);
+    return connectFirst(app, requested);
+  }
   const usual = (await settings.savedModel()) ?? defaultModel;
   const model = requested ? await findModel(catalog, requested, usual.provider) : usual;
-  const connected = await catalog.connectedIds();
   if (connected.has(model.provider)) return model;
 
   const provider = catalog.models.getProvider(model.provider);
@@ -18,6 +23,14 @@ export async function modelForRun(app: SignIn, requested: string | undefined): P
   if (!terminal.isInteractive) throw new Error(`${provider.name} is not connected. Run ${spelled("providers")}.`);
   await connect(app, provider);
   return requested ? model : ((await settings.savedModel()) ?? model);
+}
+
+async function connectFirst(app: SignIn, requested: string | undefined): Promise<ModelChoice> {
+  using _keyboard = app.terminal.holdKeyboard();
+  app.terminal.note("No model is connected yet. Choose a provider.");
+  const { provider } = await chooseProvider(app);
+  await connect(app, provider);
+  return modelForRun(app, requested);
 }
 
 async function chooseAmongConnected(app: ModelChooser, missing: string) {

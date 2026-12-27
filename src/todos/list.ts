@@ -22,6 +22,8 @@ export type Change =
 
 export type Edit = { by: Todo["by"]; at: number };
 
+export class NoTodo extends Error {}
+
 export const emptyList: TodoList = { nextId: 1, items: [] };
 
 export function applied(list: TodoList, changes: readonly Change[], edit: Edit): TodoList {
@@ -75,7 +77,7 @@ function replaced(items: Todo[], id: number, replace: (item: Todo) => Todo) {
 
 function found(items: Todo[], id: number) {
   const item = items.find((candidate) => candidate.id === id);
-  if (!item) throw new Error(`There is no todo ${id}`);
+  if (!item) throw new NoTodo(`There is no todo ${id}`);
   return item;
 }
 

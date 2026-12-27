@@ -1,8 +1,9 @@
 import type { App } from "~/app.ts";
 import { liveStored } from "~/commands/stored/live-stored.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { describePlace, type Place, type PlaceKind } from "~/sessions/place.ts";
-import type { Change, TodoList } from "~/todos/list.ts";
+import { type Change, NoTodo, type TodoList } from "~/todos/list.ts";
 import { openTodoList } from "~/todos/store.ts";
 
 export async function todosCommand(app: App, { place: kind, change }: { place: PlaceKind; change?: Change }) {
@@ -17,7 +18,13 @@ export async function todosCommand(app: App, { place: kind, change }: { place: P
 }
 
 async function changeFromScript(app: App, place: Place, change: Change) {
-  const { nextId } = await openTodoList(place.sessions).change([change], { by: "user" });
+  const { nextId } = await openTodoList(place.sessions)
+    .change([change], { by: "user" })
+    .catch((error: unknown) => {
+      if (!(error instanceof NoTodo)) throw error;
+      const list = place.kind === "global" ? `${COMMAND_NAME} g todos` : `${COMMAND_NAME} todos`;
+      throw new Error(`${error.message}. See ${list}.`);
+    });
   app.terminal.note(changedNote(change, nextId));
 }
 

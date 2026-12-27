@@ -149,5 +149,5 @@ test("empty piped input without words puts the usage on stderr", async () => {
 test("an unknown flag is an error", async () => {
   const { stderr, exitCode } = await project.run("report", ["--yolo", "go"]);
   expect(exitCode).toBe(1);
-  expect(stderr).toBe("/: unknown option '--yolo'\n");
+  expect(stderr).toBe("/: unknown option '--yolo'. See / help.\n");
 });

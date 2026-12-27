@@ -149,3 +149,15 @@ test("/ g undo in a project says that only write and edit are kept", async () =>
     "Only files changed with write and edit are kept here",
   );
 });
+
+test("a hint of / g undo names the global conversation and the direction", async () => {
+  await slash("write", ["g", "write it"]);
+  expect((await slash("heard", ["g", "undo", "--yes"])).stdout).toContain("/ g undo again goes one run further back");
+
+  const working = slash("shell", ["g", "wait"], { CHANGE: "while [ ! -f go ]; do sleep 0.05; done" });
+  let listed = "";
+  while (!listed.includes("still working")) listed = (await slash("heard", ["g", "undo", "back"])).stdout;
+  expect(listed).toContain("run / g undo back again when it has ended");
+  await put("go", "");
+  await working;
+});

@@ -91,11 +91,15 @@ async function attach({ terminal }: App, store: TaskStore, record: TaskRecord) {
     );
   } catch (error) {
     if (error instanceof Refused) {
-      throw new Error(`Task ${id} runs with another version of ${COMMAND_NAME}. You can read it or stop it.`);
+      throw new Error(
+        `Task ${id} runs with another version of ${COMMAND_NAME}. ` +
+          `To see it: ${COMMAND_NAME} tasks read ${id}. To stop it: ${COMMAND_NAME} tasks stop ${id}`,
+      );
     }
     if (error instanceof Declined || error instanceof Departed) throw error;
     const isAlive = store.isAlive(id);
-    throw new Error(isAlive ? `Task ${id} does not respond` : whatBecameOf(store, id));
+    const silent = `Task ${id} does not respond. Stop it with ${COMMAND_NAME} tasks stop ${id}.`;
+    throw new Error(isAlive ? silent : whatBecameOf(store, id));
   }
 }
 

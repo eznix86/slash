@@ -1,6 +1,7 @@
 import type { RunFailure } from "~/agent/conversation.ts";
 import { openSteeredRun, type Settled } from "~/agent/steered-run.ts";
 import { type Waits, waitForJobs } from "~/agent/jobs/waiting.ts";
+import { withStep } from "~/agent/next-step.ts";
 import { type Following, followTranscript } from "~/agent/transcript/follow.ts";
 import { type Interrupt, Interrupted } from "~/support/interrupt.ts";
 import type { Ran } from "~/support/user-command.ts";
@@ -43,7 +44,7 @@ async function followToIdle(following: Following, interrupt: Interrupt, begin?: 
 }
 
 export function failureLine({ reason, detail }: RunFailure) {
-  return `Run failed (${reason})${detail === undefined ? "" : `: ${detail}`}`;
+  return `Run failed (${reason})${detail === undefined ? "" : `: ${withStep(detail)}`}`;
 }
 
 export type Answering = Following & { ownPrompt: string; ran?: Ran; waits?: Waits };

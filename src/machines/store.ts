@@ -41,6 +41,8 @@ export function checkedMachine(machine: Machine): Machine {
   return machine;
 }
 
+export class NoMachine extends Error {}
+
 export class Stale extends Error {
   constructor(readonly now: Machine | undefined) {
     super("The machine was changed or removed");
@@ -104,7 +106,7 @@ export function openMachineStore({ machinesFile, machinesLockFile }: Home) {
     remove(name: string) {
       return change((machines) => {
         const kept = machines.filter((one) => machineName(one) !== name);
-        if (kept.length === machines.length) throw new Error(`There is no machine ${name}`);
+        if (kept.length === machines.length) throw new NoMachine(`There is no machine ${name}`);
         return kept;
       });
     },

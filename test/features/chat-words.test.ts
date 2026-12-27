@@ -132,7 +132,7 @@ test("/models changes the default model, and the chat goes on with it", async ()
 
 test("an unknown word, a path and a sentence are sent as messages", async () => {
   const run = await chat();
-  for (const [index, message] of ["/foo", "/Users/me/file has a bug", "/models are slow", "/chat"].entries()) {
+  for (const [index, message] of ["/foo", "/Users/me/file has a bug", "/models are slow"].entries()) {
     await run.send(message);
     await run.shows(`small has seen ${index + 1}: ${message}`);
   }
@@ -168,4 +168,43 @@ test("a chosen session that cannot be opened prints why, and the chat stays wher
   await run.shows("small has seen 2: next");
   await run.end();
   expect((await project.run("report", ["after"])).stdout).toBe("small has seen 3: after\n");
+});
+
+test.each(["/exit", "/quit", "exit", "quit"])("%s leaves the chat and is not sent to the model", async (line) => {
+  const run = await chat();
+  run.type(`${line}\r`);
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).not.toContain("has seen");
+});
+
+test("a mistyped command stays in the input, where it can be put right", async () => {
+  const run = await chat();
+  run.type("/modles\r");
+  await run.shows("No command /modles. Did you mean /models?");
+  run.type(" are here\r");
+  await run.shows("small has seen 1: /modles are here");
+  await run.end();
+});
+
+test("Enter a second time sends a refused word as it is", async () => {
+  const run = await chat();
+  run.type("/modles\r");
+  await run.shows("Enter again sends it as it is.");
+  run.type("\r");
+  await run.shows("small has seen 1: /modles");
+  await run.end();
+});
+
+test("/exit during a run is not sent to the model", async () => {
+  const run = startInTerminal(project, ["-i", "go"], { FAUX_SCRIPT: "step" });
+  await run.shows("while [");
+  run.type("/");
+  await run.shows("esc close");
+  run.type("exit\r");
+  await run.shows("/exit was not sent to the model. Ctrl+C stops the run.");
+  await Bun.write(join(project.folder, "go"), "");
+  await run.shows(ASKS);
+  expect(run.screen()).not.toContain(": exit");
+  run.type("/exit\r");
+  expect(await run.child.exited).toBe(0);
 });

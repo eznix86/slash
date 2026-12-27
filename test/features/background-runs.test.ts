@@ -175,7 +175,7 @@ test("a host that is stuck does not respond, and stop says so", async () => {
   process.kill(pid, "SIGSTOP");
   try {
     expect((await tasks()).stdout).toStartWith("1\tnot responding\t");
-    expect((await tasks("stop", "1")).stderr).toBe("/: Task 1 does not respond\n");
+    expect((await tasks("stop", "1")).stderr).toBe("/: Task 1 does not respond. Try / tasks stop 1 again.\n");
   } finally {
     process.kill(pid, "SIGCONT");
   }

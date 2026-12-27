@@ -4,6 +4,8 @@ import type { Terminal } from "~/console/terminal.ts";
 import type { Catalog } from "~/models/catalog.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 
+export const NONE_CONNECTED = `No model is connected yet. Run ${spelled("providers")} to connect one.`;
+
 export type ModelChooser = { catalog: Catalog; settings: Settings; terminal: Terminal; defaultModel: ModelChoice };
 
 export async function chooseDefaultModel(chooser: ModelChooser) {
@@ -26,7 +28,7 @@ export async function chooseDefaultModel(chooser: ModelChooser) {
 
 export async function noModels(catalog: Catalog) {
   if ((await catalog.connectedIds()).size > 0) return undefined;
-  return `No provider is connected. Run ${spelled("providers")}.`;
+  return NONE_CONNECTED;
 }
 
 export async function listModels({ catalog, settings, defaultModel }: Omit<ModelChooser, "terminal">) {

@@ -119,6 +119,6 @@ function post(body: object) {
   return { method: "POST", body: JSON.stringify(body) };
 }
 
-function unreachable(address: string) {
+export function unreachable(address: string) {
   return new Error(`Ollama does not answer at ${address}. Start it with ollama serve.`);
 }

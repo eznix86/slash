@@ -18,7 +18,7 @@ test("add, done and remove work from a script, and the list is plain there", asy
   await project.run("report", ["todos", "remove", "1"]);
   expect((await project.run("report", ["t"])).stdout).toBe("2\topen\tship\n");
   const missing = await project.run("report", ["todos", "remove", "7"]);
-  expect(missing.stderr).toBe("/: There is no todo 7\n");
+  expect(missing.stderr).toBe("/: There is no todo 7. See / todos.\n");
   expect(missing.exitCode).toBe(1);
 });
 

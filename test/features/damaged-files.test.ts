@@ -99,7 +99,11 @@ test("a missing or empty object file is normal", async () => {
 
   await rm(join(project.home, "settings.json"));
   await rm(join(project.home, "auth.json"));
-  expect((await project.run("report", ["models"])).stdout).toBe("No provider is connected. Run / providers.\n");
+  expect((await project.run("report", ["models"])).stdout).toBe(
+    "No model is connected yet. Run / providers to connect one.\n",
+  );
   await Bun.write(join(project.home, "auth.json"), "{}");
-  expect((await project.run("report", ["models"])).stdout).toBe("No provider is connected. Run / providers.\n");
+  expect((await project.run("report", ["models"])).stdout).toBe(
+    "No model is connected yet. Run / providers to connect one.\n",
+  );
 });

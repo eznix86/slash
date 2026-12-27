@@ -1,11 +1,13 @@
-import type { Model } from "@earendil-works/pi-ai";
+import type { AssistantMessageEventStream, Model, ProviderStreams } from "@earendil-works/pi-ai";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { createProvider } from "@earendil-works/pi-ai/models";
+import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
 import type { LocalProvider } from "~/models/catalog.ts";
 import * as server from "~/models/ollama-server.ts";
 
 const ENOUGH_CONTEXT = 16_000;
 const ADDRESS = "OLLAMA_ADDRESS";
+const REFUSED = /ECONNREFUSED|connection ?refused/i;
 
 export function ollamaProvider(): LocalProvider {
   let address = server.DEFAULT_ADDRESS;
@@ -44,7 +46,7 @@ export function ollamaProvider(): LocalProvider {
       for (const { id, trainedContext } of usable) trainedContexts.set(id, trainedContext);
       return usable.map((model) => describe(model, address));
     },
-    api: { "openai-completions": openAICompletionsApi() },
+    api: { "openai-completions": namingServer(openAICompletionsApi()) },
   });
 
   return {
@@ -69,6 +71,28 @@ export function ollamaProvider(): LocalProvider {
       warn(`Ollama gives ${modelId} only ${context} tokens of context. ${remedy}`);
     },
   };
+}
+
+function namingServer({ stream, streamSimple }: ProviderStreams): ProviderStreams {
+  return {
+    stream: (model, context, options) => named(model.baseUrl, stream(model, context, options)),
+    streamSimple: (model, context, options) => named(model.baseUrl, streamSimple(model, context, options)),
+  };
+}
+
+function named(baseUrl: string, events: AssistantMessageEventStream) {
+  const passed = createAssistantMessageEventStream();
+  void (async () => {
+    for await (const event of events) {
+      if (event.type === "error" && REFUSED.test(event.error.errorMessage ?? "")) {
+        const { message } = server.unreachable(baseUrl.replace(/\/v1$/, ""));
+        event.error.errorMessage = `${message} (${event.error.errorMessage})`;
+      }
+      passed.push(event);
+    }
+    passed.end();
+  })();
+  return passed;
 }
 
 const THINKING_LEVELS = {

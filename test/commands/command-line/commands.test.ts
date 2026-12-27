@@ -41,7 +41,11 @@ test("options count before the prompt, and are text after its first word", async
 });
 
 test("an unknown option before the prompt, or a missing value, is a usage error", async () => {
-  expect(await read(["--yolo", "go"])).toEqual({ kind: "misused", reason: "unknown option '--yolo'" });
+  expect(await read(["--yolo", "go"])).toEqual({ kind: "misused", reason: "unknown option '--yolo'. See / help." });
+  expect(await read(["--intractive"])).toEqual({
+    kind: "misused",
+    reason: "unknown option '--intractive'. Did you mean --interactive? See / help.",
+  });
   expect(await read(["--model"])).toEqual({ kind: "misused", reason: "option '--model <id>' argument missing" });
 });
 

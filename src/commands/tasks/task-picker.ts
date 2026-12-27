@@ -2,6 +2,7 @@ import type { App } from "~/app.ts";
 import { screenChanges } from "~/commands/screen-changes.ts";
 import { carryOut, type Listed, stopOrRemove } from "~/commands/tasks/task-actions.ts";
 import { taskRows } from "~/commands/tasks/task-rows.ts";
+import { NO_TASKS } from "~/commands/tasks/task-words.ts";
 import type { TaskChoice } from "~/commands/tasks/task-visit.ts";
 import type { RowTarget } from "~/console/prompts/task-list.ts";
 import { describeFailure } from "~/support/interrupt.ts";
@@ -13,7 +14,7 @@ const REFRESH_MS = 1000;
 export async function chooseTask(app: App): Promise<TaskChoice | undefined> {
   const store = openTaskStore(app.home);
   let tasks = await listTasks(store);
-  if (tasks.length === 0) return void app.terminal.note("No tasks");
+  if (tasks.length === 0) return void app.terminal.note(NO_TASKS);
   const listed: Listed = { store, tasks: () => tasks };
   let refused: string | undefined;
   let unread: string | undefined;
@@ -46,7 +47,7 @@ export async function chooseTask(app: App): Promise<TaskChoice | undefined> {
     .listTasks(
       {
         title: "Tasks",
-        empty: "No tasks",
+        empty: NO_TASKS,
         rows: () => tasks.flatMap((task) => taskRows(task, app.clock.now())),
         problem: () => refused ?? unread,
         confirm,

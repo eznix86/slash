@@ -72,7 +72,7 @@ test("the global sessions are listed apart, and listing needs no lock", async ()
   await project.run("report", ["g", "about monads"]);
   const holder = startInTerminal(project, ["-i"], { FAUX_SCRIPT: "chat" });
   await holder.shows("Ask anything");
-  expect(await listed()).toEqual([["No sessions in this folder yet"]]);
+  expect(await listed()).toEqual([["No sessions in this folder yet. Start one with / <prompt>."]]);
   expect((await listed(["g", "s"])).map((row) => row[1])).toEqual(["about monads"]);
   holder.type("\x1b");
   await holder.child.exited;

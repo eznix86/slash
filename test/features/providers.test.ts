@@ -24,8 +24,8 @@ test("an API key in the environment does not connect a provider", async () => {
   const answer = await run(["hello"]);
   expect(answer.exitCode).toBe(1);
   expect(answer.stdout).toBe("");
-  expect(answer.stderr).toEndWith("/: Alpha is not connected. Run / providers.\n");
-  expect((await run(["models"])).stdout).toBe("No provider is connected. Run / providers.\n");
+  expect(answer.stderr).toEndWith("/: No model is connected yet. Run / providers to connect one.\n");
+  expect((await run(["models"])).stdout).toBe("No model is connected yet. Run / providers to connect one.\n");
   expect((await run(["providers"])).stdout).toContain("alpha\tAlpha\n");
 });
 
@@ -83,6 +83,7 @@ test("a pasted API key is stored privately and hidden, then the first connection
   await run.shows("Choose the default model");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toContain("Try: / what does this folder do?");
 
   expect(await project.read("auth.json")).toEqual({ alpha: { type: "api_key", key: "sk-secret-value" } });
   expect((await stat(join(project.home, "auth.json"))).mode & 0o777).toBe(0o600);
@@ -130,6 +131,7 @@ test("Claude signs in by copying a code, and a code from another login is refuse
   run.type("\r");
   expect(await run.child.exited).toBe(1);
   expect(run.screen()).toContain("OAuth state mismatch");
+  expect(run.screen()).toContain("Run / providers to try again.");
   expect(Object.keys(await project.read("auth.json"))).toEqual(["alpha"]);
 }, 30_000);
 
@@ -160,6 +162,10 @@ test("a connected provider can be disconnected", async () => {
 test("on a terminal, a run for a provider that is not connected goes to its sign-in", async () => {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["hello"]);
+  await run.shows("No model is connected yet. Choose a provider.");
+  await run.shows("Choose a provider", 2);
+  run.type("alpha");
+  run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
@@ -167,6 +173,40 @@ test("on a terminal, a run for a provider that is not connected goes to its sign
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("small has seen 1: hello");
+}, 30_000);
+
+test("on a terminal with nothing connected, / alone leads to a provider and a model", async () => {
+  project = await createProject({ connected: [] });
+  const run = startInTerminal(project, []);
+  await run.shows("Choose a provider", 2);
+  run.type("alpha");
+  run.type("\r");
+  await run.shows("Enter Alpha API key");
+  run.type("k");
+  run.type("\r");
+  await run.shows("Choose the default model");
+  run.type("\r");
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toContain("Try: / what does this folder do?");
+  expect(run.screen()).not.toContain("Words. A first word");
+}, 30_000);
+
+test("with nothing connected, --model says so, and on a terminal connects before it reads the name", async () => {
+  project = await createProject({ connected: [] });
+  const piped = await project.run("report", ["--model", "big", "hello"]);
+  expect(piped.stderr).toEndWith("/: No model is connected yet. Run / providers to connect one.\n");
+
+  const run = startInTerminal(project, ["--model", "big", "hello"]);
+  await run.shows("Choose a provider", 2);
+  run.type("alpha");
+  run.type("\r");
+  await run.shows("Enter Alpha API key");
+  run.type("k");
+  run.type("\r");
+  await run.shows("Choose the default model");
+  run.type("\r");
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toContain("big has seen 1: hello");
 }, 30_000);
 
 async function elsewhereConnected(saved?: { provider: string; modelId: string }) {

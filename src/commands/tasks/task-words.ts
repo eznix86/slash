@@ -31,6 +31,8 @@ export function noteOn(state: TaskState) {
   }
 }
 
+export const NO_TASKS = `No tasks. Start one with ${COMMAND_NAME} b <prompt>.`;
+
 const LONGEST_TITLE = 60;
 const WHERE = { copy: "in its own copy of the project", folder: "in this folder" } satisfies Record<WorksIn, string>;
 

@@ -28,7 +28,7 @@ import {
   type Outcome,
 } from "~/undo/restore.ts";
 
-const NO_GIT = "git is not installed, so no snapshots are kept and there is nothing to undo";
+const NO_GIT = "git is not installed, so there is nothing to undo. Install git to keep snapshots.";
 const TOUCHED_ONLY = "Only files changed with write and edit are kept here, not those changed by commands";
 
 const WHY = {
@@ -44,7 +44,13 @@ const LONGEST_NAME = 60;
 
 type Request = { place: PlaceKind; direction: Direction; isConfirmed: boolean; past: number };
 
-const olderCommand = (past: number) => `${COMMAND_NAME} undo ${UNDO_YES}${` ${UNDO_OLDER}`.repeat(past + 1)}`;
+function undoWords(kind: PlaceKind, direction: Direction) {
+  const global = kind === "global" ? " g" : "";
+  return `${COMMAND_NAME}${global} undo${direction === "back" ? " back" : ""}`;
+}
+
+const olderCommand = (kind: PlaceKind, past: number) =>
+  `${undoWords(kind, "undo")} ${UNDO_YES}${` ${UNDO_OLDER}`.repeat(past + 1)}`;
 
 export async function undoCommand(app: App, { place: kind, direction, isConfirmed, past }: Request) {
   const place = await describePlace(kind, process.cwd(), app.home);
@@ -54,29 +60,31 @@ export async function undoCommand(app: App, { place: kind, direction, isConfirme
   const listing = await listUndo(store, place.cwd, { isGlobal: kind === "global", past });
   const offer = listing.offers[direction];
   if (listing.busy || !offer) {
-    process.stdout.write(`${listing.busy ? working(listing.busy) : nothing(direction, listing, past)}\n`);
+    process.stdout.write(
+      `${listing.busy ? working(listing.busy, kind, direction) : nothing(direction, listing, past)}\n`,
+    );
     return;
   }
   if (isConfirmed) {
     const outcome = await applyUndo(store, offer, { includesChanged: false });
     const isStuck = outcome.kind === "done" && outcome.restored.length === 0 && offer.hasOlder;
-    const older = isStuck ? [`${olderCommand(past)} goes to the run before`] : [];
-    process.stdout.write(`${[...report(direction, outcome, offer), ...older].join("\n")}\n`);
+    const older = isStuck ? [`${olderCommand(kind, past)} goes to the run before`] : [];
+    process.stdout.write(`${[...report(kind, direction, outcome, offer), ...older].join("\n")}\n`);
     return;
   }
   const { title, rows, notes } = pageOf(offer, listing, place);
   const lines = rows.map(
     ({ what, path, detail, kind }) => `${what}\t${path}\t${kind === "doubted" ? `${detail}, left alone` : detail}`,
   );
-  const words = direction === "back" ? "undo back" : `undo${` ${UNDO_OLDER}`.repeat(past)}`;
-  const yes = `${COMMAND_NAME} ${words} ${UNDO_YES}`;
+  const older = direction === "back" ? "" : ` ${UNDO_OLDER}`.repeat(past);
+  const yes = `${undoWords(kind, direction)}${older} ${UNDO_YES}`;
   const hasReady = offer.findings.some((finding) => finding.kind === "ready");
   const footer = offer.passes
     ? `Nothing to put back here: ${yes} goes to the run before`
     : hasReady
       ? `${yes} puts these back`
       : offer.hasOlder
-        ? `Nothing to put back here: ${olderCommand(past)} goes to the run before`
+        ? `Nothing to put back here: ${olderCommand(kind, past)} goes to the run before`
         : "Nothing to put back here";
   process.stdout.write(`${[title, ...lines.map((line) => line.trimEnd()), ...notes, footer].join("\n")}\n`);
 }
@@ -86,7 +94,7 @@ export async function showUndo(app: App, place: Place, start: Direction = "undo"
   if (!isGitInstalled()) return terminal.note(NO_GIT);
   const store = undoStore(place.sessions);
   const listing = await listUndo(store, place.cwd, { isGlobal: place.kind === "global", past });
-  if (listing.busy) return terminal.note(working(listing.busy));
+  if (listing.busy) return terminal.note(working(listing.busy, place.kind, start));
   const { undo, back } = listing.offers;
   if (!undo && !back) return terminal.note(nothing("undo", listing, past));
   const pages: UndoPages = {
@@ -102,7 +110,7 @@ export async function showUndo(app: App, place: Place, start: Direction = "undo"
   if (!offer) return;
   const outcome = await applyUndo(store, offer, { includesChanged: answer.includesChanged });
   if (outcome.kind === "passed") return showUndo(app, place, answer.page, past);
-  for (const line of report(answer.page, outcome)) terminal.note(line);
+  for (const line of report(place.kind, answer.page, outcome)) terminal.note(line);
 }
 
 export async function sayUndoCoverage(terminal: Terminal, place: Place) {
@@ -112,8 +120,8 @@ export async function sayUndoCoverage(terminal: Terminal, place: Place) {
 
 const named = (title: string) => cut(clean(title).split("\n")[0]!, LONGEST_NAME);
 
-function working({ title, startedAt }: Busy) {
-  return `A run is still working here: ${named(title)} · started ${age(startedAt)} · undo again when it has ended`;
+function working({ title, startedAt }: Busy, kind: PlaceKind, direction: Direction) {
+  return `A run is still working here: ${named(title)} · started ${age(startedAt)} · run ${undoWords(kind, direction)} again when it has ended`;
 }
 
 function nothing(direction: Direction, { isWhole, problem }: Listing, past: number) {
@@ -175,16 +183,16 @@ function whatHappened({ before, after }: Step) {
   return after.kind === "absent" ? "deleted" : "changed";
 }
 
-function report(direction: Direction, outcome: Outcome, of?: Offer) {
-  const word = `${COMMAND_NAME} undo`;
+function report(kind: PlaceKind, direction: Direction, outcome: Outcome, of?: Offer) {
+  const word = undoWords(kind, "undo");
   const run = of && `the run of ${age(of.run.endedAt)}: ${named(of.run.title)}`;
   switch (outcome.kind) {
     case "outdated":
-      return ["A newer run changed files here: nothing was changed, look again"];
+      return [`A newer run changed files here: nothing was changed, run ${undoWords(kind, direction)} again`];
     case "busy":
-      return [working(outcome.run)];
+      return [working(outcome.run, kind, direction)];
     case "passed": {
-      const again = direction === "undo" ? `${word} --yes` : `${word} back --yes`;
+      const again = `${undoWords(kind, direction)} --yes`;
       return [`Nothing to put back from ${run} · ${again} again goes on with the run before`];
     }
     case "done": {

@@ -1,3 +1,4 @@
+import { withStep } from "~/agent/next-step.ts";
 import type { CompactionOutcome } from "~/agent/compaction-outcome.ts";
 import { formatCompaction } from "~/console/measurements.ts";
 import type { Terminal } from "~/console/terminal.ts";
@@ -11,7 +12,7 @@ export function showCompaction(terminal: Terminal, outcome: CompactionOutcome) {
     case "stopped":
       return terminal.note("Compaction stopped, the conversation is unchanged");
     case "failed":
-      return terminal.fail(`Compaction failed: ${outcome.reason}`);
+      return terminal.fail(`Compaction failed: ${withStep(outcome.reason)}`);
     case "notDue":
     case "stale":
     case "replaced":

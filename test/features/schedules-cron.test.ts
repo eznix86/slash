@@ -49,7 +49,7 @@ test("cron lists what every session holds, paused once its chat is gone, and rem
   expect(new Date(next!).getUTCHours()).toBe(9);
   expect(folder).toBe(project.folder);
   const refused = await plain("cron", "remove", id!);
-  expect(refused.stderr).toContain('"check the build" is open in another run. Remove it there with /cron.');
+  expect(refused.stderr).toContain('"check the build" is open in another run. Remove it there with / cron.');
   run.type("\x03");
   expect(await run.child.exited).toBe(0);
   expect((await rows())[0]![3]).toBe("paused");
