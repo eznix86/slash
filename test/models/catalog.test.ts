@@ -27,3 +27,22 @@ test("a connection without a stored key never picks up an API key from the envir
     delete process.env.CLOUD_PROJECT;
   }
 });
+
+test("the provider list starts with the connected ones, then the common ones", async () => {
+  const providers = ["azure", "ollama", "baseten", "anthropic", "zai"].map((id) => ({
+    ...fauxProvider({ provider: id }).provider,
+    auth: {
+      apiKey: {
+        name: "API key",
+        login: async () => ({ type: "api_key" as const, key: "k" }),
+        resolve: async () => undefined,
+      },
+    },
+  }));
+  const credentials = new InMemoryCredentialStore();
+  await credentials.modify("zai", async () => ({ type: "api_key", key: "k" }));
+
+  const listed = await openCatalog(providers, credentials).providers();
+
+  expect(listed.map(({ provider }) => provider.id)).toEqual(["zai", "anthropic", "ollama", "azure", "baseten"]);
+});
