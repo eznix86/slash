@@ -3,6 +3,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import type { Key } from "~/console/prompts/keys.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { allowedEdits, editsBetween } from "~/support/spelling.ts";
 
 export type Option<T extends string = string> = {
   value: T;
@@ -16,6 +17,7 @@ export type Option<T extends string = string> = {
 export type List = { filter: Input; selected: number };
 
 const MOST_ROWS = 10;
+const SHORTEST_TYPO = 4;
 const ROWS_AROUND_OPTIONS = 4;
 
 export function windowAt(selected: number, length: number, most: number) {
@@ -32,10 +34,26 @@ export function createList(options: Option[], initialValue?: string): List {
 }
 
 export function matching<T extends string>(options: Option<T>[], { filter }: List) {
-  const wanted = (filter.before + filter.after).toLowerCase();
-  return options.filter((option) =>
-    [option.label, option.hint, option.value].some((part) => part?.toLowerCase().includes(wanted)),
-  );
+  const words = wordsOf(filter.before + filter.after);
+  const having = (has: (text: string, word: string) => boolean) =>
+    options.filter((option) => words.every((word) => has(textOf(option), word)));
+  const exact = having((text, word) => text.includes(word));
+  return exact.length > 0 ? exact : having(resembles);
+}
+
+const wordsOf = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
+
+const textOf = ({ label, hint, value }: Option) => [label, hint, value].join(" ").toLowerCase();
+
+function resembles(text: string, word: string) {
+  if (text.includes(word)) return true;
+  if (word.length < SHORTEST_TYPO || /\d/.test(word)) return false;
+  return text.split(/[^\p{L}\p{N}]+/u).some((known) => isTypo(word, known));
+}
+
+function isTypo(word: string, known: string) {
+  const edits = Math.min(editsBetween(word, known), editsBetween(word, known.slice(0, word.length)));
+  return edits <= allowedEdits(word, known);
 }
 
 export function editList(options: Option[], list: List, key: Key): List {
