@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { TEMPORARY_PREFIX } from "~/undo/aside.ts";
 import { caseTwins, isThereByName, MOST_BYTES } from "~/undo/file-state.ts";
-import { type GitOptions, type Repository, repositoryExcludes, userExcludes } from "~/undo/repository.ts";
+import { type GitOptions, listed, type Repository, repositoryExcludes, userExcludes } from "~/undo/repository.ts";
 
 export type Limits = { files: number; milliseconds: number };
 
@@ -57,8 +57,6 @@ export async function writeExclusions(repository: Repository, workTree: string) 
   const lines = [await repositoryExcludes(workTree), "node_modules", `${TEMPORARY_PREFIX}*`, ""];
   await writeFile(join(repository.directory, "info", "exclude"), lines.join("\n"));
 }
-
-const listed = (output: string) => output.split("\0").filter(Boolean);
 
 type Sorted = { added: string[]; removed: string[]; skipped: Skipped; modes: Modes };
 

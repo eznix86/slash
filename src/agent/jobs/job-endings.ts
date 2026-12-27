@@ -1,13 +1,12 @@
 import type { Context } from "@earendil-works/chord/context";
-import type { Conversation, Harness, TaskId } from "@earendil-works/pi-durable";
+import type { TaskId } from "@earendil-works/pi-durable";
 import { endJob, isPending, type Job, jobsOf, type Stopper } from "~/agent/jobs/jobs.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import { tellEndings } from "~/agent/jobs/notices.ts";
 import { infoOf, type JobInfo } from "~/agent/jobs/status.ts";
+import type { Live } from "~/agent/live.ts";
 
-export type JobEndingsOptions = {
-  harness: () => Harness;
-  root: () => Conversation;
+export type JobEndingsOptions = Live & {
   logs: JobLogs;
   allJobs: (context: Context) => Promise<Job[]>;
 };

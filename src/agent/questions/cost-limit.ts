@@ -1,13 +1,13 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
-import { type ConversationId, defineExtension, GenerationTask, type Harness, hook } from "@earendil-works/pi-durable";
+import { type ConversationId, defineExtension, GenerationTask, hook } from "@earendil-works/pi-durable";
 import type { QuestionDesk } from "~/agent/questions/desk.ts";
 import { unlessAborted } from "~/support/unless-aborted.ts";
+import type { Live } from "~/agent/live.ts";
 
-export type CostLimitOptions = {
+export type CostLimitOptions = Pick<Live, "harness"> & {
   desk: QuestionDesk;
   person: boolean;
   limit: () => Promise<number | undefined>;
-  harness: () => Harness;
   rootId: () => ConversationId;
 };
 

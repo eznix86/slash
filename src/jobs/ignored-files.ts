@@ -2,7 +2,7 @@ import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { userGit } from "~/jobs/user-git.ts";
 import { isRegeneratedName } from "~/support/regenerated.ts";
-import { type Repository, userExcludes } from "~/undo/repository.ts";
+import { listed, type Repository, userExcludes } from "~/undo/repository.ts";
 
 export type Signatures = Record<string, string>;
 
@@ -38,9 +38,9 @@ export async function signaturesUnder(root: string, paths: readonly string[]) {
 
 export async function ignoredFiles(repository: Repository, copy: string) {
   const at = { workTree: copy, excludes: await userExcludes(copy) };
-  const listed = await repository.text(
+  const found = await repository.text(
     ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"],
     at,
   );
-  return signaturesUnder(copy, listed.split("\0").filter(Boolean));
+  return signaturesUnder(copy, listed(found));
 }

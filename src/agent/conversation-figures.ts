@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Usage } from "@earendil-works/pi-ai";
 import { latestRequest, promptTokens } from "~/agent/context-size.ts";
+import { watchedEntries } from "~/agent/current-entries.ts";
 import type { Agent } from "~/agent/open-agent.ts";
 import type { ConversationFigures } from "~/console/measurements.ts";
 
@@ -12,7 +13,7 @@ export async function startFigures(agent: Agent, contextWindow: number | undefin
     const read = after.read - before.read;
     const prompt = after.prompt - before.prompt;
     return {
-      tokens: await tokensNow(agent, context),
+      tokens: latestRequest(await watchedEntries(agent.root.watch(context)))?.tokens,
       contextWindow,
       cacheShare: prompt > 0 ? read / prompt : undefined,
       cost: after.cost,
@@ -30,11 +31,4 @@ async function spentSoFar(agent: Agent, context: Context) {
     prompt: sum(requests, promptTokens),
     cost: sum([...requests, ...Object.values(tools)], (usage) => usage.cost.total),
   };
-}
-
-async function tokensNow(agent: Agent, context: Context) {
-  const watch = await agent.root.watch(context);
-  const { entries } = watch.value;
-  await watch.stop();
-  return latestRequest(entries)?.tokens;
 }
