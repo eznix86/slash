@@ -3,7 +3,9 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Word } from "~/agent/risk/shell.ts";
+import { userGit } from "~/jobs/user-git.ts";
 import { isRegeneratedName } from "~/support/regenerated.ts";
+import { isWithin } from "~/support/within.ts";
 
 export type Target =
   { kind: "path"; path: string; written: string; word: Word } | { kind: "scratch" } | { kind: "unknown"; word: Word };
@@ -38,8 +40,6 @@ function real(path: string): string {
   }
 }
 
-export const isUnder = (path: string, folder: string) => path === folder || path.startsWith(`${folder}${sep}`);
-
 const MAC_TEMPORARY = process.platform === "darwin" ? ["/private/tmp", "/var/folders", "/private/var/folders"] : [];
 
 const RUNTIME_TEMPORARY = process.platform === "linux" ? [`/run/user/${process.getuid!()}`] : [];
@@ -49,7 +49,7 @@ const TEMPORARY_ROOTS = ["/tmp", "/var/tmp", ...MAC_TEMPORARY, ...RUNTIME_TEMPOR
 function isOwnTemporary(folder: string) {
   if (!isAbsolute(folder)) return false;
   const placed = real(resolve(folder));
-  const isInRoot = TEMPORARY_ROOTS.some((root) => isUnder(placed, real(root)));
+  const isInRoot = TEMPORARY_ROOTS.some((root) => isWithin(placed, real(root)));
   return isInRoot && relative(placed, real(homedir())).startsWith("..");
 }
 
@@ -61,12 +61,12 @@ const temporaryFolders = () =>
   ].map((folder) => real(resolve(folder)));
 
 export const isTemporary = (path: string) =>
-  temporaryFolders().some((folder) => isUnder(path, folder) && path !== folder);
+  temporaryFolders().some((folder) => isWithin(path, folder) && path !== folder);
 
 export const isSink = (path: string) => /^\/dev\/(null|stdout|stderr|tty|fd\/\d+)$/.test(path);
 
 export function isInside(path: string, { cwd, isGlobal }: Folders) {
-  if (isSink(path) || (!isGlobal && isUnder(path, real(cwd)))) return true;
+  if (isSink(path) || (!isGlobal && isWithin(path, real(cwd)))) return true;
   return isTemporary(path);
 }
 
@@ -91,7 +91,7 @@ function isInTmpdir(text: string) {
   const own = process.env.TMPDIR;
   if (own && !isOwnTemporary(own)) return false;
   const folder = own || fallback;
-  return folder !== undefined && isUnder(followed(physical(`${folder}${rest}`)), followed(resolve(folder)));
+  return folder !== undefined && isWithin(followed(physical(`${folder}${rest}`)), followed(resolve(folder)));
 }
 
 const staysBelow = (rest: string) => !rest.includes("$") && !rest.split("/").includes("..");
@@ -211,7 +211,7 @@ type Cwd = { cwd: string | undefined; variables: ReadonlyMap<string, Word> };
 export const START_FOLDER = "/start folder of the machine";
 
 export const isScratchThere = (path: string, { onMachine }: { onMachine: boolean }) =>
-  isSink(path) || (onMachine ? /^\/(var\/)?tmp\//.test(path) : isUnder(path, "/tmp"));
+  isSink(path) || (onMachine ? /^\/(var\/)?tmp\//.test(path) : isWithin(path, "/tmp"));
 
 function withOwnTmpdir(word: Word, variables: ReadonlyMap<string, Word>) {
   const own = plainIn(variables, "TMPDIR");
@@ -250,7 +250,7 @@ export function followed(path: string, links = 0): string {
   const parent = dirname(path);
   if (parent === path) return path;
   const placed = join(followed(parent, links), basename(path));
-  if (isSink(placed) || isUnder(placed, "/proc")) return placed;
+  if (isSink(placed) || isWithin(placed, "/proc")) return placed;
   const link = linkAt(placed);
   if (link === undefined || links >= LINKS_FOLLOWED) return existsSync(placed) ? realpathSync(placed) : placed;
   return followed(resolve(dirname(placed), link), links + 1);
@@ -266,19 +266,15 @@ export const physical = (path: string) =>
   path.split(sep).reduce((at, segment) => {
     if (at === CLIMBED_TOO_FAR) return at;
     if (segment !== "..") return join(at, segment);
-    return at === FRESH_FOLDER || isUnder(followed(at), "/proc") ? CLIMBED_TOO_FAR : parentOf(at);
+    return at === FRESH_FOLDER || isWithin(followed(at), "/proc") ? CLIMBED_TOO_FAR : parentOf(at);
   }, sep);
 
 export const unfollowed = (path: string) => join(followed(dirname(path)), basename(path));
 
 export async function gitLines(cwd: string, args: string[]) {
-  const child = Bun.spawn(["git", "-C", cwd, ...args], {
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "ignore",
-  });
-  const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return code === 0 ? out.split("\0").filter(Boolean) : undefined;
+  if (!existsSync(cwd)) return undefined;
+  const { code, output } = await userGit(cwd, args);
+  return code === 0 ? output.split("\0").filter(Boolean) : undefined;
 }
 
 const isThere = (path: string) => existsSync(path) || linkAt(path) !== undefined;
@@ -320,9 +316,9 @@ function holdsRepository(folder: string, depth = 0): boolean {
 function settled(path: string, { cwd, isGlobal, made }: Folders) {
   if (made.has(path)) return "kept";
   const home = followed(cwd);
-  const isWithin = isUnder(path, home);
-  if (isTemporary(path) && !isWithin && !isUnder(home, path)) return "kept";
-  if (isGlobal || !isWithin || path === home || path.split(sep).includes(".git")) return "lost";
+  const isAtHome = isWithin(path, home);
+  if (isTemporary(path) && !isAtHome && !isWithin(home, path)) return "kept";
+  if (isGlobal || !isAtHome || path === home || path.split(sep).includes(".git")) return "lost";
   if (holdsRepository(path)) return "lost";
   const isRebuilt = isRelockable(path) || relative(home, path).split(sep).some(isRegeneratedName);
   return isRebuilt ? "kept" : "ask git";
@@ -376,7 +372,7 @@ export async function loses(targets: Target[], folders: Folders) {
     if (target.kind === "unknown") return true;
     const path = target.word.text.endsWith("/") ? followed(target.path) : unfollowed(target.path);
     if (isSink(target.path)) continue;
-    if (isUnder(path, "/proc") && !isSink(path)) return true;
+    if (isWithin(path, "/proc") && !isSink(path)) return true;
     if (!isSink(path)) for (const match of matched(path)) found.add(match);
   }
   return !(await areBroughtBack([...found], folders));

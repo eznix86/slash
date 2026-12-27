@@ -30,10 +30,25 @@ async function contentSignatures(folder: string, paths: string[]) {
   return signatures;
 }
 
+async function submoduleSignatures(folder: string) {
+  const staged = await userGit(folder, ["ls-files", "-z", "--stage"]);
+  const links = listed(staged.output).filter((line) => line.startsWith("160000 "));
+  const paths = links.map((line) => line.slice(line.indexOf("\t") + 1));
+  return contentSignatures(
+    folder,
+    paths.filter((path) => existsSync(join(folder, path, ".git"))),
+  );
+}
+
 async function signatureOfNested(folder: string): Promise<string> {
   const head = await userGit(folder, ["rev-parse", "--verify", "--quiet", "HEAD"]);
   const which = head.code === 0 ? ["--others"] : ["--cached", "--others"];
-  const asked = [["status", "--porcelain", "-z"], ["diff", "HEAD"], ["stash", "list"], ["for-each-ref"]];
+  const asked = [
+    ["status", "--porcelain", "-z", "--ignore-submodules=dirty"],
+    ["diff", "--ignore-submodules=dirty", "--submodule=short", "HEAD"],
+    ["stash", "list"],
+    ["for-each-ref"],
+  ];
   const answers = await Promise.all(asked.map((args) => userGit(folder, args)));
   const untracked = await userGit(folder, ["ls-files", "-z", ...which, "--exclude-standard"]);
   const ignored = await userGit(folder, [
@@ -46,6 +61,7 @@ async function signatureOfNested(folder: string): Promise<string> {
   ]);
   const signed = [
     head.output,
+    ...(await submoduleSignatures(folder)),
     ...answers.map((answer) => answer.output),
     ...(await contentSignatures(folder, listed(untracked.output))),
     JSON.stringify(await signaturesUnder(folder, listed(ignored.output))),

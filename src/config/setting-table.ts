@@ -58,6 +58,14 @@ export const SETTINGS = {
     default: "automatic",
     note: "Decides which commands are asked about. It costs money on each new command",
   },
+  sandbox: {
+    kind: "option",
+    key: "sandbox",
+    text: "Sandbox",
+    values: ["off", "background", "on"],
+    default: "off",
+    note: "Experimental. Commands write in the project and reach allowed sites. background: only / -b jobs",
+  },
   "cost-limit": {
     kind: "amount",
     key: "answerCostLimit",

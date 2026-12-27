@@ -10,6 +10,9 @@ import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import { STRAYS } from "~/machines/scripts.ts";
 import type { Machine } from "~/machines/store.ts";
+import { sandboxedEnv } from "~/agent/sandbox-env.ts";
+import type { Sandbox } from "~/sandbox/sandbox.ts";
+import { callerOf } from "~/sandbox/types.ts";
 import { RUNS } from "~/support/shell-processes.ts";
 import { messageOf } from "~/support/message-of.ts";
 
@@ -45,7 +48,7 @@ export type Working = (key: string) => Promise<() => void>;
 
 type Phase = { phase: "run" } | TellPhase;
 
-type Options = { machines: Machines; working: Working; front: FrontCommands };
+type Options = { machines: Machines; working: Working; front: FrontCommands; sandbox: Sandbox | undefined };
 
 type Result =
   | { ok: true; value: { exitCode: number; leftProcesses?: boolean; spillPath?: string } }
@@ -64,7 +67,7 @@ function endingOf(result: Result, leftovers?: string): Ending {
   return { kind: "exited", code: exitCode, leftProcesses: isMarked || !!leftProcesses, ...spilled };
 }
 
-export function commandJob(logs: JobLogs, { machines, working, front }: Options) {
+export function commandJob(logs: JobLogs, { machines, working, front, sandbox }: Options) {
   return defineTask<Input, Phase, null>({
     name: "slash.command",
     version: 1,
@@ -81,7 +84,9 @@ export function commandJob(logs: JobLogs, { machines, working, front }: Options)
           const here = async () => {
             const env = await runtime.env(context);
             if (!env) throw new Error("No environment to run the command in");
-            return env.exec(["/bin/bash", "-c", SUPERVISED, "bash", command, leftovers], options, context);
+            const caller = callerOf(task.id, "a background command");
+            const supervised = (line: string) => ["/bin/bash", "-c", SUPERVISED, "bash", line, leftovers];
+            return sandboxedEnv(sandbox, env, caller, supervised).exec(command, options, context);
           };
           const there = async (name: string) => {
             try {
@@ -97,7 +102,7 @@ export function commandJob(logs: JobLogs, { machines, working, front }: Options)
           return endingOf(result, leftovers);
         };
         const taken = async () => {
-          const result = await front.resultOf(job, context);
+          const result = await front.resultOf(job, context, task.id);
           return result ? endingOf(result) : ({ kind: "interrupted" } as const);
         };
         const how = await (adopted ? taken() : started());

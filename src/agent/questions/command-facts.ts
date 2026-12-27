@@ -1,8 +1,9 @@
 import { resolve } from "node:path";
 import { projectTexts } from "~/agent/questions/project-text.ts";
 import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
-import { areBroughtBack, followed, type Folders, isTemporary, isUnder, matched, placesOf } from "~/agent/risk/place.ts";
+import { areBroughtBack, followed, type Folders, isTemporary, matched, placesOf } from "~/agent/risk/place.ts";
 import { stops } from "~/agent/risk/stops.ts";
+import { isWithin } from "~/support/within.ts";
 
 const MOST_PATHS = 12;
 const LONGEST_SCRIPT = 300;
@@ -23,7 +24,7 @@ type Named = { word: string; path: string };
 const climbsOut = (word: string) => /^\.\.(\/|$)/.test(word);
 
 function placeOf({ word, path }: Named, { cwd }: Folders) {
-  if (isUnder(path, followed(cwd))) return "inside the project";
+  if (isWithin(path, followed(cwd))) return "inside the project";
   const isScratch = isTemporary(path) || TEMPORARY_FOLDERS.has(path);
   return isScratch && !climbsOut(word) ? "temporary folder" : "outside the project";
 }

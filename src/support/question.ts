@@ -7,7 +7,7 @@ export type FormRow = { label: string; value: string };
 export type Asked = { by?: string } & (
   | {
       kind: "approval";
-      verb: "Run" | "Write" | "Edit" | "Read" | "Search";
+      verb: "Run" | "Write" | "Edit" | "Read" | "Search" | "Allow";
       machine?: string;
       host?: string;
       reason: string;

@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import type { ToolCall } from "~/console/components/tool-group.ts";
-import { isWithin } from "~/jobs/plan.ts";
+import { isWithin } from "~/support/within.ts";
 
 const projectsOfCopies = new Map<string, string>();
 

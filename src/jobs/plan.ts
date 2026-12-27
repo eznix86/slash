@@ -1,8 +1,9 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { copiesDirectory, copyDirectory, newCopyName } from "~/jobs/copies.ts";
 import { userGit } from "~/jobs/user-git.ts";
+import { isWithin } from "~/support/within.ts";
 import { isGitInstalled } from "~/undo/repository.ts";
 import { coversWholeFolder } from "~/undo/snapshot.ts";
 
@@ -11,8 +12,6 @@ export type CopyPlan = { kind: "copy"; name: string; original: string; copy: str
 export type JobPlan = CopyPlan | { kind: "inPlace"; reason?: string };
 
 export type PlanRequest = { folder: string; home: string; isGlobal: boolean };
-
-export const isWithin = (path: string, folder: string) => path === folder || path.startsWith(`${folder}${sep}`);
 
 function repositoryRootOf(folder: string) {
   const home = realpathSync(homedir());

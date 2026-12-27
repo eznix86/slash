@@ -7,6 +7,9 @@ import type { JobLogs } from "~/agent/jobs/logs.ts";
 import { type RunningProcess, startProcess } from "~/agent/jobs/running-process.ts";
 import { endedWithUs } from "~/agent/jobs/watched.ts";
 import { said } from "~/agent/said.ts";
+import { sandboxedEnv } from "~/agent/sandbox-env.ts";
+import type { Sandbox } from "~/sandbox/sandbox.ts";
+import { type Caller, callerOf } from "~/sandbox/types.ts";
 import { messageOf } from "~/support/message-of.ts";
 
 export type Moved = "nothingQueued" | "waits" | "full" | "sent";
@@ -34,7 +37,7 @@ type Call<Result> = {
   adopt: Adopt;
 };
 
-type Adopted = { process: RunningProcess; handedOver: Promise<void> };
+type Adopted = { process: RunningProcess; handedOver: Promise<void>; caller: Caller };
 
 function movedResult(job: number, { machine }: FrontCommand, output: { text: string; truncated: boolean }) {
   const there = machine === undefined ? "" : ` on ${machine}`;
@@ -45,20 +48,22 @@ function movedResult(job: number, { machine }: FrontCommand, output: { text: str
   return { ...said(withEarlier(output, note)), structuredOutput: { output: text, truncated, exitCode: 0 } };
 }
 
-export function frontCommands({ logs, working, calls }: { logs: JobLogs; working: Working; calls: FrontCalls }) {
+type FrontOptions = { logs: JobLogs; working: Working; calls: FrontCalls; sandbox?: Sandbox };
+
+export function frontCommands({ logs, working, calls, sandbox }: FrontOptions) {
   const inFront = new Map<TaskId, InFront>();
   const adopted = new Map<number, Adopted>();
 
   async function moveToBackground(
     process: RunningProcess,
-    startedAt: number,
+    { startedAt, caller }: { startedAt: number; caller: Caller },
     { command, api, context, adopt }: Call<unknown>,
   ) {
     const handedOver = Promise.withResolvers<void>();
     let held: number | undefined;
     const hold = (job: number) => {
       held = job;
-      adopted.set(job, { process, handedOver: handedOver.promise });
+      adopted.set(job, { process, caller, handedOver: handedOver.promise });
     };
     try {
       const job = await adopt({ ...command, startedAt }, hold, api, context).catch((error: unknown) => {
@@ -85,6 +90,7 @@ export function frontCommands({ logs, working, calls }: { logs: JobLogs; working
     const { api, execute } = call;
     let process: RunningProcess | undefined;
     let startedAt = 0;
+    const caller = callerOf(api.taskId);
     let asked = Promise.withResolvers<void>();
     let answer: PromiseWithResolvers<Outcome> | undefined;
     let isStopped = false;
@@ -122,7 +128,8 @@ export function frontCommands({ logs, working, calls }: { logs: JobLogs; working
           }
           startedAt = api.now();
           const isHere = call.command.machine === undefined;
-          process = startProcess(api.env!, isHere ? endedWithUs(command) : command, options, context);
+          const here = () => sandboxedEnv(sandbox, api.env!, caller, endedWithUs);
+          process = startProcess(isHere ? here() : api.env!, command, options, context);
           inFront.set(api.taskId, entry);
           return process.result.then((ran) => {
             if (!ran.ok && ran.error.code === "aborted") lastWords = ran.error.message;
@@ -141,7 +148,7 @@ export function frontCommands({ logs, working, calls }: { logs: JobLogs; working
       while (await Promise.race([asked.promise.then(() => true), ended])) {
         if (process!.hasEnded() || isStopped) break;
         isMoving = true;
-        const moved = await moveToBackground(process!, startedAt, call).finally(() => (isMoving = false));
+        const moved = await moveToBackground(process!, { startedAt, caller }, call).finally(() => (isMoving = false));
         reply(moved ? "moved" : "full");
         if (moved) return moved;
       }
@@ -165,10 +172,11 @@ export function frontCommands({ logs, working, calls }: { logs: JobLogs; working
       return outcomes.length === 0 || outcomes.length < unfinishedCalls ? "waits" : "sent";
     },
     stopCall: (task: TaskId) => inFront.get(task)?.stop() === true,
-    async resultOf(job: number, context: Context) {
+    async resultOf(job: number, context: Context, task?: TaskId) {
       const held = adopted.get(job);
       if (!held) return undefined;
-      const { process, handedOver } = held;
+      const { process, handedOver, caller } = held;
+      if (task !== undefined) caller.moveTo(task, "a background command");
       context.abortSignal?.addEventListener("abort", process.kill, { once: true });
       if (context.abortSignal?.aborted) process.kill();
       await handedOver;

@@ -10,9 +10,14 @@ import type { ModelRequest } from "~/agent/subagents/model.ts";
 import type { AllowedList } from "~/config/allowed.ts";
 import type { JudgeChoice } from "~/models/judge-models.ts";
 import type { Terminals } from "~/agent/terminals/terminals.ts";
+import type { SandboxMode } from "~/sandbox/types.ts";
 import type { Live } from "~/agent/live.ts";
 
 export type Guard = {
+  sandbox?: {
+    mode: () => Promise<SandboxMode>;
+    slashHome: string;
+  };
   person: boolean;
   asksBeforeRisky: () => Promise<boolean>;
   costLimit: () => Promise<number | undefined>;

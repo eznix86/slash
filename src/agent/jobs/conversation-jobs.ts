@@ -19,6 +19,7 @@ import { frontSubagents } from "~/agent/subagents/front.ts";
 import { createSlots } from "~/agent/subagents/slots.ts";
 import { counted } from "~/support/counted.ts";
 import type { Live } from "~/agent/live.ts";
+import type { Sandbox } from "~/sandbox/sandbox.ts";
 
 const MOST_AGENTS = 3;
 const TAIL_OF_A_READ = { lines: 200, characters: 16_000 };
@@ -29,6 +30,7 @@ export type ConversationJobsOptions = Live & {
   beside: () => JobInfo[];
   machines: Machines;
   working: Working;
+  sandbox: Sandbox | undefined;
 };
 
 export function createConversationJobs({
@@ -39,6 +41,7 @@ export function createConversationJobs({
   beside,
   machines,
   working,
+  sandbox,
 }: ConversationJobsOptions) {
   const logs = jobLogs(session);
 
@@ -53,9 +56,9 @@ export function createConversationJobs({
   });
 
   const calls = frontCalls();
-  const front = frontCommands({ logs, working, calls });
+  const front = frontCommands({ logs, working, calls, sandbox });
   const agents = frontSubagents(calls);
-  const command = commandJob(logs, { machines, working, front });
+  const command = commandJob(logs, { machines, working, front, sandbox });
   const agent = agentJob(logs, takeSlot);
 
   const allJobs = async (context: Context) => (await harness().snapshot(JobsDoc, root().id, context))?.jobs ?? [];

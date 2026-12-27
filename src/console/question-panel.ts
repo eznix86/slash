@@ -48,6 +48,8 @@ type AnswerKey = { key: string; does: string; tone?: "strong" | "yes" | "no" };
 
 const YES_ONCE: AnswerKey = { key: "y", does: "once", tone: "yes" };
 const NO: AnswerKey = { key: "n", does: "no", tone: "no" };
+const IN_THIS_SESSION: AnswerKey = { key: "a", does: "this session" };
+const EVERYWHERE: AnswerKey = { key: "g", does: "everywhere" };
 const WRITING: AnswerKey[] = [
   { key: "enter", does: "send" },
   { key: "esc", does: "back" },
@@ -262,7 +264,8 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
 
   function approvalKeys({ verb, machine, covers, lasting }: Approval, columns: number): AnswerKey[] {
     if (covers === undefined) return [YES_ONCE, NO];
-    const everywhere = lasting ? [{ key: "g", does: "everywhere" }] : [];
+    const everywhere = lasting ? [EVERYWHERE] : [];
+    if (verb === "Allow") return [YES_ONCE, IN_THIS_SESSION, ...everywhere, NO];
     const always = (what: string) => [
       YES_ONCE,
       { key: "a", does: `always in this session: ${what}` },

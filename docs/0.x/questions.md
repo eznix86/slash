@@ -49,7 +49,7 @@ The fixed rules alone decide for `write`, `edit`, `read` and `grep`, for lines t
 slash asks `shows private data` before `bash`, `read` or `grep` shows one of these:
 
 - files in `~/.ssh`, except `config`, `known_hosts`, `authorized_keys` and `*.pub`
-- `~/.aws`, `~/.kube`, `~/.netrc`, `~/.npmrc`, `~/.pgpass`, `~/.git-credentials`, `~/.gnupg`, `~/.azure`, `~/.docker/config.json`, `~/.config/gcloud`, `~/.config/gh/hosts.yml`
+- `~/.aws`, `~/.kube`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, `~/.pgpass`, `~/.git-credentials`, `~/.gnupg`, `~/.azure`, `~/.docker/config.json`, `~/.cargo/credentials.toml`, `~/.claude/.credentials.json`, `~/.config/gcloud`, `~/.config/gh`, `~/.config/op`
 - `~/.slash/auth.json`
 - key files anywhere: `*.pem`, `*.key`, `*.p12`, `*.pfx` and `id_*`, except `*.pub`
 - `.env` files that hold values. `.env.example` is free, and so is a `.env` file that git already holds
@@ -107,7 +107,7 @@ A folder outside, or one that holds a `.git`, is never free.
 
 `y` allows this one action. `n` takes a reason for the agent.
 
-`g` allows what `a` allows, in every project and every later session. slash keeps it in `~/.slash/allowed.json`. If that file is damaged, nothing in it counts, a question says so once, and `g` is not offered. Once something is kept, `/ settings` has the row `Always allowed`. It lists what is kept, and Enter removes one. `g` is not offered when `a` is not, and never for production.
+`g` allows what `a` allows, in every project and every later session. slash keeps it in `~/.slash/allowed.json`, together with the sites and files of the [sandbox](#sandbox). If that file is damaged, nothing in it counts, a question says so once, and `g` is not offered. Once something is kept, `/ settings` has the row `Always allowed`. It lists what is kept, and Enter removes one. `g` is not offered when `a` is not, and never for production.
 
 `a` allows exactly what the line says, for the rest of the session.
 
@@ -142,6 +142,34 @@ Esc or Ctrl+C during an answer closes the question, also before it takes answer 
 The agent can ask you to choose between 2 to 4 answers, or to write your own.
 
 With a `cost-limit`, no new model request starts over the limit until you say `y`, which allows the double. `n`, Esc and Ctrl+C stop the answer. Compaction requests are not held.
+
+## Sandbox
+
+The sandbox is experimental. `/ settings sandbox on` runs the `bash` commands of the agent in a sandbox. `background` does it only for `/ -b` jobs. It is `off` without a choice. It uses [sandbox-runtime](https://github.com/anthropics/sandbox-runtime).
+
+A command in the sandbox:
+
+- writes only in the project, the temporary folders and the usual caches. In the global conversation, not in your home folder
+- reads everything but places with secrets, such as `~/.ssh` keys, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.cargo/credentials.toml`, `~/.config/op` and `~/.slash/auth.json`. `ssh` and `git` still use your SSH agent
+- reaches no site that you did not allow
+
+```text
+● Allow this? the sandbox holds a connection to a new site
+  registry.npmjs.org
+y once · a this session · g everywhere · n no
+```
+
+A connection waits for your answer. A file that is blocked makes the command fail: after a yes, the command runs again from the beginning. A yes covers only the file that the question names, not its folder. When the name is a folder, the question says that the yes covers the whole folder. On Linux, a new `.lock` file is never asked about. Reading and writing are allowed apart. `g` saves the site or the file, never the command, in `~/.slash/allowed.json`. Without a terminal, a block is an error for the agent. A command is run four times at most. Nothing in the slash home is ever asked about. A yes to a site counts for all commands that run at that moment. A time limit does not count the time that a question waits.
+
+Your own `!` commands, terminals, `write`, `edit` and commands on [machines](./machines) are not in the sandbox. The questions about risky actions are still asked, and they come first. A yes to one of them does not open the sandbox.
+
+macOS needs nothing more. Linux needs `bubblewrap`, `socat` and `ripgrep`. When the sandbox cannot run, slash says so and runs commands without it. In a container, `bubblewrap` often needs more rights, for Docker `--security-opt seccomp=unconfined --security-opt systempaths=unconfined`.
+
+[Some things do not work in it](./settings#sandbox). Also:
+
+- on Linux, a blocked write is asked about only when the error names the file
+- on Linux, a yes for a new file makes it empty before the command starts again. A plain `mkdir` then says that the folder exists
+- on Linux, Unix sockets cannot be closed as a whole, or your SSH agent would not work. These are hidden: `/run`, the sockets of running tasks, those of `tmux`, `screen`, `ssh`, X11, Emacs, Neovim, VS Code, kitty and Docker in their usual places, and every socket up to two folders deep in the temporary folders. A socket anywhere else, or one made after a command starts, stays open to it
 
 ## When nobody can answer
 

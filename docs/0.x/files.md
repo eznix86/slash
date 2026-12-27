@@ -35,6 +35,7 @@ The folder name comes from the folder path. `/Users/ada/My Project` becomes `use
 | --------------- | -------------------------------------- |
 | `auth.json`     | the run stops and names the file       |
 | `settings.json` | the run stops and names the file       |
+| `allowed.json`  | nothing in it counts, a question says so |
 | `todos.json`    | the file is named, and the run goes on |
 | `updates.json`  | it counts as never checked             |
 

@@ -21,6 +21,7 @@ There is one set of settings for every folder and the global conversation.
 | `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
 | `ask-first`      | ask before [risky actions](./questions)                                 | on               |
 | `judge-model`    | the model that [judges commands](./questions#the-judge-model)           | `automatic`      |
+| `sandbox`        | experimental: run commands in a [sandbox](#sandbox)                     | `off`            |
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
 | `compact-at`     | the tokens of context at which [compaction](./compaction) starts        | `default`        |
 | `compact-idle`   | compaction while idle above this many tokens                            | `150K`           |
@@ -46,6 +47,7 @@ There is one set of settings for every folder and the global conversation.
 | `compact-at`              | tokens such as `300K`, or `default`                           |
 | `compact-idle`            | tokens, or `off`                                              |
 | `updates`                 | `automatic`, `tell` or `off`                                  |
+| `sandbox`                 | `off`, `background` or `on`                                   |
 
 Tokens are 20K or more. An amount over what the model allows changes nothing.
 
@@ -57,9 +59,26 @@ Once you answered `g`, the screen has one more row, `Always allowed`: what you a
 
 The details are not a setting: Ctrl+O [shows them](./working#details).
 
+## Sandbox
+
+The `sandbox` setting is experimental. It runs the commands of the agent with limits, as [the sandbox](./questions#sandbox) describes. These things do not work inside it:
+
+- `docker`
+- `git clone` into the project
+- `git config` and `git remote add`
+- `ps`, on macOS
+- `git add -A` and `git add .`, on Linux. Name the files
+- reaching a server that an earlier command started, on Linux
+- `sed -i` outside the project, and `git add` in a subfolder of a repository: a yes covers one file, and these tools make new files beside it
+
+Two things to know:
+
+- On macOS, a command reaches servers on your own computer without a question.
+- On Linux, a hidden secret looks like a missing file. What a command writes into a hidden folder is lost.
+
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `subagent-model`, `ask-first`, `judge-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `notifications`, `sandbox`, `subagent-model`, `ask-first`, `judge-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 

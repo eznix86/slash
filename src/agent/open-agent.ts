@@ -50,6 +50,11 @@ import type { Memory } from "~/memory/store.ts";
 import type { MachineStore } from "~/machines/store.ts";
 import { type Machines, machinesFrom } from "~/agent/machines/open-machines.ts";
 import type { Live } from "~/agent/live.ts";
+import type { QuestionDesk } from "~/agent/questions/desk.ts";
+import { sandboxQuestion } from "~/agent/questions/sandbox.ts";
+import { subagentSandbox } from "~/agent/sandbox-bash.ts";
+import { systemRuntime } from "~/sandbox/runtime.ts";
+import { createSandbox } from "~/sandbox/sandbox.ts";
 
 function introduction(cwd: string | undefined) {
   return `You are a coding agent working in ${cwd}. Use the tools to read, change and run code. Be concise.`;
@@ -123,6 +128,25 @@ const NO_COMPACTION_SETTINGS = { at: async () => undefined, idleAbove: async () 
 
 const UNGUARDED: Guard = { person: false, asksBeforeRisky: async () => false, costLimit: async () => undefined };
 
+type Confining = { project: string | undefined; isJob: boolean; desk: QuestionDesk; warn: (message: string) => void };
+
+function sandboxFor({ person, sandbox }: Guard, { project, isJob, desk, warn }: Confining) {
+  if (!sandbox) return undefined;
+  return createSandbox({
+    runtime: systemRuntime(),
+    slashHome: sandbox.slashHome,
+    project,
+    person,
+    isOn: async () => {
+      const chosen = await sandbox.mode();
+      return chosen === "on" || (chosen === "background" && isJob);
+    },
+    granted: async (context) => [...(await desk.everywhere()).keys, ...(await desk.granted(context))],
+    ask: sandboxQuestion(desk),
+    warn,
+  });
+}
+
 export async function openAgent(options: AgentOptions, context: Context) {
   const { session, cwd, models, model, homeInstructions, warn, followsCwd, todos, clock } = options;
   const thinkingLevel = options.thinking ?? null;
@@ -161,6 +185,12 @@ export async function openAgent(options: AgentOptions, context: Context) {
     machines,
     requested: options.requestedModel,
   });
+  const sandbox = sandboxFor(guard, {
+    project: followsCwd ? undefined : cwd,
+    isJob: options.job !== undefined,
+    desk: asking.desk,
+    warn,
+  });
   const chosen = options.compaction ?? NO_COMPACTION_SETTINGS;
   let compactAt: number | undefined;
   let usersSession: string | undefined;
@@ -190,14 +220,16 @@ export async function openAgent(options: AgentOptions, context: Context) {
     machines,
     working: undo.working,
     beside,
+    sandbox,
   });
   const terminals = createTerminals({ ...opened, changed: jobs.changed, warn });
   const web = webTools({ network: options.network ?? systemNetwork, clock });
   const lookup = options.modelList && modelTools(options.modelList);
+  const confinement = subagentSandbox(sandbox);
   const { offered, ownToSubagents } = subagents({
     lookup,
     web,
-    guards: asking.everywhere,
+    guards: [...asking.everywhere, confinement],
     workspace: shared,
     machines: reach,
     requested: options.requestedModel,
@@ -234,7 +266,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   if (options.sessionName) toolSets.push(nameTools(options.sessionName));
   if (options.job) toolSets.push(jobExtension(options.job));
   const extensions = [...toolSets, ...asking.everywhere, shared];
-  for (const extension of new Set([...extensions, ...ownToSubagents])) registry.install(extension);
+  for (const extension of new Set([...extensions, ...ownToSubagents, confinement])) registry.install(extension);
 
   const sentWithEveryRequest = [
     introduction(cwd),
@@ -284,6 +316,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   async function close() {
     await using steps = new AsyncDisposableStack();
     steps.defer(() => undo.end());
+    steps.defer(() => sandbox?.close());
     steps.use(commands);
     steps.defer(() => harness.close(context));
     steps.defer(() => terminals[Symbol.asyncDispose]());

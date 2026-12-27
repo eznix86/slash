@@ -3,7 +3,7 @@ import type { Finding, Judged, Place, ToolUse, Workspace } from "~/agent/risk/fi
 import { grantFor } from "~/agent/risk/grant.ts";
 import { fromEveryFolder, type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import { globally } from "~/agent/risk/outside.ts";
-import { isFreeRemotely, isScratchThere, isUnder, START_FOLDER, targetOf } from "~/agent/risk/place.ts";
+import { isFreeRemotely, isScratchThere, START_FOLDER, targetOf } from "~/agent/risk/place.ts";
 import { brokenReading, NEVER_KEPT, type Rule, RULES, RISKY_WORD, unreadableSays } from "~/agent/risk/rules.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { hostNamesIn, logsIn, operandsOf, portIn, sshCall } from "~/agent/risk/ssh.ts";
@@ -12,6 +12,7 @@ import { copyOf, replacedBy, writtenTo } from "~/agent/risk/written.ts";
 import type { ProductionReach } from "~/machines/production.ts";
 import type { Found } from "~/machines/scripts.ts";
 import { type Machine, machineName } from "~/machines/store.ts";
+import { isWithin } from "~/support/within.ts";
 
 const COPIES = new Set(["scp", "rsync"]);
 const REMOTE_PATH = /^([a-z+]+:\/\/[^/]+|(?:[^/@:]+@)?(?:\[[^\]]*\]|[^/:@[]+)(?=:))/;
@@ -134,7 +135,7 @@ async function anyInProduction(running: Running, reach: ProductionReach) {
   return false;
 }
 
-const isWithin = ({ path }: Found, { folder }: Workspace) => isUnder(path, folder) && !path.split("/").includes("..");
+const isThereIn = ({ path }: Found, { folder }: Workspace) => isWithin(path, folder) && !path.split("/").includes("..");
 
 function folderBeforePattern(path: string) {
   const { dir, base } = posix.parse(path);
@@ -152,7 +153,7 @@ async function isHeld(words: Word[], { cwd, variables }: Invocation, workspace: 
     paths.push(path);
   }
   const found = await workspace.look(paths);
-  return found !== undefined && found.every((one) => isWithin(one, workspace));
+  return found !== undefined && found.every((one) => isThereIn(one, workspace));
 }
 
 async function writesOverAFile(invocation: Invocation, workspace: Workspace) {
@@ -242,7 +243,7 @@ async function ofFile(name: string, path: string, { machine, workspace }: OnMach
   const on = machineName(machine);
   const [found] = (await workspace?.look([workspace.place(path)])) ?? [];
   if (workspace && found) {
-    if (isWithin(found, workspace) || isScratchThere(found.path, { onMachine: true })) return free;
+    if (isThereIn(found, workspace) || isScratchThere(found.path, { onMachine: true })) return free;
     const folder = posix.dirname(found.path);
     return asksToWrite(onThatMachine(machine, "outside", name, folder), `${name} in ${folder} on ${on}`);
   }

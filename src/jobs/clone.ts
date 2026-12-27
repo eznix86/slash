@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { readFile, readlink, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { isWithin } from "~/jobs/plan.ts";
+import { isWithin } from "~/support/within.ts";
 import { userGit } from "~/jobs/user-git.ts";
 
 const CLONING = process.platform === "darwin" ? ["-c", "-R", "-p"] : ["-a", "--reflink=auto"];

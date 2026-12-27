@@ -1,10 +1,11 @@
 import { join } from "node:path";
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import { followed, type Folders, isSink, isUnder, placesOf } from "~/agent/risk/place.ts";
+import { followed, type Folders, isSink, placesOf } from "~/agent/risk/place.ts";
 import { afterFlags, operands, REMOVERS, texts } from "~/agent/risk/words.ts";
 import { valuedBy } from "~/agent/risk/flags.ts";
 import { writtenTo } from "~/agent/risk/written.ts";
 import { homeDirectory } from "~/config/home.ts";
+import { isWithin } from "~/support/within.ts";
 
 const isGitPath = (path: string) => {
   const parts = path.split("/");
@@ -16,8 +17,8 @@ export const isOfGit = (path: string) => isGitPath(path) || isGitPath(followed(p
 
 export function isOfSlash(path: string, cwd: string) {
   const [placed, home, project] = [path, homeDirectory(), cwd].map((one) => followed(one));
-  const isOwnCopy = project !== home && isUnder(project!, home!) && isUnder(placed!, project!);
-  return isUnder(placed!, home!) && !isOwnCopy;
+  const isOwnCopy = project !== home && isWithin(project!, home!) && isWithin(placed!, project!);
+  return isWithin(placed!, home!) && !isOwnCopy;
 }
 
 export const isOfInstructions = (path: string) => followed(path) === join(followed(homeDirectory()), "AGENTS.md");

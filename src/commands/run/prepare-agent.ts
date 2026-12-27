@@ -105,6 +105,7 @@ const guardOf = ({ settings, catalog, home, testedClassifiers }: App, person: bo
   person,
   judging: () => chosenJudge({ catalog, settings, testedClassifiers }, provider),
   allowed: openAllowed(home.allowedFile, home.allowedLockFile),
+  sandbox: { mode: () => settings.optionOf("sandbox"), slashHome: home.directory },
   asksBeforeRisky: () => settings.isOn("ask-first"),
   costLimit: () => settings.costLimit(),
 });

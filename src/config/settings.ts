@@ -95,8 +95,8 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
   }
   const saveJudge = (judge: JudgeSetting) => save(() => ({ [SETTINGS["judge-model"].key]: judge }));
 
-  async function optionOf(name: OptionName) {
-    return (await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default;
+  async function optionOf<Name extends OptionName>(name: Name) {
+    return ((await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default) as OptionValue<Name>;
   }
 
   return {

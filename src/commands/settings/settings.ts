@@ -78,8 +78,8 @@ async function screenRows(app: App): Promise<SettingRow<RowName>[]> {
   const rows: SettingRow<RowName>[] = await settingRows(app);
   const count = (await allowedOf(app).list()).length;
   if (count === 0) return rows;
-  const value = `${count} ${count === 1 ? "command" : "commands"}`;
-  const note = "What you answered g to. No question is asked for it";
+  const value = `${count} ${count === 1 ? "entry" : "entries"}`;
+  const note = "What you answered g to: commands, sites and files";
   return [...rows, { kind: "choice", name: "allowed", text: "Always allowed", value, note }];
 }
 

@@ -61,6 +61,7 @@ export type Spending =
 export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
   const changes = createChanges();
   let hasSaidDamaged = false;
+  const listening = new Map<number, (reply: Reply) => void>();
   const deskOf = (tx: Tx) => tx.doc(DeskDoc, root().id);
   const read = async (context: Context) => (await harness().snapshot(DeskDoc, root().id, context)) ?? undefined;
   const update = <T>(change: (desk: Awaited<ReturnType<typeof deskOf>>, tx: Tx) => T, context: Context) =>
@@ -108,7 +109,8 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
       const entry = (await deskOf(tx)).pending.find((one) => one.task === id);
       if (!entry) return;
       const { asked } = entry;
-      if (asked.kind !== "cost") await tx.signal(entry.task, ReplySignal, REPLY_KEY, { ...reply });
+      if (asked.kind !== "cost" && !listening.has(id))
+        await tx.signal(entry.task, ReplySignal, REPLY_KEY, { ...reply });
       const desk = await deskOf(tx);
       if (asked.kind === "cost") {
         if (reply.kind !== "goOn") return;
@@ -121,6 +123,36 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
       }
       desk.pending = desk.pending.filter((one) => one.task !== id);
     }, context);
+    listening.get(id)?.(reply);
+  }
+
+  async function ask(task: TaskId, asked: Asked, context: Context, { onAlways = [], onEverywhere }: Grants = {}) {
+    await harness().commit(async (tx) => {
+      const desk = await deskOf(tx);
+      const kept = await Promise.all(desk.pending.map((entry) => isLive(tx, entry.task)));
+      const next = { task, asked, onAlways, ...(onEverywhere ? { onEverywhere } : {}) };
+      const isThere = desk.pending.some((entry) => Bun.deepEquals(JSON.parse(JSON.stringify(entry)), next));
+      if (isThere && !kept.includes(false)) return;
+      desk.pending = desk.pending.filter((entry, at) => kept[at] && entry.task !== task);
+      desk.pending.push(next);
+    }, context);
+  }
+
+  async function consult(task: TaskId, asked: Asked, context: Context, grants: Grants, ended: AbortSignal) {
+    const { promise, resolve } = Promise.withResolvers<Reply>();
+    const withdraw = () => resolve({ kind: "dismissed" });
+    const signal = context.abortSignal ? AbortSignal.any([ended, context.abortSignal]) : ended;
+    listening.set(task, resolve);
+    signal.addEventListener("abort", withdraw, { once: true });
+    try {
+      if (signal.aborted) return { kind: "dismissed" } as const;
+      await ask(task, asked, BACKGROUND_CONTEXT, grants);
+      return await promise;
+    } finally {
+      listening.delete(task);
+      signal.removeEventListener("abort", withdraw);
+      await update((desk) => void (desk.pending = desk.pending.filter((one) => one.task !== task)), BACKGROUND_CONTEXT);
+    }
   }
 
   async function covered(context: Context) {
@@ -151,17 +183,8 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
       const total = await spent(context);
       await harness().commit((tx) => answerStarts(tx, total), context);
     },
-    async ask(task: TaskId, asked: Asked, context: Context, { onAlways = [], onEverywhere }: Grants = {}) {
-      await harness().commit(async (tx) => {
-        const desk = await deskOf(tx);
-        const kept = await Promise.all(desk.pending.map((entry) => isLive(tx, entry.task)));
-        const next = { task, asked, onAlways, ...(onEverywhere ? { onEverywhere } : {}) };
-        const isThere = desk.pending.some((entry) => Bun.deepEquals(JSON.parse(JSON.stringify(entry)), next));
-        if (isThere && !kept.includes(false)) return;
-        desk.pending = desk.pending.filter((entry, at) => kept[at] && entry.task !== task);
-        desk.pending.push(next);
-      }, context);
-    },
+    ask,
+    consult,
     granted: async (context: Context) => (await read(context))?.granted ?? [],
     async everywhere() {
       const { entries, damaged } = allowed ? await allowed.load() : { entries: [], damaged: undefined };

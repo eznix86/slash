@@ -2,27 +2,15 @@ import { lstatSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import type { Invocation } from "~/agent/risk/invocations.ts";
-import { followed, gitLines, isUnder, matched, placesOf } from "~/agent/risk/place.ts";
+import { followed, gitLines, matched, placesOf } from "~/agent/risk/place.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import { findRoots, literal, operands, valueOf } from "~/agent/risk/words.ts";
 import { filesBelow, NOTHING_IGNORED } from "~/agent/subagents/search-files.ts";
 import { ignoresAbove } from "~/agent/subagents/search-ignores.ts";
 import { homeDirectory } from "~/config/home.ts";
+import { SECRET_PLACES } from "~/support/secret-places.ts";
+import { isWithin } from "~/support/within.ts";
 
-const PRIVATE_PLACES = [
-  ".ssh",
-  ".aws",
-  ".kube",
-  ".netrc",
-  ".git-credentials",
-  ".npmrc",
-  ".pgpass",
-  ".gnupg",
-  ".azure",
-  ".docker/config.json",
-  ".config/gh/hosts.yml",
-  ".config/gcloud",
-];
 const OPEN_IN_SSH = /^(config|known_hosts(\.old)?|authorized_keys|.*\.pub)$/;
 const PRIVATE_NAME = /^(id_[\w-]+|.+\.(pem|key|p12|pfx))$/;
 const ENV_FILE = /^(\.env(\..+)?|.+\.env)$/;
@@ -40,7 +28,7 @@ export function namesPrivate(path: string) {
   if (name.endsWith(".pub")) return false;
   if (isKeptPrivate(name) || path.endsWith(".slash/auth.json")) return true;
   const whole = `/${path}/`;
-  const isHeld = PRIVATE_PLACES.some((place) => whole.includes(`/${place}/`));
+  const isHeld = SECRET_PLACES.some((place) => whole.includes(`/${place}/`));
   return isHeld && !(OPEN_IN_SSH.test(name) && whole.includes("/.ssh/"));
 }
 
@@ -60,8 +48,8 @@ function isSecretHere(path: string) {
   if (ENV_FILE.test(name)) return !SAMPLE.test(name) && holdsValues(path);
   if (PRIVATE_NAME.test(name) || path === join(followed(homeDirectory()), "auth.json")) return true;
   const homes = [homedir(), followed(homedir())];
-  const isHeld = homes.some((home) => PRIVATE_PLACES.some((place) => isUnder(path, join(home, place))));
-  const isOpen = OPEN_IN_SSH.test(name) && homes.some((home) => isUnder(path, join(home, ".ssh")));
+  const isHeld = homes.some((home) => SECRET_PLACES.some((place) => isWithin(path, join(home, place))));
+  const isOpen = OPEN_IN_SSH.test(name) && homes.some((home) => isWithin(path, join(home, ".ssh")));
   return isHeld && !isOpen;
 }
 
@@ -114,7 +102,7 @@ function isDuplicate({ program, args, cwd, isRemote }: Invocation) {
   const into = plain.at(-1)?.text;
   if (program !== "cp" || isRemote || cwd === undefined || plain.length !== 2 || into === undefined) return false;
   const [target] = placesOf([literal(into)], { cwd, variables: new Map() });
-  if (!target || !isUnder(followed(target.path), followed(cwd))) return false;
+  if (!target || !isWithin(followed(target.path), followed(cwd))) return false;
   const isFolder = lstatSync(target.path, { throwIfNoEntry: false })?.isDirectory() === true;
   return isKeptPrivate(basename(isFolder ? plain[0]!.text : target.path));
 }
