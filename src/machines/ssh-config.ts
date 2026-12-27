@@ -36,7 +36,7 @@ async function readHosts(file: string, reading: Reading) {
       comment === undefined ? [quoted ?? bare!] : [],
     );
     if (keyword.toLowerCase() === "host") {
-      for (const word of words) if (!/^[!-]|[*?]/.test(word)) reading.hosts.add(word);
+      for (const word of words.filter((word) => !/^[!-]|[*?]/.test(word))) reading.hosts.add(word);
     }
     if (keyword.toLowerCase() === "include" && reading.depth < DEEPEST) await include(words, reading);
   }

@@ -4,6 +4,7 @@ printWidth = 120
 [lint.rules]
 "no-restricted-imports" = ["error", { patterns = [{ regex = "^\\.\\.?(/|$)", message = "Import with ~/ instead." }] }]
 "import/no-cycle" = "error"
+"max-depth" = ["error", 3]
 "import/no-restricted-paths" = [
   "error",
   { zones = [
@@ -179,6 +180,10 @@ printWidth = 120
     ] },
   ] },
 ]
+
+[[lint.overrides]]
+files = ["src/agent/risk/shell.ts"]
+rules = { "max-depth" = "off" }
 
 [test]
 preload = ["./test/support/quiet-notifications.ts"]

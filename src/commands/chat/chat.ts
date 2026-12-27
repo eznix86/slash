@@ -42,10 +42,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
       try {
         arrived = await arrive(app, visit);
       } catch (error) {
-        if (!back) throw error;
-        if (visit.kind === "session" && visit.claim !== held) await visit.claim[Symbol.asyncDispose]();
-        returnTo(app, back, error);
-        visit = back.visit;
+        visit = await goBack(app, { visit, back, held, error });
         back = undefined;
         continue;
       }
@@ -132,7 +129,12 @@ function wayBack(stay: Stay): Visit {
   return { ...sameSession(present), model, seen, leftFinished };
 }
 
-function returnTo(app: App, { folder }: Return, error: unknown) {
+type Setback = { visit: Visit; back: Return | undefined; held: Claim | undefined; error: unknown };
+
+async function goBack(app: App, { visit, back, held, error }: Setback) {
+  if (!back) throw error;
+  if (visit.kind === "session" && visit.claim !== held) await visit.claim[Symbol.asyncDispose]();
   sayFailure(app.terminal, error);
-  process.chdir(folder);
+  process.chdir(back.folder);
+  return back.visit;
 }
