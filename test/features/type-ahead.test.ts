@@ -8,13 +8,13 @@ afterEach(() => project.remove());
 async function signIn(env: Record<string, string> = {}) {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["providers"], { LOGIN_DELAY_MS: "400", ...env });
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("alpha");
   return run;
 }
 
 async function storesKeyUnseen(run: ReturnType<typeof startInTerminal>) {
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect((await project.read("auth.json")).alpha.key).toBe("sk-secret-value");

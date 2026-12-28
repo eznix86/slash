@@ -33,7 +33,7 @@ async function connected(address: string, { others = [] as string[], model = und
 async function connecting(typed: string) {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("ollama");
   run.type("\r");
   await run.shows("Ollama server address");
@@ -45,7 +45,7 @@ async function connecting(typed: string) {
 test("connecting stores the address, with a scheme and without the API path, and asks for no key", async () => {
   server = fakeOllama();
   const run = await connecting(`${server.url.host}/v1/`);
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(await project.read("auth.json")).toEqual({

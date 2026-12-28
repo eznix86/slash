@@ -89,7 +89,7 @@ test("a change of model keeps the schedule without a word about it", async () =>
   const chat = startInTerminal(project, ["-i", "go"], { JOB_CONTROL: "off", ...daily() });
   await shown(chat, /Started\.[\s\S]*Ask anything/);
   chat.type("/models\r");
-  await shown(chat, "Choose the default model");
+  await shown(chat, "Default model\n");
   chat.type("big");
   await shown(chat, /big/);
   chat.type("\r");

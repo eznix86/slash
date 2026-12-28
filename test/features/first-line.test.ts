@@ -22,7 +22,7 @@ test("on plain stderr the first line is the same text", async () => {
 test("after a model choice, the first line names the chosen model", async () => {
   await Bun.write(`${project.home}/auth.json`, JSON.stringify({ beta: { type: "api_key", key: "k" } }));
   const run = startInTerminal(project, ["hello"]);
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   expect(run.screen()).not.toContain("/ in ");
   run.type("\r");
   expect(await run.child.exited).toBe(0);

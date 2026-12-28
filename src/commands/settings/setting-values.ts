@@ -16,10 +16,11 @@ import type { SettingRow } from "~/console/prompts/settings-list.ts";
 import { listModels } from "~/models/choose-default.ts";
 import { shownJudge } from "~/auth/choose-judge.ts";
 import { judgeModels } from "~/models/judge-models.ts";
+import type { modelNames } from "~/models/model-names.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { compactCount, dollars } from "~/console/measurements.ts";
 
-type Listed = { key: string; label: string; choice: ModelChoice };
+type Listed = { key: string; choice: ModelChoice };
 
 const UNITS: Record<string, number> = { "": 1, k: 1000, m: 1_000_000 };
 
@@ -50,6 +51,27 @@ async function rowOf(app: App, name: SettingName): Promise<SettingRow<SettingNam
   const { text, note } = setting;
   const kind = setting.kind === "switch" ? "switch" : "choice";
   return { kind, name, text, note, value: await valueOf(app, name) };
+}
+
+const SAME_AS_CONVERSATION = "same as the conversation";
+
+type ModelNames = ReturnType<typeof modelNames>;
+
+export async function screenValue(app: App, { name, value }: SettingRow<SettingName>, nameOf: ModelNames) {
+  const setting = named(name);
+  switch (setting.kind) {
+    case "model": {
+      const unset = SETTINGS[setting.name].default === "builtIn" ? app.defaultModel : undefined;
+      const choice = (await app.settings.savedModelOf(setting.name)) ?? unset;
+      return choice ? nameOf(choice) : SAME_AS_CONVERSATION;
+    }
+    case "judge": {
+      const judge = await app.settings.savedJudge();
+      return typeof judge === "object" ? nameOf(judge) : value;
+    }
+    default:
+      return value;
+  }
 }
 
 async function valueOf(app: App, name: SettingName) {

@@ -34,8 +34,14 @@ export function openCatalog(providers: readonly Provider[], credentials: Credent
     return local.length > 0 ? [...(await models.refresh({ providers: local })).errors.values()] : [];
   }
 
+  async function knownModels() {
+    const connected = [...(await connectedIds())];
+    return (await Promise.all(connected.map((id) => models.getAvailable(id)))).flat();
+  }
+
   return {
     models,
+    knownModels,
     isLocal: (id: string) => localProvider(id) !== undefined,
     think({ provider, modelId }: { provider: string; modelId: string }, level: string | undefined) {
       localProvider(provider)?.think(modelId, level);
@@ -68,7 +74,7 @@ export function openCatalog(providers: readonly Provider[], credentials: Credent
     async availableModels() {
       const connected = [...(await connectedIds())];
       for (const failure of await refreshLocal(connected)) warn(failure.message);
-      return (await Promise.all(connected.map((id) => models.getAvailable(id)))).flat();
+      return knownModels();
     },
   };
 }

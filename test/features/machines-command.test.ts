@@ -72,11 +72,11 @@ describe("/ machines", () => {
     screen.type("\r");
     await screen.shows("Is it a production machine?");
     screen.type("\r");
-    await screen.shows("web1  alpha");
+    await screen.shows("web1   alpha");
     screen.type("\r");
     await screen.shows("Mark as production");
     screen.type("\r");
-    await screen.shows("web1  alpha  production");
+    await screen.shows("web1   alpha   production");
     expect(await project.read("machines.json")).toEqual({
       machines: [{ host: "alpha", name: "web1", production: true }],
     });

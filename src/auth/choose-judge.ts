@@ -13,6 +13,7 @@ import {
   listedJudge,
   type OfferedJudge,
 } from "~/models/judge-models.ts";
+import { modelOptions } from "~/models/model-options.ts";
 import { isForeground } from "~/support/foreground.ts";
 import { describeFailure, Interrupted } from "~/support/interrupt.ts";
 
@@ -148,16 +149,14 @@ async function settled(chooser: Chooser, { rows, show, say }: Settling) {
   }
 }
 
-const TITLE = "Choose the model that judges commands";
+const TITLE = "Judge model";
 
 async function everyJudge(chooser: Chooser) {
   const models = await judgeModels(chooser);
-  const listed: Row[] = models.map(({ key, label, choice }) => ({
+  const listed: Row[] = modelOptions(models).map((option, at) => ({
     kind: "judge",
-    value: key,
-    label,
-    hint: key,
-    judge: choice,
+    ...option,
+    judge: models[at]!.choice,
   }));
   const rows = [AUTOMATIC, ALWAYS_ASK, ...listed, ...(await offeredRows(chooser))];
   const options = rows.map(({ value, label, hint }) => ({ value, label, hint }));
@@ -190,8 +189,7 @@ function withKept(rows: Row[], kept: JudgeSetting | undefined): { rows: Row[]; k
 type Answering = Heading & { keeps?: string; say: Say };
 
 async function answered(chooser: Chooser, rows: Row[], { title, about, keeps, say }: Answering) {
-  const column = Math.max(...rows.map(({ label }) => Bun.stringWidth(label)));
-  const options = rows.map(({ value, label, hint }) => ({ value, label, hint, column }));
+  const options = rows.map(({ value, label, hint }) => ({ value, label, hint }));
   const show = () => chooser.terminal.chooseOrFirst(title, options, { about, keeps });
   const judge = await settled(chooser, { rows, show, say });
   return judge!;

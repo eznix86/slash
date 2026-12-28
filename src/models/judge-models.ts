@@ -67,7 +67,8 @@ export async function judgeModels({ catalog, judgeTable }: JudgeSource) {
     .flatMap((one) => classifierOf(catalog, one, judgeTable) ?? []);
   return [...pinned, ...classifiers.flat(), ...chat].map(({ provider, id, name }) => ({
     key: modelKey({ provider, modelId: id }),
-    label: `${catalog.models.getProvider(provider)?.name}: ${name}`,
+    name,
+    providerName: catalog.models.getProvider(provider)?.name ?? provider,
     choice: { provider, modelId: id },
   }));
 }

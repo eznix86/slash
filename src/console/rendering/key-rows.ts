@@ -4,6 +4,8 @@ const BETWEEN = " · ";
 const ESSENTIAL = /^(?:↑↓|enter\b|esc\b)/;
 const MOST_KEY_ROWS = 3;
 
+export const FILTER_KEY = "type to filter";
+
 export const keyRoom = (rows: number) => Math.max(1, Math.min(MOST_KEY_ROWS, Math.floor(rows / 4)));
 
 export function packed(parts: readonly string[], columns: number) {
@@ -22,7 +24,8 @@ export function keyLines(hint: string, columns: number, most: number) {
   const parts = hint.split(BETWEEN);
   let lines = packed(parts, columns);
   while (lines.length > most) {
-    const spare = parts.findLastIndex((part) => !ESSENTIAL.test(part));
+    const filter = parts.indexOf(FILTER_KEY);
+    const spare = filter < 0 ? parts.findLastIndex((part) => !ESSENTIAL.test(part)) : filter;
     if (spare < 0) return packed(parts.map(keyOf), columns).slice(0, most);
     parts.splice(spare, 1);
     lines = packed(parts, columns);

@@ -37,9 +37,9 @@ test("without a terminal the list is plain: id, title, time, messages and curren
 test("a chosen session is continued until a new one starts, and a gone one falls back", async () => {
   await twoSessions();
   const run = startInTerminal(project, ["s"]);
-  await run.shows("Choose a session");
-  expect(run.display()).toContain("› write docs  just now · 2 messages  current");
-  expect(run.display()).toContain("  fix the login  just now · 2 messages");
+  await run.shows("Sessions\r\n");
+  expect(run.display()).toContain("› write docs      just now · 2 messages   current");
+  expect(run.display()).toContain("  fix the login   just now · 2 messages");
   run.type("\x1b[B\r");
   expect(await run.child.exited).toBe(0);
 

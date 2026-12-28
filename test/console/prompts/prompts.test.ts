@@ -113,7 +113,7 @@ test("in a short window a list keeps its title and help on screen", async () => 
   const visible = emulateScreen({ columns: 60, rows: 8 });
   visible.write(run.raw().replaceAll("\r\n", "\n"));
   expect(visible.text()).toBe(
-    "Pick\nFilter:\n› one\n  two\n  three\n  row 3\n  … 26 more\n↑↓ select · enter confirm · esc cancel",
+    "Pick\n› one\n  two\n  three\n  row 3\n  row 4\n  … 25 more\n↑↓ select · type to filter · enter confirm · esc cancel",
   );
   await run.send("\r");
   await run.until('got "one"');

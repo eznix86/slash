@@ -36,7 +36,7 @@ test("/sessions switches the chat, and shows the first line and the last exchang
   await project.run("report", ["new", "newer question"]);
   const run = await chat();
   run.type("/s\r");
-  await run.shows("Choose a session");
+  await run.shows("Sessions\r\n");
   run.type("\x1b[B\r");
   await run.shows(ASKS, 2);
   expect(run.display()).toContain("› older question\n\nsmall has seen 1: older question");
@@ -52,7 +52,7 @@ test("the last answer of a chosen session has the look of a new one", async () =
   await project.run("report", ["new", "newer question"]);
   const run = await chat();
   run.type("/s\r");
-  await run.shows("Choose a session");
+  await run.shows("Sessions\r\n");
   run.type("\x1b[B\r");
   await run.shows(ASKS, 2);
   expect(run.display()).toContain("small has seen 1: say bold words");
@@ -63,7 +63,7 @@ test("Esc in the list stays in the chat", async () => {
   await project.run("report", ["earlier"]);
   const run = await chat();
   run.type("/ sessions\r");
-  await run.shows("Choose a session");
+  await run.shows("Sessions\r\n");
   run.type("\x1b");
   await run.shows(ASKS, 2);
   run.type("on\r");
@@ -120,7 +120,7 @@ test("/models changes the default model, and the chat goes on with it", async ()
   await run.shows("small has seen 1: one");
   await run.shows(ASKS, 2);
   run.type("/m\r");
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("big");
   run.type("\r");
   await run.shows(ASKS, 3);
@@ -160,7 +160,7 @@ test("a chosen session that cannot be opened prints why, and the chat stays wher
   await cp(source, join(project.home, folderName(project.folder), foreign!), { recursive: true });
   const run = await chat();
   run.type("/s\r");
-  await run.shows("Choose a session");
+  await run.shows("Sessions\r\n");
   run.type("\x1b[B\r");
   await run.shows(ASKS, 2);
   expect(run.display()).toContain("belongs to");

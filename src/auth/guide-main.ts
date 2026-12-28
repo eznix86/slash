@@ -3,6 +3,7 @@ import type { Heading } from "~/auth/guide-summary.ts";
 import { spelled } from "~/config/name.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
+import { modelOptions } from "~/models/model-options.ts";
 
 const ANOTHER = "another";
 
@@ -66,7 +67,7 @@ type Question = Heading & { rows: Row[]; offered: Listed[]; keeps: string | unde
 
 async function chosenRow(app: Guided, { title, about, rows, offered, keeps }: Question) {
   const options = [...rows, { value: ANOTHER, label: "Another model…", hint: "all models" }];
-  const every = offered.map(({ key, label }) => ({ value: key, label, hint: key }));
+  const every = modelOptions(offered);
   for (;;) {
     const chosen = await app.terminal.chooseOrFirst(title, options, { about, keeps });
     if (chosen !== ANOTHER) return rows.find(({ value }) => value === chosen)!;

@@ -10,6 +10,8 @@ description: Turn features on or off and set the model, cost limit, compaction a
 
 There is one set of settings for every folder and the global conversation. [`/ setup`](./installation#first-start) asks the main choices again, one at a time.
 
+The list is in groups: General, Models, Safety, and Cost and size. It shows each model by its name, and `same as the conversation` for a model setting of `conversation`.
+
 | Key          | Effect                                  |
 | ------------ | --------------------------------------- |
 | ↑ ↓          | move                                    |

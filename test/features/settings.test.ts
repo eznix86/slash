@@ -81,7 +81,7 @@ test("the screen lists what is always allowed, and enter removes it", async () =
   await Bun.write(join(project.home, "allowed.json"), JSON.stringify(allowed));
   const run = open(["config"]);
   await run.shows("Always allowed");
-  run.type("\x1b[A\r");
+  run.type(DOWN.repeat(11) + "\r");
   await run.shows("git push origin main");
   run.type("\r");
   await run.shows("esc close", 2);
@@ -124,28 +124,35 @@ test("the screen shows every value, changes a switch with enter and space, and c
     [
       "Settings",
       "",
+      "General",
       "› Chat by default        off",
       "    / <prompt> stays open as a chat. --once runs once",
-      "  Default model          alpha/small",
+      "  Web search             5 services",
+      "  Updates                automatic",
+      "",
+      "Models",
+      "  Default model          small",
       "  Thinking               off",
-      "  Explore model          conversation",
-      "  Worker model           conversation",
-      "  Summary model          conversation",
+      "  Explore model          same as the conversation",
+      "  Worker model           same as the conversation",
+      "  Summary model          same as the conversation",
+      "",
+      "Safety",
       "  Ask first              on",
       "  Judge model            automatic",
-      "  Web search             5 services",
       "  Sandbox                off",
+      "",
+      "Cost and size",
       "  Cost limit per answer  off",
       "  Compact at             default",
       "  Compact when idle      150K",
-      "  Updates                automatic",
       "",
       "↑↓ select · enter or space change · esc close",
     ].join("\n"),
   );
   run.type(" ");
   await run.shows("› Chat by default        on");
-  run.type(DOWN.repeat(6));
+  run.type(DOWN.repeat(8));
   run.type("\r");
   await run.shows("› Ask first              off");
   run.type("\x1b");
@@ -156,20 +163,20 @@ test("the screen shows every value, changes a switch with enter and space, and c
 test("enter on the models opens their lists, and on the thinking the levels of the default model", async () => {
   const run = open(["config"], { FAUX_THINKING: "1" });
   await run.shows("esc close");
-  run.type(DOWN + "\r");
-  await run.shows("Choose the default model");
+  run.type(DOWN.repeat(3) + "\r");
+  await run.shows("Default model\r\n");
   run.type(DOWN + "\r");
   await run.shows("Thinking for big");
   run.type(DOWN + "\r");
-  await run.shows("› Default model          alpha/big");
+  await run.shows("› Default model          big");
   run.type(DOWN + "\r");
   await run.shows("Thinking for big", 2);
   run.type("\x1b");
   await run.shows("› Thinking");
   run.type(DOWN + "\r");
-  await run.shows("Choose the model for explore");
+  await run.shows("Explore model\r\n");
   run.type(DOWN + "\r");
-  await run.shows("› Explore model          alpha/small");
+  await run.shows("› Explore model          small");
   run.type("\x1b");
   expect(await run.child.exited).toBe(0);
   expect(await saved()).toEqual({
@@ -184,10 +191,10 @@ test("in a chat, /settings says what counts at once, and the chat goes on", asyn
   await run.shows("Ask anything");
   run.type("/settings\r");
   await run.shows("esc close");
+  run.type(DOWN.repeat(3) + "\r");
+  await run.shows("Default model\r\n");
   run.type(DOWN + "\r");
-  await run.shows("Choose the default model");
-  run.type(DOWN + "\r");
-  await run.shows("› Default model          alpha/big");
+  await run.shows("› Default model          big");
   run.type(DOWN.repeat(5) + " ");
   await run.shows("› Ask first              off");
   run.type("\x1b");

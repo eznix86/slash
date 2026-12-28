@@ -51,7 +51,7 @@ test("a word that switches asks with a second enter, and the same model stops no
   await run.shown("Enter again stops 1 command");
   await run.shown("› /models");
   run.type("\r");
-  await run.shown("Choose the default model");
+  await run.shown("Default model\n");
   run.type("\r");
   await run.shown(/Default model:[\s\S]*Ask anything\s+1 command +↓ open/);
   expect(run.display()).not.toContain("Stopped 1 command");

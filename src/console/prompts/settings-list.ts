@@ -1,11 +1,12 @@
 import { typed } from "~/console/prompts/keys.ts";
-import { step, windowAt } from "~/console/prompts/list.ts";
+import { step } from "~/console/prompts/list.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { toRows } from "~/console/rendering/rows.ts";
 import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 
 export type SettingRow<Name extends string = string> = {
@@ -14,6 +15,7 @@ export type SettingRow<Name extends string = string> = {
   text: string;
   value: string;
   note?: string;
+  group?: string;
 };
 
 export type SettingsSource<Name extends string> = {
@@ -29,6 +31,20 @@ export type SettingsAnswer<Name extends string> = { kind: "open"; name: Name } |
 const HELP = "↑↓ select · enter or space change · esc close";
 const ROWS_AROUND_SETTINGS = 3;
 
+type Width = { widest: number; columns: number };
+
+type Line = { text: string; row?: number; isHeading?: true };
+
+function inView(lines: Line[], selected: number, most: number): Line[] {
+  const from = lines.findIndex((line) => line.row === selected);
+  const size = lines.findLastIndex((line) => line.row === selected) - from + 1;
+  const above = Math.floor(Math.max(0, most - size) / 2);
+  const first = Math.max(0, Math.min(from - above, lines.length - most));
+  const heading = lines.findLastIndex((line, index) => line.isHeading && index < from);
+  if (heading < 0 || heading >= first || most <= size) return lines.slice(first, first + most);
+  return [lines[heading]!, ...inView(lines.slice(heading + 1), selected, most - 1)];
+}
+
 export function settingsPrompt<Name extends string>(
   source: SettingsSource<Name>,
   at: Name,
@@ -41,34 +57,52 @@ export function settingsPrompt<Name extends string>(
     source.rows().findIndex((row) => row.name === at),
   );
 
-  function shown(row: SettingRow<Name>, index: number, widest: number, columns: number) {
-    const name = cut(row.text, columns - 2).padEnd(widest);
-    const marked = index === selected ? palette.strong(`› ${name}`) : palette.muted(`  ${name}`);
-    const room = columns - Bun.stringWidth(name) - 4;
-    const line = room > 1 ? `${marked}  ${palette.text(cut(clean(row.value), room))}` : marked;
-    if (index !== selected || row.note === undefined) return [line];
-    return [line, palette.dim(`    ${cut(row.note, columns - 4)}`)];
+  function rowLines(row: SettingRow<Name>, index: number, { widest, columns }: Width): Line[] {
+    const name = cut(row.text, columns - 2);
+    const isSelected = index === selected;
+    const marked = isSelected ? palette.strong(`› ${name.padEnd(widest)}`) : palette.muted(`  ${name.padEnd(widest)}`);
+    const value = clean(row.value);
+    const isBeside = Bun.stringWidth(value) <= columns - widest - 4;
+    const below = (text: string, paint: Palette["text"]) =>
+      toRows(text, columns - 4).map((one) => paint(`    ${one.text}`));
+    const under = isBeside ? [] : below(value, palette.text);
+    const note = isSelected && row.note !== undefined ? below(row.note, palette.dim) : [];
+    const first = isBeside
+      ? `${marked}  ${palette.text(value)}`
+      : isSelected
+        ? palette.strong(`› ${name}`)
+        : palette.muted(`  ${name}`);
+    return [first, ...under, ...note].map((text) => ({ text, row: index }));
+  }
+
+  function allLines(rows: readonly SettingRow<Name>[], apart: readonly string[], columns: number) {
+    const widest = Math.max(...rows.map((row) => row.text.length));
+    return rows.flatMap((row, index): Line[] => {
+      const lines = rowLines(row, index, { widest, columns });
+      if (row.group === undefined || row.group === rows[index - 1]?.group) return lines;
+      const blank = index > 0 ? apart.map((text): Line => ({ text })) : [];
+      return [...blank, { text: palette.dim(cut(row.group, columns)), isHeading: true }, ...lines];
+    });
   }
 
   return {
     takesEscape: true,
     lines(columns) {
       const rows = source.rows();
-      const widest = Math.max(...rows.map((row) => row.text.length));
       const problem = source.problem();
       const height = windowRows();
       const apart = gap(height);
       const help = keyLines(source.help ?? HELP, columns, keyRoom(height));
-      const extra = (rows[selected]?.note === undefined ? 0 : 1) + (problem ? 1 : 0);
-      const fixed = ROWS_AROUND_SETTINGS + apart.length * 2 + around() + help.length - 1 + extra;
-      const most = Math.max(1, height - fixed);
-      const first = windowAt(selected, rows.length, most);
-      const listed = rows.slice(first, first + most);
-      const hidden = rows.length - listed.length;
+      const fixed = ROWS_AROUND_SETTINGS + apart.length * 2 + around() + help.length - 1 + (problem ? 1 : 0);
+      const every = allLines(rows, apart, columns);
+      const listed = inView(every, selected, Math.max(1, height - fixed));
+      const linesOfRow = (lines: Line[], row: number) => lines.filter((line) => line.row === row).length;
+      const whole = new Set(rows.keys().filter((row) => linesOfRow(listed, row) === linesOfRow(every, row)));
+      const hidden = rows.length - whole.size;
       return [
         palette.text(cut(source.title ?? "Settings", columns)),
         ...apart,
-        ...listed.flatMap((row, index) => shown(row, first + index, widest, columns)),
+        ...listed.map(({ text, row }) => (row === undefined || row === selected || whole.has(row) ? text : "")),
         ...(hidden > 0 ? [palette.dim(`  … ${hidden} more`)] : []),
         ...(problem ? [palette.text(cut(clean(problem), columns))] : []),
         ...apart,

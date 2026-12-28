@@ -61,9 +61,9 @@ test("a chosen model is saved and applies to a continued session", async () => {
   expect((await project.run("report", ["first"])).stdout).toBe("small has seen 1: first\n");
 
   const picking = startInTerminal(project, ["models"]);
-  await picking.shows("Choose the default model");
+  await picking.shows("Default model\r\n");
   picking.type("big");
-  await picking.shows("alpha/big");
+  await picking.shows("› big");
   picking.type("\r");
   expect(await picking.child.exited).toBe(0);
 
@@ -74,13 +74,13 @@ test("a chosen model is saved and applies to a continued session", async () => {
 test("a pasted API key is stored privately and hidden, then the first connection offers the models", async () => {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("sk-secret-value");
   run.type("\r");
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("Try: / what does this folder do?");
@@ -93,11 +93,11 @@ test("a pasted API key is stored privately and hidden, then the first connection
 test("the paste prompt closes when the browser callback wins", async () => {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["providers"], { GAMMA_CALLBACK: "arrives" });
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("gamma");
   run.type("\r");
   await run.shows("Paste the redirect URL");
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect((await project.read("auth.json")).gamma.access).toBe("from-callback");
@@ -106,7 +106,7 @@ test("the paste prompt closes when the browser callback wins", async () => {
 test("a pasted redirect finishes the sign-in while the callback still listens", async () => {
   project = await createProject();
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("gamma");
   run.type("\r");
   await run.shows("Paste the redirect URL");
@@ -119,7 +119,7 @@ test("a pasted redirect finishes the sign-in while the callback still listens", 
 test("Claude signs in by copying a code, and a code from another login is refused", async () => {
   project = await createProject();
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("anthropic");
   run.type("\r");
   await run.shows("Connect Anthropic");
@@ -138,7 +138,7 @@ test("Claude signs in by copying a code, and a code from another login is refuse
 test("Ctrl+C during a sign-in exits 130 and stores nothing", async () => {
   project = await createProject({ connected: [] });
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("gamma");
   run.type("\r");
   await run.shows("Paste the redirect URL");
@@ -150,7 +150,7 @@ test("Ctrl+C during a sign-in exits 130 and stores nothing", async () => {
 test("a connected provider can be disconnected", async () => {
   project = await createProject();
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("\r");
   await run.shows("Disconnect");
   run.type("\x1b[B");
@@ -249,7 +249,7 @@ test("without a terminal, a saved model of a disconnected provider points to the
 test("on a terminal, the models of the connected providers are offered and the choice is used", async () => {
   project = await elsewhereConnected();
   const run = startInTerminal(project, ["hello"]);
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("shared has seen 1: hello");

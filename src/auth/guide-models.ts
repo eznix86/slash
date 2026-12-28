@@ -2,6 +2,7 @@ import type { Guided, Visit } from "~/auth/guide.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import { listModels } from "~/models/choose-default.ts";
 import { judgesOf } from "~/models/judge-models.ts";
+import { modelOptions } from "~/models/model-options.ts";
 
 const STEPS = [
   {
@@ -61,7 +62,8 @@ async function chosenRow(app: Guided, { step, title, main, kept }: Question): Pr
   const keeps = kept === undefined ? undefined : kept === null ? SAME : modelKey(kept);
   if (kept && !rows.some(({ value }) => value === keeps)) {
     const key = modelKey(kept);
-    rows.unshift({ value: key, label: every.find(({ value }) => value === key)?.label ?? key, choice: kept });
+    const { label = key, hint } = every.find(({ value }) => value === key) ?? {};
+    rows.unshift({ value: key, label, hint, choice: kept });
   }
   const options = [...rows, { value: ANOTHER, label: "Another model…" }];
   for (;;) {
@@ -74,7 +76,7 @@ async function chosenRow(app: Guided, { step, title, main, kept }: Question): Pr
 
 async function everyModel(app: Guided): Promise<Row[]> {
   const models = await listModels(app);
-  return models.map(({ key, label, choice }) => ({ value: key, label, hint: key, choice }));
+  return modelOptions(models).map((option, at) => ({ ...option, choice: models[at]!.choice }));
 }
 
 async function smallRow(app: Guided, main: ModelChoice): Promise<Row | undefined> {

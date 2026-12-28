@@ -6,6 +6,7 @@ import {
   amountIn,
   askDefaultModel,
   defaultModelOf,
+  screenValue,
   settingRows,
   setFromText,
   shownSetting,
@@ -15,6 +16,8 @@ import {
 import { searchLines, showSearch } from "~/commands/settings/search-services.ts";
 import type { SettingWords } from "~/commands/command-line/words.ts";
 import {
+  type Group,
+  GROUPS,
   named,
   type ModelName,
   retiredNote,
@@ -29,18 +32,20 @@ import type { SettingRow, SettingsAnswer } from "~/console/prompts/settings-list
 import { clean } from "~/console/rendering/clean.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
+import { modelNames } from "~/models/model-names.ts";
+import { modelOptions } from "~/models/model-options.ts";
 import { chooseJudge } from "~/auth/choose-judge.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 import { messageOf } from "~/support/message-of.ts";
 
-const SAME = { value: "", label: "The model of the conversation" };
+const SAME = { value: "", label: "Same as the conversation" };
 
 const MODEL_TITLES = {
-  model: "Choose the default model",
-  "explore-model": "Choose the model for explore",
-  "worker-model": "Choose the model for worker",
-  "summary-model": "Choose the model for summaries",
+  model: "Default model",
+  "explore-model": "Explore model",
+  "worker-model": "Worker model",
+  "summary-model": "Summary model",
 } satisfies Record<ModelName, string>;
 
 const REMOVE_TITLE = "Always allowed in every project. Enter removes one";
@@ -87,13 +92,24 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
 
 const allowedOf = ({ home }: App) => openAllowed(home.allowedFile, home.allowedLockFile);
 
+type ScreenRow = SettingRow<RowName> & { group: Group };
+
 async function screenRows(app: App): Promise<SettingRow<RowName>[]> {
-  const rows: SettingRow<RowName>[] = await settingRows(app);
+  const settings = await settingRows(app);
+  const nameOf = modelNames(app, await app.catalog.knownModels());
+  const rows: ScreenRow[] = await Promise.all(
+    settings.map(async (row) => {
+      const value = await screenValue(app, row, nameOf);
+      return { ...row, group: SETTINGS[row.name].group, value };
+    }),
+  );
   const count = (await allowedOf(app).list()).length;
-  if (count === 0) return rows;
-  const value = `${count} ${count === 1 ? "entry" : "entries"}`;
-  const note = "What you answered g to: commands, sites and files";
-  return [...rows, { kind: "choice", name: "allowed", text: "Always allowed", value, note }];
+  if (count > 0) {
+    const value = `${count} ${count === 1 ? "entry" : "entries"}`;
+    const note = "What you answered g to: commands, sites and files";
+    rows.push({ kind: "choice", name: "allowed", text: "Always allowed", value, note, group: "Safety" });
+  }
+  return rows.sort((left, right) => GROUPS.indexOf(left.group) - GROUPS.indexOf(right.group));
 }
 
 async function removeAllowed(app: App) {
@@ -105,8 +121,8 @@ async function removeAllowed(app: App) {
 
 export async function showSettings(app: App, chatModel?: ModelChoice) {
   await askDefaultModel(app);
-  const before = await screenRows(app);
-  let rows = before;
+  const before = await settingRows(app);
+  let rows = await screenRows(app);
   let at: RowName = "chat";
   let problem: string | undefined;
   const changes = screenChanges();
@@ -139,11 +155,8 @@ export async function showSettings(app: App, chatModel?: ModelChoice) {
     }
     rows = await screenRows(app);
   }
-  return changedSince(settingsOnly(before), settingsOnly(rows));
+  return changedSince(before, await settingRows(app));
 }
-
-const settingsOnly = (rows: SettingRow<RowName>[]) =>
-  rows.filter((row): row is SettingRow<SettingName> => row.name !== "allowed");
 
 function changedSince(before: Awaited<ReturnType<typeof settingRows>>, rows: typeof before) {
   return rows.filter((row) => before.find((old) => old.name === row.name)?.value !== row.value);
@@ -230,7 +243,7 @@ async function chooseModel(app: App, name: ModelName, chatModel: ModelChoice | u
   const models = await listModels(app);
   const saved = await app.settings.savedModelOf(name);
   const current = saved ? modelKey(saved) : SAME.value;
-  const options = [SAME, ...models.map(({ key, label }) => ({ value: key, label, hint: key }))];
+  const options = [SAME, ...modelOptions(models)];
   const chosen = await app.terminal.choose(MODEL_TITLES[name], options, current);
   await app.settings.saveModelOf(name, models.find(({ key }) => key === chosen)?.choice ?? null);
 }

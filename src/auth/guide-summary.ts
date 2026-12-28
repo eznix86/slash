@@ -4,6 +4,7 @@ import type { ModelChoice } from "~/config/settings.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { createPalette, type Palette } from "~/console/rendering/palette.ts";
 import { hungRows, type Pair, pairRows } from "~/console/rendering/pairs.ts";
+import { modelNames } from "~/models/model-names.ts";
 
 export type Heading = { title: string; about: string };
 
@@ -19,25 +20,17 @@ const KINDS = [
 
 type Shown = { text: string; isConnected: boolean };
 
-async function modelNames({ catalog, judgeTable }: Guided) {
-  const connected = await catalog.connectedIds();
-  const available = await catalog.availableModels();
-  const nameOf = ({ provider, modelId }: ModelChoice) => {
-    const listed = judgeTable.find((one) => one.provider === provider && one.modelId === modelId);
-    return listed?.shortName ?? catalog.models.getModel(provider, modelId)?.name ?? modelId;
-  };
-  const sharing = Map.groupBy(available, ({ provider, id }) => nameOf({ provider, modelId: id }));
+async function shownModels(app: Guided) {
+  const connected = await app.catalog.connectedIds();
+  const nameOf = modelNames(app, await app.catalog.availableModels());
   return (choice: ModelChoice): Shown => {
-    const name = nameOf(choice);
-    const isShared = new Set(sharing.get(name)?.map(({ provider }) => provider)).size > 1;
-    const provider = catalog.models.getProvider(choice.provider)?.name ?? choice.provider;
     const isConnected = connected.has(choice.provider);
-    const parts = [name, ...(isShared ? [provider] : []), ...(isConnected ? [] : ["not connected"])];
+    const parts = [nameOf(choice), ...(isConnected ? [] : ["not connected"])];
     return { text: clean(parts.join(" · ")), isConnected };
   };
 }
 
-type Named = Awaited<ReturnType<typeof modelNames>>;
+type Named = Awaited<ReturnType<typeof shownModels>>;
 
 async function checkedBy(app: Guided, named: Named): Promise<Pair[]> {
   const judge = await app.settings.savedJudge();
@@ -47,7 +40,7 @@ async function checkedBy(app: Guided, named: Named): Promise<Pair[]> {
 }
 
 async function savedRows(app: Guided, checks: boolean) {
-  const named = await modelNames(app);
+  const named = await shownModels(app);
   const saved = await app.settings.savedModel();
   const main = saved && named(saved);
   const rows: Pair[] = main ? [{ name: "Main model", text: main.text }] : [];

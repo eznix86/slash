@@ -99,7 +99,7 @@ test("esc in the list of another model returns to the question", async () => {
   const run = await answering("\x1b[B\x1b[B\x1b[B");
   await run.shows("› Another model");
   run.type("\r");
-  await run.shows("Choose the model that judges commands");
+  await run.shows("Judge model\r\n");
   run.type("\x1b");
   await run.shows(QUESTION, 2);
   run.type("Always");
@@ -192,8 +192,8 @@ async function judgeRowOfSettings() {
   await project.save({ model: { provider: "beta", modelId: "shared" } });
   const run = startInTerminal(project, ["settings"]);
   await run.shows("esc close");
-  run.type("\x1b[B".repeat(7) + " ");
-  await run.shows("Choose the model that judges commands");
+  run.type("\x1b[B".repeat(9) + " ");
+  await run.shows("Judge model\r\n");
   run.type("Alpha, needs");
   await run.shows("Filter: Alpha, needs");
   run.type("\r");
@@ -216,7 +216,7 @@ test("the settings list connects a provider and saves its judge", async () => {
 test("esc in the key prompt of the settings list returns to the list", async () => {
   const run = await judgeRowOfSettings();
   run.type("\x1b");
-  await run.shows("Choose the model that judges commands", 2);
+  await run.shows("Judge model\r\n", 2);
   expect(run.screen()).toMatch(/Alpha is not connected\s*$/m);
   run.type("\x1b");
   await run.shows("esc close", 2);

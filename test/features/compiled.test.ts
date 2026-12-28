@@ -52,13 +52,13 @@ test("compiled: a second run is refused, and Ctrl+C aborts the first", async () 
 test("compiled: a sign-in in the terminal stores the key", async () => {
   await Bun.write(join(project.home, "auth.json"), "{}");
   const run = startInTerminal(project, ["providers"]);
-  await run.shows("Choose a provider");
+  await run.shows("Providers\r\n");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("sk-compiled");
   run.type("\r");
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect((await project.read("auth.json")).alpha.key).toBe("sk-compiled");

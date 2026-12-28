@@ -48,7 +48,7 @@ In a single run, other keys are ignored.
 | `x`, Backspace, Delete, twice | remove, in lists that can, while no filter is typed |
 | Esc                           | close                                               |
 
-Type to filter a list. Each word is matched, and small typos are forgiven.
+Type to filter a list. Each word is matched, and small typos are forgiven. What you typed shows above the list.
 
 Each list has more keys: [sessions](./sessions#the-list), [tasks](./background-runs#the-list-of-tasks), [todos](./todos#the-list), [memory](./memory#your-notes), [schedules](./schedules#list-and-remove), [undo](./undo), [settings](./settings).
 

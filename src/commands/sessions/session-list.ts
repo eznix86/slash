@@ -50,7 +50,7 @@ export async function askSession(app: App, place: Place, openId?: string) {
   }
 
   const answer = await app.terminal.chooseOrDelete(
-    place.kind === "global" ? "Choose a global session" : "Choose a session",
+    place.kind === "global" ? "Global sessions" : "Sessions",
     rows(),
     sessions.find((session) => session.current)?.id,
     remove,

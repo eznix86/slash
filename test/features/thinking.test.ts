@@ -100,7 +100,7 @@ test("a steering message is sent with the level pressed just before it", async (
 
 test("/ models asks for the level after the model, and lists it for scripts", async () => {
   const run = start("report", ["models"]);
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("big\r");
   await run.shows("Thinking for big");
   await run.shows("current");
@@ -118,7 +118,7 @@ test("/ models asks for the level after the model, and lists it for scripts", as
 test("Esc in the level list keeps the chosen model and its level, and a model without levels has no list", async () => {
   await save({ thinking: { "alpha/big": "low" } });
   const run = start("report", ["models"]);
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("big\r");
   await run.shows("Thinking for big");
   run.type("\x1b");
@@ -126,7 +126,7 @@ test("Esc in the level list keeps the chosen model and its level, and a model wi
   expect(await settings()).toEqual({ model: { provider: "alpha", modelId: "big" }, thinking: { "alpha/big": "low" } });
 
   const plain = start("report", ["models"]);
-  await plain.shows("Choose the default model");
+  await plain.shows("Default model\r\n");
   plain.type("shared\r");
   expect(await finished(plain)).not.toContain("Thinking for");
 });
@@ -135,7 +135,7 @@ test("/models in a chat asks for the level, and the chat goes on with it", async
   const run = start("effort", ["-i"]);
   await run.shows("Ask anything");
   run.type("/m\r");
-  await run.shows("Choose the default model");
+  await run.shows("Default model\r\n");
   run.type("big\r");
   await run.shows("Thinking for big");
   run.type("medium\r");

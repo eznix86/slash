@@ -59,16 +59,14 @@ export function cleanOption<T extends string>({
   hint,
   tag,
   keepsHint,
-  column,
   cannotDelete,
   asks,
 }: Option<T>): Option<T> {
   return {
     value,
     keepsHint,
-    column,
     cannotDelete,
-    asks,
+    asks: asks === undefined ? undefined : clean(asks),
     label: clean(label),
     hint: hint === undefined ? undefined : clean(hint),
     tag: tag === undefined ? undefined : clean(tag),

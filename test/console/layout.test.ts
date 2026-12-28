@@ -285,6 +285,21 @@ const full = {
     const long = many.map((id) => ({ value: `${id}`, label: `model ${id}` }));
     return renderList("Title", long, createList(long), columns, palette, rows, { about, around: around() });
   },
+  "a filtered list with a detail line": (rows: number, around: () => number) => (columns: number) => {
+    const alike = options.map((one, at) => ({ ...one, label: "same name", hint: `Provider · a-long-model-id-${at}` }));
+    const typed = { filter: { ...emptyInput, before: "same" }, selected: 7 };
+    return renderList("Title", alike, typed, columns, palette, rows, { about: "what it does", around: around() });
+  },
+  "grouped settings": (rows: number, around: () => number) =>
+    settingsPrompt(
+      source(
+        settings.map((row, at) => ({ ...row, group: `Group ${Math.floor(at / 4)}`, value: "a long value of it" })),
+      ),
+      "s9",
+      palette,
+      () => rows,
+      around,
+    ).lines,
   todos: (rows: number, around: () => number) =>
     todoPrompt(source(many.map((id) => ({ ...todos[0]!, id }))), palette, () => rows, around).lines,
   memory: (rows: number, around: () => number) =>
@@ -390,7 +405,7 @@ const named = (tag: string, hint: string): Option[] => [
 
 test.each([80, 30])("at %i columns a row keeps at least ten columns of its name", (columns) => {
   const list = named("production", "beta · /srv/a/very/long/folder/of/the/website");
-  const [, row] = renderList("Machines", list, createList(list), columns, palette, 12).slice(1);
+  const [row] = renderList("Machines", list, createList(list), columns, palette, 12).slice(1);
   expect(row).toContain("the stagi");
   expect(row).toContain("production");
 });
@@ -414,11 +429,12 @@ test("a task row at 30 columns keeps ten columns of its name", () => {
   expect(lines.some((line) => line.startsWith("› 4  build the "))).toBe(true);
 });
 
-const keys = "↑↓ select · enter confirm · esc cancel · x delete";
+const keys = "↑↓ select · type to filter · enter confirm · esc cancel · x delete";
 
 test.each([
   [80, 24, [keys]],
-  [30, 24, ["↑↓ select · enter confirm", "esc cancel · x delete"]],
+  [30, 24, ["↑↓ select · type to filter", "enter confirm · esc cancel", "x delete"]],
+  [50, 6, ["↑↓ select · enter confirm · esc cancel · x delete"]],
   [30, 6, ["↑↓ · enter · esc"]],
   [40, 6, ["↑↓ select · enter confirm · esc cancel"]],
 ])("at %i columns and %i rows the key row wraps, or keeps the main keys", (columns, rows, expected) => {
@@ -427,7 +443,7 @@ test.each([
 
 test("a list shows its whole key row at 30 columns", () => {
   const lines = plain(renderList("Choose", options, { filter: emptyInput, selected: 0 }, 30, palette, 24));
-  expect(lines.slice(-2)).toEqual(["↑↓ select · enter confirm", "esc cancel"]);
+  expect(lines.slice(-2)).toEqual(["↑↓ select · type to filter", "enter confirm · esc cancel"]);
 });
 
 test.each([12, 16, 17, 24])("a full list with a line under its title stays in %i rows", (rows) => {

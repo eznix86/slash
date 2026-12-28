@@ -48,7 +48,7 @@ test("a session chosen in the list is printed whole", async () => {
   const run = chat();
   await run.shows(ASKS);
   run.type("/s\r");
-  await run.shows("Choose a session");
+  await run.shows("Sessions\r\n");
   run.type("\x1b[B\r");
   await run.shows(ASKS, 2);
   expect(run.display()).toContain(

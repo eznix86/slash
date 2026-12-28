@@ -234,7 +234,7 @@ describe("a released program", () => {
     await mkdir(project.home, { recursive: true });
     const session = chat({}, ["settings"]);
     await session.shows("Updates");
-    session.type("\x1b[A");
+    session.type("\x1b[B\x1b[B");
     await session.shows("automatic installs a new version");
     session.type("\r");
     await session.shows("esc cancel");

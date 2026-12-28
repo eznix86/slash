@@ -18,8 +18,7 @@ export type DeletableAnswer<T extends string> = { kind: "chosen"; value: T } | {
 const CONFIRM = "press x again to delete";
 
 function asking<T extends string>(option: Option<T>): Option<T> {
-  const hint = option.cannotDelete ?? CONFIRM;
-  return { ...option, hint, tag: undefined, keepsHint: true, column: 0, asks: true };
+  return { ...option, asks: option.cannotDelete ?? CONFIRM };
 }
 
 export function deletableListPrompt<T extends string>(

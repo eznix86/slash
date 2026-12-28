@@ -1,4 +1,8 @@
-export type Setting =
+export const GROUPS = ["General", "Models", "Safety", "Cost and size"] as const;
+
+export type Group = (typeof GROUPS)[number];
+
+export type Setting = { group: Group } & (
   | { kind: "switch"; key: string; text: string; default: boolean; note?: string; needsNotifier?: true }
   | { kind: "model"; key: string; text: string; default: "builtIn" | "conversation"; note?: string }
   | { kind: "search"; key: string; text: string; default: "all"; note?: string }
@@ -6,10 +10,12 @@ export type Setting =
   | { kind: "thinking"; key: string; text: string; default: "model"; note?: string }
   | { kind: "amount"; key: string; text: string; default: "off"; note?: string }
   | { kind: "tokens"; key: string; text: string; default: "default" | number; turnsOff?: true; note?: string }
-  | { kind: "option"; key: string; text: string; values: readonly string[]; default: string; note?: string };
+  | { kind: "option"; key: string; text: string; values: readonly string[]; default: string; note?: string }
+);
 
 export const SETTINGS = {
   chat: {
+    group: "General",
     kind: "switch",
     key: "chatByDefault",
     text: "Chat by default",
@@ -17,6 +23,7 @@ export const SETTINGS = {
     note: "/ <prompt> stays open as a chat. --once runs once",
   },
   model: {
+    group: "Models",
     kind: "model",
     key: "model",
     text: "Default model",
@@ -24,6 +31,7 @@ export const SETTINGS = {
     note: "Every folder uses it. It sets what a run costs",
   },
   thinking: {
+    group: "Models",
     kind: "thinking",
     key: "thinking",
     text: "Thinking",
@@ -31,6 +39,7 @@ export const SETTINGS = {
     note: "Of the default model. More thinking costs more",
   },
   notifications: {
+    group: "General",
     kind: "switch",
     key: "notifications",
     text: "Notifications",
@@ -39,6 +48,7 @@ export const SETTINGS = {
     note: "When a background task or a scheduled run ends or waits",
   },
   "explore-model": {
+    group: "Models",
     kind: "model",
     key: "exploreModel",
     text: "Explore model",
@@ -46,6 +56,7 @@ export const SETTINGS = {
     note: "Subagents that read and search run on it, at its price",
   },
   "worker-model": {
+    group: "Models",
     kind: "model",
     key: "workerModel",
     text: "Worker model",
@@ -53,6 +64,7 @@ export const SETTINGS = {
     note: "Subagents that change code run on it, at its price",
   },
   "summary-model": {
+    group: "Models",
     kind: "model",
     key: "summaryModel",
     text: "Summary model",
@@ -60,6 +72,7 @@ export const SETTINGS = {
     note: "Shortens long conversations, at its price",
   },
   "ask-first": {
+    group: "Safety",
     kind: "switch",
     key: "asksBeforeRisky",
     text: "Ask first",
@@ -67,6 +80,7 @@ export const SETTINGS = {
     note: "Before deletes, pushes, changes outside the folder, deploys and the like",
   },
   "judge-model": {
+    group: "Safety",
     kind: "judge",
     key: "judgeModel",
     text: "Judge model",
@@ -74,6 +88,7 @@ export const SETTINGS = {
     note: "Decides which commands are asked about. It costs money on each new command",
   },
   "web-search": {
+    group: "General",
     kind: "search",
     key: "webSearchOff",
     text: "Web search",
@@ -81,6 +96,7 @@ export const SETTINGS = {
     note: "The services that get the search words",
   },
   sandbox: {
+    group: "Safety",
     kind: "option",
     key: "sandbox",
     text: "Sandbox",
@@ -89,6 +105,7 @@ export const SETTINGS = {
     note: "Experimental. Commands write in the project and reach allowed sites. background: only / -b jobs",
   },
   "cost-limit": {
+    group: "Cost and size",
     kind: "amount",
     key: "answerCostLimit",
     text: "Cost limit per answer",
@@ -96,6 +113,7 @@ export const SETTINGS = {
     note: "In dollars. / asks before going on. A model without prices never reaches it",
   },
   "compact-at": {
+    group: "Cost and size",
     kind: "tokens",
     key: "compactAt",
     text: "Compact at",
@@ -103,6 +121,7 @@ export const SETTINGS = {
     note: "Tokens of context, such as 300K. default is near the end of the context",
   },
   "compact-idle": {
+    group: "Cost and size",
     kind: "tokens",
     key: "compactWhenIdle",
     text: "Compact when idle",
@@ -111,6 +130,7 @@ export const SETTINGS = {
     note: "Above this many tokens, shortly before the cache of the model expires",
   },
   updates: {
+    group: "General",
     kind: "option",
     key: "updates",
     text: "Updates",
