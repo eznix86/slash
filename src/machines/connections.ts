@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { ownConfigFile, sshTarget } from "~/machines/ssh-config.ts";
+import { ownConfigFile, sshProgram, sshTarget } from "~/machines/ssh-config.ts";
 import { type Machine, machineName } from "~/machines/store.ts";
+import { Unreachable } from "~/machines/unreachable.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 import { unlessAborted } from "~/support/unless-aborted.ts";
 
@@ -9,8 +10,6 @@ const KEPT_IDLE_SECONDS = 60;
 export const READY_WITHIN_MS = 30_000;
 
 export const noAnswerWithin = (milliseconds: number) => `did not answer within ${milliseconds / 1000} seconds`;
-
-export class Unreachable extends Error {}
 
 type Target = { host: string; name: string };
 
@@ -27,7 +26,7 @@ export type Lease = {
 function sshArguments(options: string[]) {
   const config = ownConfigFile();
   return [
-    "ssh",
+    sshProgram(),
     ...(config === undefined ? [] : ["-F", config]),
     ...["-T", "-a", "-x"],
     ...[

@@ -1,8 +1,18 @@
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
+import { Unreachable } from "~/machines/unreachable.ts";
 import { readIfPresent } from "~/support/files.ts";
 
 const DEEPEST = 8;
+
+const MISSING =
+  "slash uses ssh to reach other computers, and it is not installed here. Install it, then try again " +
+  "(Debian and Ubuntu: apt install openssh-client, Alpine: apk add openssh-client).";
+
+export function sshProgram() {
+  if (Bun.which("ssh") === null) throw new Unreachable(MISSING);
+  return "ssh";
+}
 
 export const ownConfigFile = () => process.env.SLASH_SSH_CONFIG || undefined;
 
@@ -12,7 +22,7 @@ export const sshTarget = (host: string) => (WITH_PORT.test(host) ? `ssh://${host
 
 export async function serverOf(target: string) {
   const config = ownConfigFile();
-  const command = ["ssh", ...(config === undefined ? [] : ["-F", config]), "-G", "--", sshTarget(target)];
+  const command = [sshProgram(), ...(config === undefined ? [] : ["-F", config]), "-G", "--", sshTarget(target)];
   const child = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "ignore" });
   const [output, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
   const [, host] = /^hostname (.*)$/m.exec(output) ?? [];

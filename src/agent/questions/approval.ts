@@ -22,7 +22,8 @@ import { checkedAs, furthest, toApprove, type Typed } from "~/agent/terminals/pe
 import type { ShellLine } from "~/agent/terminals/shell-lines.ts";
 import type { Terminals } from "~/agent/terminals/terminals.ts";
 import { TERMINAL_TOOL } from "~/console/components/tool-words.ts";
-import { READY_WITHIN_MS, Unreachable } from "~/machines/connections.ts";
+import { READY_WITHIN_MS } from "~/machines/connections.ts";
+import { Unreachable } from "~/machines/unreachable.ts";
 import { autoTrust, isProduction, type ProductionReach, productionReach } from "~/machines/production.ts";
 import { type Machine, machineName } from "~/machines/store.ts";
 import { isRecord } from "~/support/guards.ts";

@@ -16,7 +16,8 @@ import {
   type ShellExecResult,
 } from "@earendil-works/pi-durable/env";
 import type { Workspace } from "~/agent/risk/finding.ts";
-import { type Connections, Unreachable } from "~/machines/connections.ts";
+import type { Connections } from "~/machines/connections.ts";
+import { Unreachable } from "~/machines/unreachable.ts";
 import {
   canonicalBody,
   type Command,
