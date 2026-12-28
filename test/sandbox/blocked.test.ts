@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { blockedFiles } from "~/sandbox/blocked.ts";
 import { rulesFor } from "~/sandbox/rules.ts";
 
-const home = "/home/someone";
+const home = "/nowhere/someone";
 const rules = rulesFor({ project: `${home}/app`, slashHome: `${home}/.slash`, home, platform: "linux" });
 const found = (output: string, violations: string[] = []) =>
   blockedFiles({ violations, output, cwd: `${home}/app`, rules });
@@ -74,7 +74,7 @@ test("the slash home is never asked about, and a grant above it does not shut a 
   const job = rulesFor({ project: work, slashHome: `${home}/.slash`, writes: [home], home, platform: "darwin" });
   expect(job.filesystem.allowWrite).toContain(work);
   expect(job.filesystem.allowWrite).not.toContain(home);
-  expect(job.filesystem.denyWrite).toEqual([]);
+  expect(job.filesystem.denyWrite.filter((path) => !path.endsWith("/.slash/sandbox.json"))).toEqual([]);
 });
 
 test("a slash home in a temporary folder is shut around the folder of its job", async () => {

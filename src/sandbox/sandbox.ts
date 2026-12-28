@@ -1,10 +1,14 @@
 import { stat } from "node:fs/promises";
 import { type Context, withAbortSignal } from "@earendil-works/chord/context";
-import { type Blocked, blockedFiles } from "~/sandbox/blocked.ts";
+import { type Blocked, blockedFiles, hiddenFiles } from "~/sandbox/blocked.ts";
 import { countdown } from "~/sandbox/countdown.ts";
+import { type Entry, named, type OwnRules, readOwnRules } from "~/sandbox/own-rules.ts";
+import { type Copy, hiddenPlaces } from "~/sandbox/hidden.ts";
+import { recordsHidden } from "~/sandbox/tracked-hidden.ts";
 import { placeholders } from "~/sandbox/placeholders.ts";
 import { rulesFor } from "~/sandbox/rules.ts";
 import type { Runtime } from "~/sandbox/runtime.ts";
+import { siteRuling } from "~/sandbox/sites.ts";
 import { type Ask, type Caller, grantKey, type Grants, GRANTS_OF, isYes, type Target } from "~/sandbox/types.ts";
 import type { Reply } from "~/support/question.ts";
 
@@ -12,6 +16,8 @@ export type SandboxOptions = {
   runtime: Runtime;
   project: string | undefined;
   slashHome: string;
+  ruleFiles: readonly string[];
+  copy?: Copy;
   person: boolean;
   isOn: () => Promise<boolean>;
   granted: (context: Context) => Promise<string[]>;
@@ -20,7 +26,15 @@ export type SandboxOptions = {
   platform?: NodeJS.Platform;
 };
 
-type Running = { caller: Caller; context: Context; over: AbortSignal; once: Set<string>; refused: Set<string> };
+type Running = {
+  caller: Caller;
+  context: Context;
+  over: AbortSignal;
+  once: Set<string>;
+  refused: Set<string>;
+  own: Extract<OwnRules, { kind: "read" }>;
+  denied: Map<string, Entry>;
+};
 
 const MOST_RUNS = 4;
 const OUTPUT_KEPT = 16 * 1024;
@@ -50,6 +64,7 @@ export type Command<Result> = {
   hasFailed: (result: Result) => boolean;
   timedOut: (ran: Result) => Result;
   note: (text: string) => void;
+  refused: (why: string) => Result;
 };
 
 export function createSandbox(options: SandboxOptions) {
@@ -58,6 +73,13 @@ export function createSandbox(options: SandboxOptions) {
   const held = new Map<string, Held>();
   let queue: Promise<unknown> = Promise.resolve();
   let hasWarned = false;
+  const warnedOf = new Set<string>();
+
+  function warnIgnored(entry: Entry) {
+    const text = `${named(entry, "files.write")} has no effect: the sandbox always keeps it shut.`;
+    if (!warnedOf.has(text)) warn(text);
+    warnedOf.add(text);
+  }
 
   async function grants(context: Context): Promise<Grants> {
     const keys = await options.granted(context);
@@ -101,6 +123,14 @@ export function createSandbox(options: SandboxOptions) {
   async function mayReach(host: string) {
     const caller = newest();
     if (!caller) return false;
+    for (const { own } of [caller, ...running]) {
+      const ruling = siteRuling(own, host);
+      if (ruling.kind === "denied") {
+        for (const one of running) one.denied.set(host, ruling.by);
+        return false;
+      }
+    }
+    if (siteRuling(caller.own, host).kind === "allowed") return true;
     if (await isGranted({ kind: "site", value: host }, caller.context)) return true;
     if (!person || caller.refused.has(host)) {
       caller.refused.add(host);
@@ -128,16 +158,36 @@ export function createSandbox(options: SandboxOptions) {
     return false;
   }
 
+  async function losing(line: string, cwd: string, own: Running["own"]) {
+    if (platform !== "linux") return undefined;
+    const { slashHome, project, copy } = options;
+    return recordsHidden(line, cwd, hiddenPlaces({ hide: own.hide, slashHome, project, copy }));
+  }
+
   async function run<Result>(command: Command<Result>) {
     const { line, cwd, caller, context, execute, hasFailed, note } = command;
+    const found = await readOwnRules(options.ruleFiles);
+    if (found.kind === "broken") return command.refused(`[sandbox: the command did not run. ${found.say}]`);
+    const own = found;
+    const lost = await losing(line, cwd, own);
+    if (lost) {
+      const why = `${named(lost.by, "files.hide")} holds files that git tracks, and git ${lost.verb} would record them as deleted`;
+      return command.refused(`[sandbox: the command did not run. On Linux, ${why}. Run git yourself, with !]`);
+    }
     const ended = new AbortController();
-    const shared = { caller, context, once: new Set<string>(), refused: new Set<string>() };
+    const marks = { once: new Set<string>(), refused: new Set<string>(), denied: new Map<string, Entry>() };
+    const shared = { caller, context, own, ...marks };
     const one: Running = { ...shared, over: ended.signal };
     const extra: Record<Blocked["access"], string[]> = { read: [], write: [] };
     const tried = new Set<string>();
     const places = placeholders();
     let hasSucceeded = false;
+    const said = new Set<string>();
     const say = (text: string) => note(`[sandbox: ${text}]\n`);
+    const sayOnce = (text: string) => {
+      if (!said.has(text)) say(text);
+      said.add(text);
+    };
 
     async function attempt() {
       const { reads, writes } = await grants(context);
@@ -147,7 +197,10 @@ export function createSandbox(options: SandboxOptions) {
         platform,
         reads: [...reads, ...extra.read],
         writes: [...writes, ...extra.write],
+        own,
+        copy: options.copy,
       });
+      for (const entry of rules.ignored) warnIgnored(entry);
       const wrapped = await runtime.wrap(`${SSH_THROUGH_THE_PROXY}\n${line}`, rules.filesystem, context.abortSignal);
       let output = "";
       const over = new AbortController();
@@ -200,9 +253,14 @@ export function createSandbox(options: SandboxOptions) {
     try {
       for (let round = 1; ; round++) {
         const { result, failed, violations, output, rules } = await attempt();
+        for (const [host, by] of shared.denied) sayOnce(`no connection to ${host}: ${named(by, "sites.deny")}`);
         for (const host of shared.refused) say(`no connection to ${host} was allowed`);
         if (!failed) return result;
-        const blocked = blockedFiles({ violations, output, cwd, rules }).filter(({ path }) => !tried.has(path));
+        const seen = { violations, output, cwd, rules };
+        for (const { path, access, by } of hiddenFiles(seen)) {
+          sayOnce(`${doing(access)} ${path} is blocked: ${named(by, "files.hide")}`);
+        }
+        const blocked = blockedFiles(seen).filter(({ path }) => !tried.has(path));
         if (!(await opened(blocked, round))) return result;
         say("the command starts again from the beginning");
       }

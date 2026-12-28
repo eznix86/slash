@@ -1,10 +1,12 @@
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import type { Invocation } from "~/agent/risk/invocations.ts";
 import { followed, type Folders, isSink, placesOf } from "~/agent/risk/place.ts";
 import { afterFlags, operands, REMOVERS, texts } from "~/agent/risk/words.ts";
 import { valuedBy } from "~/agent/risk/flags.ts";
-import { writtenTo } from "~/agent/risk/written.ts";
+import { copyOf, writtenTo } from "~/agent/risk/written.ts";
 import { homeDirectory } from "~/config/home.ts";
+import { RULES_FILE, ruleFiles } from "~/sandbox/rule-files.ts";
 import { isWithin } from "~/support/within.ts";
 
 const isGitPath = (path: string) => {
@@ -15,7 +17,26 @@ const isGitPath = (path: string) => {
 
 export const isOfGit = (path: string) => isGitPath(path) || isGitPath(followed(path));
 
+const asWritten = (path: string) => (process.platform === "darwin" ? path.toLowerCase() : path);
+
+const rulesFiles = () => ruleFiles(homeDirectory()).map((file) => asWritten(followed(file)));
+
+function isNamedAsRules(path: string) {
+  const [placed, home] = [path, homeDirectory()].map((one) => asWritten(followed(one)));
+  const folder = dirname(placed!);
+  return basename(placed!) === RULES_FILE && (folder === home || dirname(folder) === home);
+}
+
+export const isRulesFile = (path: string) => isNamedAsRules(path) || rulesFiles().includes(asWritten(followed(path)));
+
+const holdsRulesFile = (path: string) => {
+  const folder = asWritten(followed(path));
+  const linked = ruleFiles(homeDirectory()).filter((file) => existsSync(file));
+  return linked.some((file) => isWithin(asWritten(followed(file)), folder));
+};
+
 export function isOfSlash(path: string, cwd: string) {
+  if (isRulesFile(path)) return true;
   const [placed, home, project] = [path, homeDirectory(), cwd].map((one) => followed(one));
   const isOwnCopy = project !== home && isWithin(project!, home!) && isWithin(placed!, project!);
   return isWithin(placed!, home!) && !isOwnCopy;
@@ -90,5 +111,25 @@ export function writesGit(invocation: Invocation) {
   return written || placed(invocation).some(isOfGit);
 }
 
+function copiedInto(invocation: Invocation) {
+  const copy = copyOf(invocation);
+  if (!copy) return [];
+  const [into] = placesOf([copy.into], invocation);
+  if (!into) return [];
+  return placesOf(copy.sources, invocation).map((source) => join(into.path, basename(source.path)));
+}
+
+function takenAway(invocation: Invocation) {
+  const { program, args } = invocation;
+  const words = REMOVERS.has(program) || program === "mv" ? operands(args) : [];
+  return placesOf(words, invocation).map((target) => target.path);
+}
+
+const writesRulesWith = (invocation: Invocation, isWanted: (path: string) => boolean) =>
+  !invocation.isRemote &&
+  ([...placed(invocation), ...copiedInto(invocation)].some(isWanted) || takenAway(invocation).some(holdsRulesFile));
+
+export const writesRules = (invocation: Invocation) => writesRulesWith(invocation, isRulesFile);
+
 export const writesSlash = (invocation: Invocation, { cwd }: Folders) =>
-  !invocation.isRemote && placed(invocation).some((path) => isOfSlash(path, cwd));
+  writesRulesWith(invocation, (path) => isOfSlash(path, cwd));

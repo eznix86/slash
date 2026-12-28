@@ -48,6 +48,7 @@ export function sandboxedEnv(
         hasFailed: (result) => result.ok && result.value.exitCode !== 0,
         timedOut: (ran): Ran => timedOut(ran, timeout),
         note: (text) => options?.onOutput?.(text, context, { stream: "stderr" }),
+        refused: (why): Ran => ({ ok: false, error: new ExecutionError("unknown", why) }),
       });
     } catch (error) {
       if (!context.abortSignal?.aborted) throw error;

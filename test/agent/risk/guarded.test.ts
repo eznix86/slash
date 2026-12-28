@@ -327,3 +327,37 @@ test.each(["git -c user.name=t commit -m a", "git -c color.ui=false log", "git l
     expect(await found("bash", { command })).not.toContain("gitPrograms");
   },
 );
+
+const RULES_FILES = [".slash/sandbox.json", ".slash/users-made/sandbox.json"];
+
+test.each(
+  RULES_FILES.flatMap((file) => [
+    `echo '{}' > ${file}`,
+    `echo x >> ${file}`,
+    `sed -i s/a/b/ ${file}`,
+    `cp /tmp/x.json ${file}`,
+    `mv ${file} /tmp/gone`,
+    `rm ${file}`,
+    `tee ${file}`,
+  ]),
+)("%s changes the sandbox rules, and is never kept", async (command) => {
+  expect(await found("bash", { command })).toContain("slashFiles");
+});
+
+test.each(["write", "edit"])("the %s tool on the sandbox rules is asked each time", async (name) => {
+  for (const path of RULES_FILES) expect(await found(name, { path })).toEqual(["slashFiles"]);
+});
+
+test.each([
+  "echo '{}' > dotfiles/sandbox-rules.json",
+  "rm dotfiles/sandbox-rules.json",
+  "cp /tmp/sandbox-rules.json dotfiles/",
+  "rm -rf dotfiles",
+  "mv dotfiles elsewhere",
+])("%s changes a rules file that is a link, and is never kept", async (command) => {
+  await Bun.write(join(folder, "dotfiles/sandbox-rules.json"), "{}");
+  await rm(join(folder, ".slash/sandbox.json"), { force: true });
+  await symlink(join(folder, "dotfiles/sandbox-rules.json"), join(folder, ".slash/sandbox.json"));
+  expect(await found("bash", { command })).toContain("slashFiles");
+  await rm(join(folder, ".slash/sandbox.json"));
+});

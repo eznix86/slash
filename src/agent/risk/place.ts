@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Word } from "~/agent/risk/shell.ts";
 import { userGit } from "~/jobs/user-git.ts";
 import { isRegeneratedName } from "~/support/regenerated.ts";
+import { follow } from "~/support/follow.ts";
 import { isWithin } from "~/support/within.ts";
 
 export type Target =
@@ -16,7 +17,6 @@ export type Folders = { cwd: string; isGlobal: boolean; made: ReadonlySet<string
 
 const MANY_FILES = 20;
 const MOST_ASKED = 1000;
-const LINKS_FOLLOWED = 20;
 const REPOSITORY_DEPTH = 3;
 
 const LOCK_FILES = new Set([
@@ -245,16 +245,7 @@ const linkAt = (path: string) => {
   }
 };
 
-export function followed(path: string, links = 0): string {
-  if (isSink(path)) return path;
-  const parent = dirname(path);
-  if (parent === path) return path;
-  const placed = join(followed(parent, links), basename(path));
-  if (isSink(placed) || isWithin(placed, "/proc")) return placed;
-  const link = linkAt(placed);
-  if (link === undefined || links >= LINKS_FOLLOWED) return existsSync(placed) ? realpathSync(placed) : placed;
-  return followed(resolve(dirname(placed), link), links + 1);
-}
+export const followed = (path: string) => follow(path, { keeps: isSink, stops: (one) => isWithin(one, "/proc") });
 
 const parentOf = (path: string) => dirname(linkAt(path) === undefined ? path : followed(path));
 

@@ -6,7 +6,7 @@ import { unlessAborted } from "~/support/unless-aborted.ts";
 const TIME_LIMIT_MS = 30_000;
 const LARGEST_BYTES = 5 * 1024 * 1024;
 
-export type Web = { network: Network; clock: Clock };
+export type Web = { network: Network; clock: Clock; refusal?: (host: string) => Promise<string | undefined> };
 
 export function timeLimit(clock: Clock, stop?: AbortSignal, milliseconds = TIME_LIMIT_MS) {
   const late = new AbortController();

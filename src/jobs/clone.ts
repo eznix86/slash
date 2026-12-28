@@ -1,9 +1,12 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { readFile, readlink, rm } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { realest } from "~/sandbox/rule-files.ts";
 import { isWithin } from "~/support/within.ts";
 import { userGit } from "~/jobs/user-git.ts";
+import { listed } from "~/undo/repository.ts";
 
+const PATHS_AT_ONCE = 500;
 const CLONING = process.platform === "darwin" ? ["-c", "-R", "-p"] : ["-a", "--reflink=auto"];
 
 async function output(command: string[], signal: AbortSignal) {
@@ -65,5 +68,29 @@ async function refuseSharedRepository(copy: string) {
   const top = await userGit(copy, ["rev-parse", "--show-toplevel"]);
   if (top.code === 0 && realpathSync(top.output) !== realpathSync(copy)) {
     throw new Error("its git settings point outside the copy");
+  }
+}
+
+async function skipTracked(folder: string, name: string) {
+  const tracked = await userGit(folder, ["--literal-pathspecs", "ls-files", "-z", "--", name]);
+  if (tracked.code !== 0) return;
+  const paths = listed(tracked.output);
+  for (let at = 0; at < paths.length; at += PATHS_AT_ONCE) {
+    const some = paths.slice(at, at + PATHS_AT_ONCE);
+    const done = await userGit(folder, ["update-index", "--skip-worktree", "--", ...some]);
+    if (done.code !== 0) throw new Error(`${name} could not be left out of the copy: ${done.complaint}`);
+  }
+}
+
+export async function leaveOut({ original, copy }: { original: string; copy: string }, paths: readonly string[]) {
+  const root = realest(original);
+  for (const path of paths) {
+    const inside = relative(root, realest(path));
+    if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || inside.split(sep).includes(".git"))
+      continue;
+    const target = join(copy, inside);
+    if (!existsSync(target)) continue;
+    await skipTracked(dirname(target), basename(target));
+    await rm(target, { recursive: true, force: true });
   }
 }

@@ -33,6 +33,8 @@ export type AskingOptions = Live & {
   isGlobal: boolean;
   terminals: () => Terminals;
   isScheduledRun: (context: Context) => Promise<boolean>;
+  isConfined?: () => Promise<boolean>;
+  isUnbound?: () => Promise<boolean>;
   machines: Machines;
   requested: ModelRequest | undefined;
 };
@@ -55,6 +57,8 @@ export function createAsking(options: AskingOptions) {
     isGlobal,
     person,
     isOn: asksBeforeRisky,
+    isConfined: options.isConfined,
+    isUnbound: options.isUnbound,
     isScheduledRun,
     rootId,
     terminals,

@@ -14,6 +14,10 @@ import {
 } from "~/agent/questions/on-machine.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
 import type { Finding, Judged, Place, ToolUse, Workspace } from "~/agent/risk/finding.ts";
+import { readInvocations } from "~/agent/risk/invocations.ts";
+import { isRulesFile, writesRules } from "~/agent/risk/guarded.ts";
+import { RULES } from "~/agent/risk/rules.ts";
+import { toolPath } from "~/agent/risk/place.ts";
 import { judge, judgeCommand, runsSlash } from "~/agent/risk/judge.ts";
 import { hiddenFindings } from "~/agent/risk/hidden.ts";
 import { productionFindings } from "~/agent/risk/machines.ts";
@@ -96,10 +100,18 @@ const MAY_REACH: Finding = {
 
 const IN_TERMINAL: Finding = { rule: "slashTerminal", says: "starts slash in a terminal" };
 
+const OUTSIDE_SANDBOX: Finding = {
+  rule: "outsideSandbox",
+  says: "runs outside the sandbox, where your sandbox rules do not hold",
+  grant: { key: "terminal:outside-sandbox", covers: "the terminal tool" },
+};
+
 type Judging = {
   place: Place;
   reach: ProductionReach;
   isAsking: boolean;
+  isConfined: boolean;
+  isUnbound: boolean;
   isAuto: boolean;
   hasMarked: boolean;
   looking: Looking;
@@ -107,15 +119,38 @@ type Judging = {
 
 type Part = Judged & { subject: string };
 
-async function commandPart(command: string, { place, reach, isAsking }: Judging, line?: ShellLine): Promise<Part> {
+const CHANGES_RULES: Finding = { rule: "slashFiles", says: RULES.slashFiles.says };
+
+function changesRules(command: string, { cwd, machine }: Place) {
+  return !machine && readInvocations(command, cwd).invocations.some(writesRules);
+}
+
+const isRulesWrite = ({ name, arguments: args }: ToolUse, { cwd, machine }: Place) =>
+  !machine && (name === "write" || name === "edit") && isRulesFile(toolPath(String(args.path ?? ""), cwd));
+
+async function commandPart(command: string, judging: Judging, line?: ShellLine): Promise<Part> {
+  const { place, reach, isAsking } = judging;
   const at = line?.kind === "unread" ? undefined : line?.at;
   if (isAsking) return { subject: command, ...(await judgeCommand(command, place, at)) };
-  return { subject: command, findings: await productionFindings(command, reach), creates: [] };
+  const isRules = judging.isConfined && changesRules(command, place);
+  const findings = await productionFindings(command, reach);
+  return { subject: command, findings: [...(isRules ? [CHANGES_RULES] : []), ...findings], creates: [] };
 }
 
 function inTerminal(part: Part, { isAsking, place }: Judging): Part {
   if (!isAsking || !runsSlash(part.subject, place.cwd)) return part;
   return { ...part, findings: [IN_TERMINAL, ...part.findings] };
+}
+
+type TerminalParts = { parts: Part[]; terminal: string | undefined };
+
+function outsideSandbox({ parts, terminal }: TerminalParts, args: Arguments): TerminalParts {
+  const { action, id, command, text, keys = [] } = args;
+  if (action !== "open" && action !== "type") return { parts, terminal };
+  const sent = action === "open" ? (command ?? "your shell") : [text, ...keys].filter(Boolean).join(" ");
+  const [first = { subject: sent, findings: [], creates: [] }, ...rest] = parts;
+  const marked = { ...first, findings: [OUTSIDE_SANDBOX, ...first.findings] };
+  return { parts: [marked, ...rest], terminal: action === "type" ? (terminal ?? id) : terminal };
 }
 
 async function judgedCall(call: ToolUse, judging: Judging): Promise<Part> {
@@ -129,7 +164,8 @@ async function judgedCall(call: ToolUse, judging: Judging): Promise<Part> {
     return { subject, ...judged, findings: [...judged.findings, ...(isHidden ? hiddenFindings(subject) : [])] };
   }
   if (call.name === "bash") return commandPart(subject, judging);
-  return { subject, findings: [], creates: [] };
+  const isRules = judging.isConfined && isRulesWrite(call, judging.place);
+  return { subject, findings: isRules ? [CHANGES_RULES] : [], creates: [] };
 }
 
 async function callPart(call: ToolUse, isMarked: boolean, judging: Judging): Promise<Part> {
@@ -207,7 +243,7 @@ function approvalQuestion({ risky, verb, by, machine, terminal, keeps, note }: A
   const isCovered = grants.length === open.length;
   const elsewhere = unique(open.flatMap((finding) => finding.folder ?? []));
   const isProduction = machine?.production === true || open.some(({ rule }) => PRODUCTION_RULES.has(rule));
-  const lasting = keeps && isCovered && !isProduction;
+  const lasting = keeps && isCovered && !isProduction && !open.includes(OUTSIDE_SANDBOX);
   const isThere = machine?.production === true || open.includes(ON_PRODUCTION);
   const exact = risky.every((part) => isAsRun(part, verb.toLowerCase(), machine));
   const says = unique(open.map((finding) => finding.says));
@@ -236,6 +272,8 @@ export type ApprovalOptions = {
   isGlobal: boolean;
   person: boolean;
   isOn: () => Promise<boolean>;
+  isConfined?: () => Promise<boolean>;
+  isUnbound?: () => Promise<boolean>;
   isScheduledRun: (context: Context) => Promise<boolean>;
   rootId: () => number;
   terminals: () => Terminals;
@@ -246,7 +284,8 @@ export type ApprovalOptions = {
 
 export function approvals(options: ApprovalOptions) {
   const { desk, folder, isGlobal, person, isOn, isScheduledRun, rootId, terminals, machines, judge: judgeOf } = options;
-  const { lookWithinMs = READY_WITHIN_MS } = options;
+  const { lookWithinMs = READY_WITHIN_MS, isConfined = async () => false } = options;
+  const { isUnbound = async () => false } = options;
 
   async function workspaceOn(name: string, context: Context): Promise<Workspace | undefined> {
     const late = AbortSignal.timeout(lookWithinMs);
@@ -260,7 +299,8 @@ export function approvals(options: ApprovalOptions) {
   }
 
   async function terminalParts(args: Arguments, task: number, judging: Judging) {
-    if (!judging.isAsking && !judging.hasMarked) return { parts: [], terminal: undefined };
+    const isQuiet = !judging.isAsking && !judging.hasMarked && !judging.isConfined;
+    if (isQuiet) return { parts: [], terminal: undefined };
     const wanted = await toApprove(args, terminals(), judging.reach);
     switch (wanted.kind) {
       case "none":
@@ -292,11 +332,13 @@ export function approvals(options: ApprovalOptions) {
     const workspace = needsWorkspace ? await workspaceOn(machineName(machine), context) : undefined;
     const place = { cwd, isGlobal, made, machine, reach, workspace };
     const hasMarked = saved.some((one) => one.production);
-    const judging = { place, reach, isAsking, isAuto, hasMarked, looking };
+    const sandboxed = { isConfined: await isConfined(), isUnbound: await isUnbound() };
+    const judging = { place, reach, isAsking, ...sandboxed, isAuto, hasMarked, looking };
+    if (call.name !== TERMINAL_TOOL) return { parts: [await callPart(call, isMarked, judging)], terminal: undefined };
 
-    return call.name === TERMINAL_TOOL
-      ? terminalParts(call.arguments as Arguments, api.taskId, judging)
-      : { parts: [await callPart(call, isMarked, judging)], terminal: undefined };
+    const args = call.arguments as Arguments;
+    const judged = await terminalParts(args, api.taskId, judging);
+    return judging.isUnbound ? outsideSandbox(judged, args) : judged;
   }
 
   async function asker(api: HookApi, inBackground: boolean, context: Context) {

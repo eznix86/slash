@@ -8,9 +8,9 @@ import { visit } from "~/agent/web/visit.ts";
 
 export type PageRequest = { url: string; start?: number };
 
-export async function readPage({ url: asked, start = 0 }: PageRequest, { network, clock }: Web, stop?: AbortSignal) {
-  using limit = timeLimit(clock, stop);
-  const { url, response } = await visit(asked, network, limit.signal);
+export async function readPage({ url: asked, start = 0 }: PageRequest, web: Web, stop?: AbortSignal) {
+  using limit = timeLimit(web.clock, stop);
+  const { url, response } = await visit(asked, web, limit.signal);
   if (!response.ok) {
     await response.body?.cancel();
     throw new Error(`The server answered ${response.status}`);

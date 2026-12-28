@@ -12,7 +12,7 @@ export type Workspace = {
 };
 
 export type Finding = {
-  rule: keyof typeof RULES | "unreadable" | "reachesProduction" | "judged" | "slashTerminal";
+  rule: keyof typeof RULES | "unreadable" | "reachesProduction" | "judged" | "slashTerminal" | "outsideSandbox";
   says: string;
   grant?: Grant;
   folder?: string;

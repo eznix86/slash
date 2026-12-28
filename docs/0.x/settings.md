@@ -99,7 +99,7 @@ An empty or unknown answer asks again. Text that you typed before the question d
 
 ## Sandbox
 
-`sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./questions#sandbox), and `background` only those of `/ -b` jobs.
+`sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./questions#sandbox), and `background` only those of `/ -b` jobs. You can add [your own rules](./questions#your-own-rules) for sites and files.
 
 These work outside the sandbox only:
 

@@ -12,6 +12,7 @@ export type HostJobOptions = {
   home: string;
   plan: CopyPlan;
   undo: string;
+  hidden: () => Promise<string[]>;
   run: Delivering;
   branch: string;
   runs: () => HostedConversation;
@@ -90,7 +91,8 @@ export function hostJob(options: HostJobOptions) {
       return queued(async () => {
         let failure: string | undefined;
         try {
-          copy = await openJobCopy({ home, plan, signal: aborting.signal });
+          const hidden = await options.hidden();
+          copy = await openJobCopy({ home, plan, signal: aborting.signal, hidden });
         } catch (error) {
           failure = messageOf(error).split("\n")[0];
         }

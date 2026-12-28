@@ -1,16 +1,18 @@
 import { isIP } from "node:net";
 import { addressOf, bareHost, publicAddresses } from "~/agent/web/destination.ts";
 import { type Address, type Network, USER_AGENT } from "~/agent/web/network.ts";
-import { unreachable } from "~/agent/web/request.ts";
+import { unreachable, type Web } from "~/agent/web/request.ts";
 import { unlessAborted } from "~/support/unless-aborted.ts";
 
 const MOST_REDIRECTS = 5;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const ACCEPT = "text/html, text/markdown, text/plain, application/json, */*;q=0.5";
 
-export async function visit(start: string, network: Network, signal: AbortSignal) {
+export async function visit(start: string, { network, refusal }: Omit<Web, "clock">, signal: AbortSignal) {
   let url = addressOf(start);
   for (let redirects = 0; ; redirects++) {
+    const refused = await refusal?.(bareHost(url));
+    if (refused !== undefined) throw new Error(refused);
     const response = await connect(url, await publicAddresses(url, network, signal), network, signal);
     const location = response.headers.get("location");
     if (!REDIRECTS.has(response.status) || location === null) return { url, response };

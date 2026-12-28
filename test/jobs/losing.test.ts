@@ -163,6 +163,7 @@ test("a task whose run cannot begin again after a failed copy is reported as bro
   const hosted = hostJob({
     home: home(),
     plan: { kind: "copy", name: "aaaaaaaa", original: gone, copy: join(root(), "c"), work: gone, inOriginal: gone },
+    hidden: async () => [],
     undo: undoStore(sessions()),
     run,
     branch: "slash/task-1",

@@ -7,7 +7,8 @@ const REFUSED = /read-only file system|permission denied|operation not permitted
 const NO_WRITE = /read-only file system|operation not permitted/i;
 const MAKING_A_FOLDER = /mkdir|create directory/i;
 const QUOTED = /'([^']+)'|"([^"]+)"/g;
-const BEFORE = /([^\s:'"]+): (?:read-only file system|permission denied|operation not permitted)/i;
+const BEFORE = /([^\s:'"]+): (?:read-only file system|permission denied|operation not permitted|no such file)/i;
+const UNSEEN = /read-only file system|permission denied|operation not permitted|no such file/i;
 
 export type Blocked = { path: string; access: Access; isFolder?: boolean };
 
@@ -43,6 +44,20 @@ const fromOutput = (output: string, cwd: string, rules: Rules) =>
     .split("\n")
     .filter((line) => REFUSED.test(line))
     .flatMap((line) => fromLine(line, cwd, rules));
+
+export function hiddenFiles({ violations, output, cwd, rules }: Seen) {
+  const found =
+    violations.length > 0
+      ? fromViolations(violations, output)
+      : output
+          .split("\n")
+          .filter((line) => UNSEEN.test(line))
+          .flatMap((line) => named(line).map((name): Blocked => ({ path: resolve(cwd, name), access: "read" })));
+  return found.flatMap((file) => {
+    const by = rules.hidden.by(file.path);
+    return by ? [{ ...file, by }] : [];
+  });
+}
 
 export function blockedFiles({ violations, output, cwd, rules }: Seen): Blocked[] {
   const found = violations.length > 0 ? fromViolations(violations, output) : fromOutput(output, cwd, rules);

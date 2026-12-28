@@ -22,6 +22,7 @@ import { sessionIds } from "~/sessions/session-ids.ts";
 import { within } from "~/support/socket-messages.ts";
 import { deliveryLines } from "~/commands/tasks/delivery-lines.ts";
 import { type HostJob, hostJob } from "~/commands/host/host-job.ts";
+import { hiddenFrom } from "~/commands/host/hidden-from.ts";
 import { type CopyPlan, type JobPlan, planJob } from "~/jobs/plan.ts";
 import { undoStore } from "~/undo/history.ts";
 import { lastExchangeOf } from "~/sessions/session-summary.ts";
@@ -198,6 +199,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       home: app.home.directory,
       plan: copy,
       undo: undoStore(claim.place.sessions),
+      hidden: () => hiddenFrom(app, claim.place.sessions),
       run: { id: `job-${copy.name}`, folder: copy.original, session, title, startedAt },
       branch: `slash/task-${owned.id}`,
       runs: () => present(resident).runs,

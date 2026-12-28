@@ -54,6 +54,8 @@ export async function openLocal(
       cwd: job?.kind === "copy" ? job.work : place.cwd,
       job: job && jobSettingOf(job),
       isLeftCopy: (folder) => isCopyFolder(app.home.directory, folder),
+      folderHome: place.kind === "global" ? undefined : place.sessions,
+      copy: job?.kind === "copy" ? { original: job.original, copy: job.copy } : undefined,
       todos: openTodoList(place.sessions),
       memory: memoryFor(place, app.home),
       sessionName: sessionNameFile(claim.session.path),

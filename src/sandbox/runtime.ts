@@ -27,6 +27,18 @@ const INSTALL = "Install bubblewrap, socat and ripgrep, for example: apt install
 
 const loaded = () => import("@anthropic-ai/sandbox-runtime");
 
+const literal = (paths: readonly string[]) => paths.map((path) => ({ path, literal: true as const }));
+
+function entriesFor({ patterns, ...paths }: Rules["filesystem"], bridges: readonly (string | undefined)[]) {
+  const denyRead = paths.denyRead.filter((path) => !bridges.includes(path));
+  return {
+    denyRead: [...literal(denyRead), ...patterns.denyRead],
+    allowRead: [...literal(paths.allowRead), ...patterns.allowRead],
+    allowWrite: literal(paths.allowWrite),
+    denyWrite: [...literal(paths.denyWrite), ...patterns.denyWrite],
+  };
+}
+
 async function keepingSignals(initialize: () => Promise<void>) {
   const before = SIGNALS.map((signal) => [signal, process.listeners(signal)] as const);
   try {
@@ -64,8 +76,7 @@ export function systemRuntime(): Runtime {
     const { SandboxManager } = await loaded();
     const commandId = randomUUID();
     const bridges = [SandboxManager.getLinuxHttpSocketPath(), SandboxManager.getLinuxSocksSocketPath()];
-    const denyRead = filesystem.denyRead.filter((path) => !bridges.includes(path));
-    const confined = { ...filesystem, denyRead };
+    const confined = entriesFor(filesystem, bridges);
     const wrapped = await SandboxManager.wrapWithSandbox(line, SHELL, { filesystem: confined }, signal, { commandId });
     return {
       line: wrapped,

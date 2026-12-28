@@ -1,11 +1,13 @@
 import { mkdir, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { keepCommit, keepTag, keyOf, type Tip, tipsOf } from "~/jobs/commits.ts";
-import { cloneProject } from "~/jobs/clone.ts";
+import { cloneProject, leaveOut } from "~/jobs/clone.ts";
 import { copiesDirectory, makeCopyDirectory, removeCopy } from "~/jobs/copies.ts";
 import { type CopyState, copyState } from "~/jobs/copy-state.ts";
 import type { Delivery } from "~/jobs/delivery.ts";
 import type { CopyPlan } from "~/jobs/plan.ts";
+import { isUnder } from "~/sandbox/hidden.ts";
+import { spellings } from "~/sandbox/rule-files.ts";
 import { hasMarkers, judgeThreeWay } from "~/jobs/three-way.ts";
 import { hasCode } from "~/support/files.ts";
 import { waitForLockRemovedOnRelease } from "~/support/lock.ts";
@@ -38,7 +40,7 @@ const IN_THE_WAY = ["ENOTEMPTY", "EEXIST", "ENOTDIR", "EISDIR"];
 const removalsFirst = (changes: Change[]) =>
   changes.toSorted((one, other) => Number(other.after.kind === "absent") - Number(one.after.kind === "absent"));
 
-export type CopyRequest = { home: string; plan: CopyPlan; signal: AbortSignal };
+export type CopyRequest = { home: string; plan: CopyPlan; signal: AbortSignal; hidden?: readonly string[] };
 
 export type DeliveryRequest = {
   undo: string;
@@ -65,27 +67,34 @@ const namesIn = (changes: Change[]): Names => ({
 
 const nothingBrought = (): Brought => ({ held: new Map(), conflicts: [], unsolved: [] });
 
-export async function openJobCopy({ home, plan, signal }: CopyRequest) {
+export async function openJobCopy({ home, plan, signal, hidden = [] }: CopyRequest) {
   const directory = makeCopyDirectory(home, plan.name);
   const store = join(directory, basename(plan.copy) === STORE ? `${STORE}-store` : STORE);
   const repository = openRepository(store, JOB_SETTINGS);
   const snapshotting = { repository, store, copy: plan.copy };
   try {
     await cloneProject(plan.original, plan.copy, signal);
+    await leaveOut(plan, hidden);
     await repository.create();
     const tips = await tipsOf(plan.copy);
-    return jobCopy(home, plan, store, { base: await copyState(snapshotting), tips });
+    return jobCopy(home, plan, store, { base: await copyState(snapshotting), tips, hidden });
   } catch (error) {
     removeCopy(home, plan.name);
     throw error;
   }
 }
 
-function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: CopyState; tips: Tip[] }) {
+function jobCopy(
+  home: string,
+  plan: CopyPlan,
+  store: string,
+  start: { base: CopyState; tips: Tip[]; hidden: readonly string[] },
+) {
   const repository = openRepository(store, JOB_SETTINGS);
   const snapshotting = { repository, store, copy: plan.copy };
   const marked = new Set<string>();
   let base = start.base;
+  const hidden = spellings(start.hidden);
   const seen = new Set(start.tips.map(keyOf));
   const tags: string[] = [];
   const branchOf = new Map<string, string>();
@@ -144,6 +153,7 @@ function jobCopy(home: string, plan: CopyPlan, store: string, start: { base: Cop
     const { path } = change;
     const content = (blob: string) => contentOf(blob, path);
     const refused = { kind: "conflict", current: change.before } as const;
+    if (isUnder(spellings([join(plan.original, path)]), hidden)) return refused;
     const current = currentOf(path, names);
     if (!current || !isStorable(current) || (await isStillMarked(path, change.after))) return refused;
     const sides = { base: change.before, current, theirs: change.after };

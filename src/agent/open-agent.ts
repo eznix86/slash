@@ -1,4 +1,5 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+import { join } from "node:path";
 import type { AssistantMessage, ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
 import {
@@ -25,7 +26,9 @@ import { closeAfter } from "~/agent/close-after.ts";
 import { compactionFor, crowdedContext } from "~/agent/compaction.ts";
 import { createCompactor } from "~/agent/compactor.ts";
 import { endCommands } from "~/agent/end-commands.ts";
+import { hiddenTools } from "~/agent/hidden-tools.ts";
 import { instructionFiles } from "~/agent/instructions.ts";
+import { ownLimits } from "~/agent/own-limits.ts";
 import { machineManagement } from "~/agent/machines/managing.ts";
 import { machineInstructions, machineTools } from "~/agent/machines/tools.ts";
 import { keptMemoryNote } from "~/agent/memory-note.ts";
@@ -57,8 +60,11 @@ import type { Live } from "~/agent/live.ts";
 import type { QuestionDesk } from "~/agent/questions/desk.ts";
 import { sandboxQuestion } from "~/agent/questions/sandbox.ts";
 import { subagentSandbox } from "~/agent/sandbox-bash.ts";
+import type { Copy } from "~/sandbox/hidden.ts";
+import { RULES_FILE } from "~/sandbox/rule-files.ts";
 import { systemRuntime } from "~/sandbox/runtime.ts";
 import { createSandbox } from "~/sandbox/sandbox.ts";
+import { sandboxNote } from "~/agent/sandbox-note.ts";
 
 function introduction(cwd: string | undefined) {
   return `You are a coding agent working in ${cwd}. Use the tools to read, change and run code. Be concise.`;
@@ -75,6 +81,7 @@ function workspace(
   instructions: ReturnType<typeof instructionFiles>,
   folder: string,
   memory: MemoryNote | undefined,
+  sandbox: () => Promise<string | undefined>,
   hooks: HookRegistration[],
 ) {
   return defineExtension({
@@ -84,6 +91,7 @@ function workspace(
       section("workspace", ({ agent }) => introduction(agent.cwd), { tag: false }),
       section("agents-files", ({ agent }) => instructions(agent.cwd ?? folder), { tag: false }),
       section("memory", () => memory?.(), { tag: false }),
+      section("sandbox", sandbox, { tag: false }),
     ],
   });
 }
@@ -109,6 +117,8 @@ export type AgentOptions = {
   homeInstructions: string;
   warn: (message: string) => void;
   followsCwd: boolean;
+  folderHome?: string;
+  copy?: Copy;
   todos: TodoStore;
   memory?: Memory;
   sessionName?: SessionName;
@@ -134,19 +144,36 @@ const NO_COMPACTION_SETTINGS = { at: async () => undefined, idleAbove: async () 
 
 const UNGUARDED: Guard = { person: false, asksBeforeRisky: async () => false, costLimit: async () => undefined };
 
-type Confining = { project: string | undefined; isJob: boolean; desk: QuestionDesk; warn: (message: string) => void };
+type Confining = {
+  project: string | undefined;
+  ruleFiles: string[];
+  copy: Copy | undefined;
+  isOn: () => Promise<boolean>;
+  desk: QuestionDesk;
+  warn: (message: string) => void;
+};
 
-function sandboxFor({ person, sandbox }: Guard, { project, isJob, desk, warn }: Confining) {
+function confining({ sandbox }: Guard, folderHome: string | undefined, isJob: boolean) {
+  const places = sandbox && [sandbox.slashHome, ...(folderHome === undefined ? [] : [folderHome])];
+  return {
+    ruleFiles: places?.map((place) => join(place, RULES_FILE)) ?? [],
+    async isOn() {
+      const chosen = await sandbox?.mode();
+      return chosen === "on" || (chosen === "background" && isJob);
+    },
+  };
+}
+
+function sandboxFor({ person, sandbox }: Guard, { project, ruleFiles, copy, isOn, desk, warn }: Confining) {
   if (!sandbox) return undefined;
   return createSandbox({
     runtime: systemRuntime(),
     slashHome: sandbox.slashHome,
     project,
+    ruleFiles,
+    copy,
     person,
-    isOn: async () => {
-      const chosen = await sandbox.mode();
-      return chosen === "on" || (chosen === "background" && isJob);
-    },
+    isOn,
     granted: async (context) => [...(await desk.everywhere()).keys, ...(await desk.granted(context))],
     ask: sandboxQuestion(desk),
     warn,
@@ -178,9 +205,15 @@ export async function openAgent(options: AgentOptions, context: Context) {
           jobs: () => jobs,
         });
   const memory = options.memory && (await keptMemoryNote(options.memory, warn));
-  const shared = workspace(instructions, cwd, memory, undo.hooks);
-  const machines = options.machines ?? machinesFrom([]);
   const guard = options.guard ?? UNGUARDED;
+  const confined = confining(guard, options.folderHome, options.job !== undefined);
+  const aboutSandbox = sandboxNote(confined);
+  const project = followsCwd ? undefined : cwd;
+  const slashHome = guard.sandbox?.slashHome ?? "";
+  const limits = ownLimits({ ...confined, slashHome, project, copy: options.copy });
+  const hidden = hiddenTools(limits, cwd);
+  const shared = workspace(instructions, cwd, memory, aboutSandbox, undo.hooks);
+  const machines = options.machines ?? machinesFrom([]);
   const asking = createAsking({
     guard,
     folder: cwd,
@@ -190,10 +223,13 @@ export async function openAgent(options: AgentOptions, context: Context) {
     isScheduledRun: (context) => schedules.isAnswering(context),
     machines,
     requested: options.requestedModel,
+    isConfined: confined.isOn,
+    isUnbound: limits.isUnbound,
   });
   const sandbox = sandboxFor(guard, {
-    project: followsCwd ? undefined : cwd,
-    isJob: options.job !== undefined,
+    project,
+    copy: options.copy,
+    ...confined,
     desk: asking.desk,
     warn,
   });
@@ -231,13 +267,14 @@ export async function openAgent(options: AgentOptions, context: Context) {
     sandbox,
   });
   const terminals = createTerminals({ ...opened, changed: jobs.changed, warn });
-  const web = webTools({ network: options.network ?? systemNetwork, clock }, options.search ?? freeSearch(clock), warn);
+  const reached = { network: options.network ?? systemNetwork, clock, refusal: limits.siteRefusal };
+  const web = webTools(reached, options.search ?? freeSearch(clock), warn);
   const lookup = options.modelList && modelTools(options.modelList);
   const confinement = subagentSandbox(sandbox);
   const { offered, ownToSubagents } = subagents({
     lookup,
     web,
-    guards: [...asking.everywhere, confinement],
+    guards: [hidden, ...asking.everywhere, confinement],
     workspace: shared,
     machines: reach,
     requested: options.requestedModel,
@@ -274,13 +311,14 @@ export async function openAgent(options: AgentOptions, context: Context) {
   if (options.memory) toolSets.push(memoryTools(options.memory));
   if (options.sessionName) toolSets.push(nameTools(options.sessionName));
   if (options.job) toolSets.push(jobExtension(options.job));
-  const extensions = [...toolSets, ...asking.everywhere, shared];
+  const extensions = [...toolSets, hidden, ...asking.everywhere, shared];
   for (const extension of new Set([...extensions, ...ownToSubagents, confinement])) registry.install(extension);
 
   const sentWithEveryRequest = [
     introduction(cwd),
     await instructions(cwd),
     await memory?.(),
+    await aboutSandbox(),
     machines.saved.length > 0 && (await machineInstructions(machines.saved)),
     toolDefinitions(toolSets),
   ].join("\n");

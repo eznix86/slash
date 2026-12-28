@@ -24,10 +24,18 @@ type Given = {
   timeout?: number;
   platform?: NodeJS.Platform;
   kept?: string[];
+  person?: boolean;
 };
 
 function sandboxed(given: Given = {}) {
-  const { state = { kind: "ready" }, reply = { kind: "once" }, timeout, platform = "darwin", kept = [] } = given;
+  const {
+    state = { kind: "ready" },
+    reply = { kind: "once" },
+    timeout,
+    platform = "darwin",
+    kept = [],
+    person = true,
+  } = given;
   const asked: Target[] = [];
   const questions: Question[] = [];
   const confined: Parameters<Runtime["wrap"]>[1][] = [];
@@ -49,7 +57,8 @@ function sandboxed(given: Given = {}) {
     runtime,
     project: folder,
     slashHome: join(folder, "slash"),
-    person: true,
+    ruleFiles: [join(folder, "all.json"), join(folder, "one.json")],
+    person,
     platform,
     isOn: async () => true,
     granted: async () => kept,
@@ -82,7 +91,9 @@ function sandboxed(given: Given = {}) {
     return ran.then(({ output }) => output);
   };
   const question = (at = 0) => until(() => questions[at]);
-  return { run, start, asked, question, confined, warned, answers, reach: (host: string) => mayReach(host) };
+  const rules = (stored: object | string, name = "all") =>
+    Bun.write(join(folder, `${name}.json`), typeof stored === "string" ? stored : JSON.stringify(stored));
+  return { run, start, rules, asked, question, confined, warned, answers, reach: (host: string) => mayReach(host) };
 }
 
 const BLOCKED = "echo ran; echo '/srv/a/out: Read-only file system' >&2; exit 1";
@@ -287,4 +298,92 @@ test("a command that ran too long still says where all its output is", async () 
   const { start } = sandboxed({ timeout: 0.5 });
   const { result } = await start("seq 1 500; sleep 5");
   expect(result).toMatchObject({ ok: false, error: { code: "timeout", spillPath: expect.any(String) } });
+});
+
+const during =
+  (reach: (host: string) => Promise<boolean>, ...hosts: string[]) =>
+  async () => {
+    await Bun.sleep(100);
+    return Promise.all(hosts.map(reach));
+  };
+
+test("a denied site stays blocked after an earlier g, and the agent is told the rule once", async () => {
+  const { run, rules, asked, answers, reach } = sandboxed({
+    kept: [grantKey({ kind: "site", value: "a.example.com" })],
+  });
+  await rules({ sites: { allow: ["a.example.com"] } });
+  await rules({ sites: { deny: ["*.example.com"] } }, "one");
+  const output = await run("echo ran; sleep 0.5; exit 1", during(reach, "a.example.com", "a.example.com"));
+  expect(answers).toEqual([false, false]);
+  expect(asked).toEqual([]);
+  expect(output.match(/^ran$/gm)).toHaveLength(1);
+  const note = `[sandbox: no connection to a.example.com: "*.example.com" in sites.deny of ${join(folder, "one.json")}]`;
+  expect(output.split(note)).toHaveLength(2);
+});
+
+test("an allowed site is reached without a question, also when nobody can answer", async () => {
+  const { run, rules, asked, answers, reach } = sandboxed({ person: false });
+  await rules({ sites: { allow: ["*.example.com"] } });
+  await run("sleep 0.5", during(reach, "api.example.com", "example.net"));
+  expect(answers).toEqual([true, false]);
+  expect(asked).toEqual([]);
+});
+
+test("a change of the file counts for the next command, not for the one that runs", async () => {
+  const { start, rules, reach } = sandboxed({ person: false });
+  await rules({ sites: { allow: ["example.org"] } });
+  const older = start(waitFor("older"));
+  await Bun.sleep(100);
+  await rules({ sites: { deny: ["example.org"] } });
+  expect(await reach("example.org")).toBe(true);
+  await Bun.write(join(folder, "older"), "");
+  await older;
+  const newer = start(waitFor("newer"));
+  await Bun.sleep(100);
+  expect(await reach("example.org")).toBe(false);
+  await Bun.write(join(folder, "newer"), "");
+  await newer;
+});
+
+test("with a damaged file a command does not run, and the error names the file and the entry", async () => {
+  const { start, rules } = sandboxed();
+  await rules({ files: { hide: ["secret"] } }, "one");
+  const { result } = await start("touch ran");
+  expect(existsSync(join(folder, "ran"))).toBe(false);
+  expect(result).toMatchObject({ ok: false });
+  expect(!result.ok && result.error.message).toContain(`${join(folder, "one.json")}: files.hide has "secret"`);
+});
+
+test("a hidden file is not asked about, not after an earlier g either", async () => {
+  const path = "/srv/kept/secret";
+  const { run, rules, asked, confined } = sandboxed({ kept: [grantKey({ kind: "write", value: path })] });
+  await rules({ files: { hide: ["/srv/kept"], write: ["/srv/kept/sub"] } });
+  const output = await run(`echo ran; echo 'cat: ${path}: Permission denied' >&2; exit 1`);
+  expect(asked).toEqual([]);
+  expect(output.match(/^ran$/gm)).toHaveLength(1);
+  expect(output).toContain(`[sandbox: reading ${path} is blocked: "/srv/kept" in files.hide of`);
+  expect(confined[0]!.allowWrite).not.toContain(path);
+  expect(confined[0]!.allowWrite).not.toContain("/srv/kept/sub");
+});
+
+test("a write entry that the sandbox keeps shut is warned about once", async () => {
+  const { run, rules, warned, confined } = sandboxed();
+  const own = join(folder, "slash");
+  await rules({ files: { write: [own, join(homedir(), ".ssh"), join(homedir(), ".zshrc"), "/"] } });
+  await run("true");
+  await run("true");
+  expect(warned).toHaveLength(4);
+  expect(warned[0]).toContain(`${JSON.stringify(own)} in files.write of`);
+  expect(confined[0]!.allowWrite).not.toContain("/");
+  expect(confined[0]!.allowWrite).not.toContain(join(homedir(), ".ssh"));
+});
+
+test("a denied connection is noted on every command that runs", async () => {
+  const { start, rules, reach } = sandboxed();
+  await rules({ sites: { deny: ["example.org"] } });
+  const both = [start(waitFor("go"), callerOf(1)), start(waitFor("go"), callerOf(2))];
+  await Bun.sleep(100);
+  expect(await reach("example.org")).toBe(false);
+  await Bun.write(join(folder, "go"), "");
+  for (const { output } of await Promise.all(both)) expect(output).toContain("no connection to example.org");
 });
