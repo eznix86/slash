@@ -100,7 +100,7 @@ export const SCREENS: Screen[] = [
       BLANK,
       ["  journalctl --vacuum-size=200M"],
       BLANK,
-      ["  The model haiku-5-5 says it deletes old logs."],
+      ["  The model haiku-5-5 says: \"It deletes old logs.\""],
       BLANK,
       [["pressed", "y"], " once ", ["dim", "· "], ["removed", "n"], " no"],
       BLANK,
