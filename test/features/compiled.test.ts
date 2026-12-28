@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { until } from "~test/support/background.ts";
 import { compileLikeTheRelease } from "~test/support/build.ts";
+import { png, pngSize } from "~test/support/pictures.ts";
 import { createProject, readUntil } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -70,3 +71,13 @@ test("compiled: a background run starts its own process from the binary", async 
   await until(async () => (await answer()) || undefined);
   expect(await answer()).toBe("small has seen 1: go\n");
 }, 30_000);
+
+test("compiled: a large image is made smaller by the program itself", async () => {
+  const program = join(directory, "images-cli");
+  await compileLikeTheRelease(join(import.meta.dir, "..", "support", "images-cli.ts"), program);
+  const picture = join(project.folder, "wide.png");
+  await Bun.write(picture, png(3024, 1964));
+  const child = Bun.spawn([program, picture], { cwd: project.folder, stdout: "pipe", stderr: "inherit" });
+  const shrunk = Buffer.from(await new Response(child.stdout).arrayBuffer());
+  expect(pngSize(shrunk)).toEqual({ width: 2000, height: 1299 });
+}, 60_000);

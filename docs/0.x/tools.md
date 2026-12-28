@@ -11,7 +11,7 @@ You do not call these. The agent does, and each call shows as a row in the answe
 | Tool    | What it does                          |
 | ------- | ------------------------------------- |
 | `bash`  | run a command, also in the background |
-| `read`  | read a file                           |
+| `read`  | read a file or an image               |
 | `write` | write a file                          |
 | `edit`  | change part of a file                 |
 

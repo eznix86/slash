@@ -1,5 +1,5 @@
 import { defineExtension, type Extension, section } from "@earendil-works/pi-durable";
-import { CodingTools } from "@earendil-works/pi-durable/tools";
+import { CodingTools } from "~/agent/coding-tools.ts";
 import { type AgentToolOptions, agentTool } from "~/agent/subagents/agent-tool.ts";
 import { ExploreTools } from "~/agent/subagents/explore-tools.ts";
 import { instructionsFor, type Kind } from "~/agent/subagents/kinds.ts";

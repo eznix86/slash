@@ -51,5 +51,6 @@ A task whose copy holds changes that were not delivered is kept, also past 50.
 - Project instructions come from [`AGENTS.md`](./agents-md). `CLAUDE.md` is not read.
 - [Undo](./undo#what-is-covered) covers the files of your project. What leaves it, such as a push or a change on another computer, stays.
 - slash runs with your rights and [asks first](./questions) before a step that is hard to take back. An [experimental sandbox](./questions#sandbox) is there for `bash` commands.
+- An image that is too large for the model, by default over 2000 x 2000 pixels or about 4.5 MB, is made smaller before it is sent. Your file does not change. A model that cannot see images gets a note in its place.
 - `web_read` reads web pages, not PDF files or images.
 - On Linux with `systemd-coredump`, use Ctrl+C to stop. Ctrl+\ can take half a minute, because the system writes a crash dump.

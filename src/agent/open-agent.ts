@@ -13,7 +13,7 @@ import {
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
-import { CodingTools } from "@earendil-works/pi-durable/tools";
+import { CodingTools } from "~/agent/coding-tools.ts";
 import { createSchedules, type ScheduleRun } from "~/agent/schedules/schedules.ts";
 import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";

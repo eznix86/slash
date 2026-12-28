@@ -2,6 +2,7 @@ import { relative, resolve } from "node:path";
 import type { Context } from "@earendil-works/chord/context";
 import { defineExtension, defineTool, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
+import { images } from "~/agent/images.ts";
 import { obj, opt, str } from "@earendil-works/pi-schema";
 import { createLineMatcher } from "~/agent/subagents/line-matcher.ts";
 import { filesBelow } from "~/agent/subagents/search-files.ts";
@@ -93,4 +94,4 @@ const grep = defineTool({
 
 export const exploreSearchTools = { find, grep };
 
-export const ExploreTools = defineExtension({ name: "explore-tools", tools: [createReadTool(), find, grep] });
+export const ExploreTools = defineExtension({ name: "explore-tools", tools: [createReadTool({ images }), find, grep] });

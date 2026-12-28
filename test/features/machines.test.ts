@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createReadTool } from "@earendil-works/pi-durable/tools";
 import { notScratchOfAMachine } from "~test/support/not-scratch.ts";
+import { png } from "~test/support/pictures.ts";
 import { createProject } from "~test/support/project.ts";
 import { startSshd } from "~test/support/sshd.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
@@ -91,6 +92,13 @@ test("the tools work on the machine, and without the argument on this computer",
   expect(await readFile(join(project.root, "there.txt"), "utf8")).toBe("second\n");
   expect(stderr).toContain("tool write web1:there.txt");
   expect(stderr).toContain("tool bash on web1 · pwd; cat there.txt");
+});
+
+test("a large image on a machine is made smaller, not refused", async () => {
+  await writeFile(join(project.root, "wide.png"), png(3024, 1964));
+  await save(remote());
+  const { results } = await called([[["read", { machine: "web1", path: "wide.png" }]]]);
+  expect(results[0]).toContain("Resized from 3024x1964 to 2000x1299.");
 });
 
 test("without a terminal a production machine can be read and every change is refused", async () => {
