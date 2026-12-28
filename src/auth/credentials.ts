@@ -11,6 +11,7 @@ export class FileCredentialStore implements CredentialStore {
   constructor(
     private readonly path: string,
     private readonly lockPath: string,
+    private readonly remedy = `Fix it, or delete it and connect again with ${spelled("providers")}.`,
   ) {}
 
   async read(providerId: string) {
@@ -37,8 +38,7 @@ export class FileCredentialStore implements CredentialStore {
   }
 
   async #load(): Promise<Credentials> {
-    const remedy = `Fix it, or delete it and connect again with ${spelled("providers")}.`;
-    return (await readStoredJson(this.path, { isValid: isCredentials, remedy })) ?? {};
+    return (await readStoredJson(this.path, { isValid: isCredentials, remedy: this.remedy })) ?? {};
   }
 
   async #save(credentials: Credentials) {

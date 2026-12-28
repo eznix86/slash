@@ -147,7 +147,7 @@ slash asks `shows private data` before `bash`, `read` or `grep` shows one of the
 
 - files in `~/.ssh`, except `config`, `known_hosts`, `authorized_keys` and `*.pub`
 - `~/.aws`, `~/.kube`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`, `~/.pgpass`, `~/.git-credentials`, `~/.gnupg`, `~/.azure`, `~/.docker/config.json`, `~/.cargo/credentials.toml`, `~/.claude/.credentials.json`, `~/.config/gcloud`, `~/.config/gh`, `~/.config/op`
-- `~/.slash/auth.json`
+- `~/.slash/auth.json` and `~/.slash/search-keys.json`
 - key files anywhere: `*.pem`, `*.key`, `*.p12`, `*.pfx` and `id_*`, except `*.pub`
 - `.env` files that hold values. `.env.example` is free, and so is a `.env` file that git already holds
 
@@ -207,7 +207,7 @@ It asks before `ssh`, `ssh-copy-id`, `sftp`, `scp` or `rsync` connects to a mach
 
 ### In the sandbox
 
-- Secret places are `~/.ssh` keys, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.cargo/credentials.toml`, `~/.config/op`, `~/.slash/auth.json` and the like. `ssh` and `git` still use your SSH agent. In the global conversation, your home folder is not writable.
+- Secret places are `~/.ssh` keys, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.cargo/credentials.toml`, `~/.config/op`, `~/.slash/auth.json`, `~/.slash/search-keys.json` and the like. `ssh` and `git` still use your SSH agent. In the global conversation, your home folder is not writable.
 - A yes for a file does not cover its folder. When the name is a folder, the question says that the yes covers all of it. Reading and writing are allowed apart. On Linux, a new `.lock` file is never asked about.
 - A command is run four times at most. A yes to a site counts for all commands that run at that moment. A time limit does not count the time that a question waits.
 - Without a terminal, a block is an error for the agent. Nothing in the slash home is ever asked about.

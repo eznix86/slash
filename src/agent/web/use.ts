@@ -21,5 +21,5 @@ function isFromTheWeb(entry: EntryRecord) {
   const result = entry.model?.[0];
   if (result?.role !== "toolResult") return false;
   if (result.toolName === AGENT_TOOL) return (result.details as { usedWeb?: boolean } | undefined)?.usedWeb === true;
-  return !result.isError && (result.toolName === WEB_SEARCH_TOOL || result.toolName === WEB_READ_TOOL);
+  return result.toolName === WEB_SEARCH_TOOL || (!result.isError && result.toolName === WEB_READ_TOOL);
 }

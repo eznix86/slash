@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nweb-search\t5 services\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -94,11 +94,11 @@ test("the screen lists what is always allowed, and enter removes it", async () =
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -132,6 +132,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "  Summary model          conversation",
       "  Ask first              on",
       "  Judge model            automatic",
+      "  Web search             5 services",
       "  Sandbox                off",
       "  Cost limit per answer  off",
       "  Compact at             default",

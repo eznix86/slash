@@ -12,12 +12,14 @@ import {
   thinkingOfDefault,
   tokensIn,
 } from "~/commands/settings/setting-values.ts";
+import { searchLines, showSearch } from "~/commands/settings/search-services.ts";
 import type { SettingWords } from "~/commands/command-line/words.ts";
 import {
   named,
   type ModelName,
   retiredNote,
   type SettingName,
+  settingNamed,
   SETTINGS,
   type SwitchName,
 } from "~/config/setting-table.ts";
@@ -52,6 +54,10 @@ export async function settingsCommand(app: App, { setting }: Extract<Action, { k
     const { name, value } = await setFromText(app, setting.name, setting.value);
     return app.terminal.note(`${name}: ${clean(value)}`);
   }
+  if (setting && settingNamed(setting.name) === "web-search") {
+    for (const line of await searchLines(app)) process.stdout.write(`${line}\n`);
+    return;
+  }
   if (!setting && app.terminal.opensScreens) return void (await showSettings(app));
   if (!setting) await askDefaultModel(app);
   const rows = setting ? [await shownSetting(app, setting.name)] : await settingRows(app);
@@ -62,6 +68,9 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
   const retired = retiredNote(name);
   if (retired) return app.terminal.note(retired);
   try {
+    if (value === undefined && settingNamed(name) === "web-search") {
+      return app.terminal.note((await searchLines(app)).join("\n").replaceAll("\t", " · "));
+    }
     if (value === undefined) {
       const row = await shownSetting(app, name);
       return app.terminal.note(`${row.name}: ${clean(row.value)}`);
@@ -175,6 +184,8 @@ async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | 
   switch (setting.kind) {
     case "switch":
       return;
+    case "search":
+      return showSearch(app);
     case "model":
       return chooseModel(app, setting.name, chatModel);
     case "judge":

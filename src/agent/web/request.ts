@@ -8,9 +8,10 @@ const LARGEST_BYTES = 5 * 1024 * 1024;
 
 export type Web = { network: Network; clock: Clock };
 
-export function timeLimit(clock: Clock, stop?: AbortSignal) {
+export function timeLimit(clock: Clock, stop?: AbortSignal, milliseconds = TIME_LIMIT_MS) {
   const late = new AbortController();
-  const timer = clock.after(TIME_LIMIT_MS, () => late.abort(new Error("The request took more than 30 seconds")));
+  const tooLong = `The request took more than ${milliseconds / 1000} seconds`;
+  const timer = clock.after(milliseconds, () => late.abort(new Error(tooLong)));
   return {
     signal: stop ? AbortSignal.any([stop, late.signal]) : late.signal,
     [Symbol.dispose]: () => timer[Symbol.dispose](),

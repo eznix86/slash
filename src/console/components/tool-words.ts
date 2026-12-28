@@ -145,7 +145,10 @@ export function onMachine(name: string, { machine }: Record<string, unknown>, ta
   return { on: ` on ${machine} ·`, target };
 }
 
-export function wordsOf({ name, args, subject }: Call): { verbs: Verbs; target: string; on?: string } {
+type Words = { verbs: Verbs; target: string; on?: string; by?: string };
+
+export function wordsOf({ name, args, subject }: Call): Words {
+  if (name === WEB_SEARCH_TOOL && subject !== undefined) return searchedWords(args, subject);
   if (name === BACKGROUND_TOOL) return backgroundWords(args, subject);
   if (name === SCHEDULE_TOOL) return scheduleWords(args, subject);
   if (name === TASK_TOOL) return taskWords(args, subject);
@@ -159,6 +162,12 @@ export function wordsOf({ name, args, subject }: Call): { verbs: Verbs; target: 
   const tool = toolNamed(name);
   const target = String(args[tool.argument] ?? name);
   return { verbs: tool.verbs, ...onMachine(name, args, tool.shown?.(target) ?? target) };
+}
+
+function searchedWords({ query }: Record<string, unknown>, service: string) {
+  const [, , plain] = toolNamed(WEB_SEARCH_TOOL).verbs;
+  const verbs: Verbs = ["Searching the web ·", "Searched the web ·", plain];
+  return { verbs, target: String(query ?? ""), by: clean(service) };
 }
 
 function backgroundWords({ action, id }: Record<string, unknown>, title = `job ${id}`) {

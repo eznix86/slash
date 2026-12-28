@@ -1,4 +1,5 @@
 import type { Provider } from "@earendil-works/pi-ai/models";
+import { openSearch } from "~/agent/web/search-setup.ts";
 import { openCatalog } from "~/models/catalog.ts";
 import { FileCredentialStore } from "~/auth/credentials.ts";
 import type { Home } from "~/config/home.ts";
@@ -39,6 +40,7 @@ export function openApp(options: AppOptions) {
     clock,
     catalog: openCatalog(providers, new FileCredentialStore(home.authFile, home.authLockFile), terminal.warn),
     settings,
+    search: openSearch(home, settings, clock),
     notifies: notifier !== undefined,
     program: release === undefined ? undefined : { ...runningProgram, archive: release, version },
     async alert(alert: Alert) {

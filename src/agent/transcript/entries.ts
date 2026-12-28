@@ -38,13 +38,14 @@ function answeredCall(entry: EntryRecord) {
 }
 
 export function detailsOf(details: unknown) {
-  const { title, items, diff, judged } = isRecord(details) ? details : {};
+  const { title, items, diff, judged, tried } = isRecord(details) ? details : {};
   return {
     title: typeof title === "string" ? title : undefined,
     todos: Array.isArray(items) ? (items as ShownTodo[]) : undefined,
     changes: typeof diff === "string" ? changedLines(diff) : undefined,
     progress: isProgress(details) ? details : undefined,
     judged: typeof judged === "string" ? judged : undefined,
+    tried: Array.isArray(tried) ? tried.filter((one) => typeof one === "string") : undefined,
   };
 }
 

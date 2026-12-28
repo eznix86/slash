@@ -1,6 +1,6 @@
 import type { AgentProgress } from "~/console/components/agent-progress.ts";
 import type { Output } from "~/console/components/command-output.ts";
-import { hasDetail, type ToolCall } from "~/console/components/tool-group.ts";
+import { hasDetail, type SearchRoute, type ToolCall } from "~/console/components/tool-group.ts";
 import type { createAnswerOutput } from "~/console/answer-output.ts";
 import { plainReport } from "~/console/plain-report.ts";
 import type { Report } from "~/console/report.ts";
@@ -126,6 +126,11 @@ export function createJournal(kept = KEPT_SIZE) {
       if (known) replace(known.at, { kind: "tool", call: { ...known.call, progress } });
       watching?.report.toolProgress(id, progress);
     },
+    search(id: string, route: SearchRoute) {
+      const known = running(id);
+      if (known) replace(known.at, { kind: "tool", call: { ...known.call, ...route } });
+      watching?.report.toolSearch(id, route);
+    },
     chunk(kind: "thinking" | "answer", text: string) {
       const last = entries.at(-1)?.entry;
       if (last?.kind === kind) replace(entries.length - 1, { kind, text: last.text + text });
@@ -180,6 +185,10 @@ export function journalled(report: Report, journal: Journal): Report {
     toolProgress(id, progress) {
       journal.progress(id, progress);
       report.toolProgress(id, progress);
+    },
+    toolSearch(id, route) {
+      journal.search(id, route);
+      report.toolSearch(id, route);
     },
     working: report.working,
   };

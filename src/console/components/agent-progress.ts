@@ -1,6 +1,6 @@
 export const AGENT_TOOL = "agent";
 
-export type AgentActivity = { tool: string; target: string; isDone: boolean };
+export type AgentActivity = { tool: string; target: string; isDone: boolean; by?: string };
 
 export type AgentProgress =
   | { kind: "waiting" }

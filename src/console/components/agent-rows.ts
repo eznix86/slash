@@ -3,7 +3,7 @@ import { outputRows } from "~/console/components/command-details.ts";
 import { outputLines } from "~/console/components/command-output.ts";
 import { runDot } from "~/console/components/run-dot.ts";
 import type { ToolCall } from "~/console/components/tool-group.ts";
-import { toolNamed } from "~/console/components/tool-words.ts";
+import { toolNamed, wordsOf } from "~/console/components/tool-words.ts";
 import { wholeSeconds } from "~/console/measurements.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -27,15 +27,20 @@ export function agentTail(progress: AgentProgress | undefined) {
   }
 }
 
-function doing(progress: AgentProgress | undefined) {
+function doing(progress: AgentProgress | undefined, room: number) {
   if (progress?.kind !== "running") return undefined;
-  return progress.activity ? activityWords(progress.activity) : "Thinking";
+  if (!progress.activity) return cut("Thinking", room);
+  const by = progress.activity.by ? ` · ${progress.activity.by}` : "";
+  const words = activityWords({ ...progress.activity, by: undefined });
+  return by.length < room ? `${cut(words, room - by.length)}${by}` : cut(words, room);
 }
 
-export function activityWords({ tool, target, isDone }: AgentActivity) {
-  const { verbs, shown = (words: string) => words } = toolNamed(tool);
-  const [running, done] = verbs;
-  return `${isDone ? done : running} ${shown(target) || tool}`;
+export function activityWords({ tool, target, isDone, by }: AgentActivity) {
+  const call = { name: tool, args: { query: target }, subject: by };
+  const named = by === undefined ? toolNamed(tool) : wordsOf(call);
+  const [running, done] = named.verbs;
+  const { shown = (words: string) => words } = toolNamed(tool);
+  return `${isDone ? done : running} ${shown(target) || tool}${by === undefined ? "" : ` · ${by}`}`;
 }
 
 const isDetached = ({ progress }: ToolCall) => progress?.kind === "background";
@@ -60,9 +65,10 @@ function agentRow(call: ToolCall, columns: number, palette: Palette) {
   const tail = (isTimed ? agentTail(call.progress) : []).map((part) => ` · ${part}`).join("");
   const room = columns - 3 - Bun.stringWidth(mark) - Bun.stringWidth(tail);
   const title = cut(agentTitle(call), room);
-  const middle = failure?.[0] ?? (call.state === "running" ? doing(call.progress) : undefined);
   const left = room - Bun.stringWidth(title) - 3;
-  const shown = middle !== undefined && left >= SHORTEST_MIDDLE ? ` · ${cut(middle, left)}` : "";
+  const reason = failure && cut(failure[0]!, left);
+  const middle = reason ?? (call.state === "running" ? doing(call.progress, left) : undefined);
+  const shown = middle !== undefined && left >= SHORTEST_MIDDLE ? ` · ${middle}` : "";
   return `${mark} ${palette.muted(title)}${palette.dim(shown + tail)}`;
 }
 

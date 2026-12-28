@@ -32,7 +32,10 @@ export type ToolCall = {
   progress?: AgentProgress;
   subject?: string;
   judged?: string;
+  tried?: string[];
 } & ToolOutcome;
+
+export type SearchRoute = { subject: string; tried?: string[] };
 
 export type ToolGroupOptions = {
   details?: { shown: boolean };
@@ -46,6 +49,7 @@ export function ranCall({ id, command, end, output }: Ran, shown: "line" | "with
 }
 
 const SHOWN_OF_YOURS = 3;
+const SHORTEST_TARGET = 6;
 
 export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}) {
   const { details = { shown: false }, height = () => Infinity } = options;
@@ -88,6 +92,11 @@ export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}
       const call = calls[known];
       if (call?.state === "running") calls[known] = { ...call, output };
     },
+    search(id: string, route: SearchRoute) {
+      const known = calls.findIndex((call) => call.id === id);
+      const call = calls[known];
+      if (call?.state === "running") calls[known] = { ...call, ...route };
+    },
     progress(id: string, progress: AgentProgress) {
       const known = calls.findIndex((call) => call.id === id);
       const call = calls[known];
@@ -104,6 +113,7 @@ export function hasDetail(call: ToolCall, columns: number) {
   }
   if (call.name === TERMINAL_TOOL) return call.output !== undefined && outputLines(call.output).length > 0;
   if (call.state === "done" && call.changes) return hiddenChanges(call.changes) > 0;
+  if (call.tried?.length) return true;
   if (call.name !== "bash") return false;
   const command = String(call.args.command ?? "");
   const { on = "" } = wordsOf(call);
@@ -166,6 +176,12 @@ function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layo
       );
       return { call, lines: [renderCall(call, branch, mark, columns, palette), ...changed] };
     }
+    if (isShown && call.tried?.length) {
+      const trunk = !isGroup ? "" : isLast ? "  " : "│ ";
+      const output = { text: call.tried.join("\n"), droppedLines: 0 };
+      const why = outputRows({ output, trunk }, columns, palette);
+      return { call, lines: [renderCall(call, branch, mark, columns, palette), ...why] };
+    }
     if (!isShown || call.name !== "bash") return { call, lines: [renderCall(call, branch, mark, columns, palette)] };
 
     const trunk = isGroup ? palette.dim(isLast ? "  " : "│ ") : "";
@@ -217,13 +233,18 @@ function renderSummary(calls: ToolCall[], room: number, palette: Palette) {
 }
 
 function renderCall(call: ToolCall, prefix: string, mark: string, columns: number, palette: Palette) {
-  const [verb, rest] = describeCall(call, wordsOf(call));
+  const words = wordsOf(call);
+  const [long, rest] = describeCall(call, words);
   const changes = call.state === "done" ? call.changes : undefined;
   const numbers = changes ? ` +${changes.added} -${changes.removed}` : "";
   const ending = `${judgedMark(call)}${mark}`;
-  const room = columns - 3 - verb.length - numbers.length - ending.length;
+  const by = words.by !== undefined && (call.state === "running" || call.state === "done") ? ` · ${words.by}` : "";
+  const taken = 3 + numbers.length + ending.length + by.length;
+  const isTight = by !== "" && columns - taken - long.length < SHORTEST_TARGET;
+  const verb = isTight ? long.replace(" the web", "") : long;
+  const room = columns - taken - verb.length;
   const painted = changes ? ` ${palette.added(`+${changes.added}`)} ${palette.removed(`-${changes.removed}`)}` : "";
-  return `${prefix}${verbPaint(call, palette)(verb)} ${palette.muted(cut(rest, room))}${painted}${palette.dim(ending)}`;
+  return `${prefix}${verbPaint(call, palette)(verb)} ${palette.muted(cut(rest, room))}${painted}${palette.dim(`${by}${ending}`)}`;
 }
 
 function verbPaint(call: ToolCall, palette: Palette) {

@@ -1,6 +1,7 @@
 export type Setting =
   | { kind: "switch"; key: string; text: string; default: boolean; note?: string; needsNotifier?: true }
   | { kind: "model"; key: string; text: string; default: "builtIn" | "conversation"; note?: string }
+  | { kind: "search"; key: string; text: string; default: "all"; note?: string }
   | { kind: "judge"; key: string; text: string; default: "automatic"; note?: string }
   | { kind: "thinking"; key: string; text: string; default: "model"; note?: string }
   | { kind: "amount"; key: string; text: string; default: "off"; note?: string }
@@ -71,6 +72,13 @@ export const SETTINGS = {
     text: "Judge model",
     default: "automatic",
     note: "Decides which commands are asked about. It costs money on each new command",
+  },
+  "web-search": {
+    kind: "search",
+    key: "webSearchOff",
+    text: "Web search",
+    default: "all",
+    note: "The services that get the search words",
   },
   sandbox: {
     kind: "option",

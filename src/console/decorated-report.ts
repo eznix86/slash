@@ -46,6 +46,10 @@ export function decoratedReport({ screen, activity, palette, tools, beforeTool }
       tools.progress(id, progress);
       if (screen.shows(tools.block)) screen.paint();
     },
+    toolSearch(id, route) {
+      tools.search(id, route);
+      if (screen.shows(tools.block)) screen.paint();
+    },
     working: activity.show,
   };
 }

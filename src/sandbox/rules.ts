@@ -2,7 +2,7 @@ import { existsSync, readdirSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { gitSettings, socketPlaces } from "~/sandbox/places.ts";
-import { SECRET_PLACES } from "~/support/secret-places.ts";
+import { SECRET_PLACES, SLASH_SECRETS } from "~/support/secret-places.ts";
 import { isWithin } from "~/support/within.ts";
 import type { Access } from "~/sandbox/types.ts";
 
@@ -69,7 +69,10 @@ export function rulesFor({ project, slashHome, reads = [], writes = [], ...compu
   const { home = homedir(), platform = process.platform, agent = process.env.SSH_AUTH_SOCK } = computer;
   const isLinux = platform === "linux";
   const slashHomes = spellings([slashHome]);
-  const secret = spellings([...SECRET_PLACES.map((name) => join(home, name)), join(slashHome, "auth.json")]);
+  const secret = spellings([
+    ...SECRET_PLACES.map((name) => join(home, name)),
+    ...SLASH_SECRETS.map((name) => join(slashHome, name)),
+  ]);
   const open = spellings([
     ...["config", "known_hosts", "*.pub"].map((name) => join(home, ".ssh", name)),
     ...(isLinux && agent ? [agent] : []),

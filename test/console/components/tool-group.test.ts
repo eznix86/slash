@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import type { ToolCall } from "~/console/components/tool-group.ts";
+import { renderToolGroup, type ToolCall } from "~/console/components/tool-group.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
 import { createSurface } from "~test/support/surface.ts";
 
 const call = (name: string, args: Record<string, unknown>, rest: Partial<ToolCall> = {}): ToolCall => ({
@@ -144,4 +145,33 @@ test("a long address is cut, and searches and pages are counted", () => {
   expect(show([page]).emulator.text()).toStartWith("● Read bun.sh/blog/a");
   expect(show([page]).emulator.text()).toEndWith("…");
   expect(show([search, page]).emulator.text()).toStartWith("● Ran a web search, read a page\n");
+});
+
+const searched = (state: "running" | "done", rest: Partial<ToolCall> = {}) =>
+  call("web_search", { query: "Bun 1.5 release notes" }, { state, subject: "Keenable", ...rest });
+
+test.each([
+  [searched("running", { subject: "Exa" }), "● Searching the web · Bun 1.5 release notes · Exa"],
+  [searched("done"), "● Searched the web · Bun 1.5 release notes · Keenable"],
+  [searched("done", { subject: undefined }), "● Searched the web for Bun 1.5 release notes"],
+])("a search names its service, and an older session shows its line as before", (only, line) => {
+  expect(show([only]).emulator.text()).toBe(line);
+});
+
+test.each([
+  [searched("running", { subject: "Firecrawl" }), "Firecrawl"],
+  [searched("done"), "Keenable"],
+])("at 30 columns the search words are cut and the service stays", (only, service) => {
+  const shown = show([only], { columns: 30 }).emulator.text();
+
+  expect(shown).toEndWith(`… · ${service}`);
+  expect(shown.split("\n")).toHaveLength(1);
+});
+
+test("the details of a search name the services that were left first", () => {
+  const only = searched("done", { tried: ["Exa: limit reached"] });
+  const lines = renderToolGroup([only], 60, createPalette({ NO_COLOR: "1" }), { isShown: true }).map(Bun.stripANSI);
+
+  expect(lines.join("\n")).toContain("Exa: limit reached");
+  expect(renderToolGroup([only], 60, createPalette({ NO_COLOR: "1" })).join("")).not.toContain("limit reached");
 });

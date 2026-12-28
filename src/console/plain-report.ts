@@ -50,6 +50,7 @@ export function plainReport(write: (text: string) => void): Report {
     },
     toolOutput() {},
     toolProgress() {},
+    toolSearch() {},
     working({ word, asides }) {
       if (asides && word !== standing) line((standing = word));
     },

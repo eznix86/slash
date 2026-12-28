@@ -48,6 +48,7 @@ import { jobExtension, type JobSetting } from "~/agent/job-section.ts";
 import { keepForUndo, noUndo } from "~/agent/undo-keeping.ts";
 import { type Network, systemNetwork } from "~/agent/web/network.ts";
 import { webTools } from "~/agent/web/tools.ts";
+import { freeSearch, type SearchSetup } from "~/agent/web/search-setup.ts";
 import type { TodoStore } from "~/todos/store.ts";
 import type { Memory } from "~/memory/store.ts";
 import type { MachineStore } from "~/machines/store.ts";
@@ -119,6 +120,7 @@ export type AgentOptions = {
   clock: Clock;
   tasks?: TaskControls;
   network?: Network;
+  search?: SearchSetup;
   machines?: Machines;
   machineStore?: MachineStore;
   guard?: Guard;
@@ -227,7 +229,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     sandbox,
   });
   const terminals = createTerminals({ ...opened, changed: jobs.changed, warn });
-  const web = webTools({ network: options.network ?? systemNetwork, clock });
+  const web = webTools({ network: options.network ?? systemNetwork, clock }, options.search ?? freeSearch(clock), warn);
   const lookup = options.modelList && modelTools(options.modelList);
   const confinement = subagentSandbox(sandbox);
   const { offered, ownToSubagents } = subagents({

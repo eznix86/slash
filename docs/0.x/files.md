@@ -10,6 +10,8 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | ----------------------------- | --------------------------------------------------------------------- |
 | `auth.json`                   | the logins and API keys                                               |
 | `settings.json`               | the [settings](./settings)                                            |
+| `search-keys.json`            | the keys of [search services](./web#search-services)                  |
+| `search-pauses.json`          | the search services that are paused                                   |
 | `allowed.json`                | what you answered [`g`](./questions#your-answer) to                   |
 | `machines.json`               | the [machines](./machines)                                            |
 | `updates.json`                | when slash last checked for an [update](./installation#update)        |
@@ -52,15 +54,17 @@ The folder name comes from the folder path. `/Users/ada/My Project` becomes `use
 
 ## Damaged files
 
-| File            | What happens                             |
-| --------------- | ---------------------------------------- |
-| `auth.json`     | the run stops and names the file         |
-| `settings.json` | the run stops and names the file         |
-| `machines.json` | the run stops and names the file         |
-| `allowed.json`  | nothing in it counts, a question says so |
-| `todos.json`    | the file is named, and the run goes on   |
-| `updates.json`  | it counts as never checked               |
-| `memory.md`     | not UTF-8: a warning, its notes unused   |
-| `_tasks/*.json` | the task is not listed                   |
+| File                 | What happens                             |
+| -------------------- | ---------------------------------------- |
+| `auth.json`          | the run stops and names the file         |
+| `settings.json`      | the run stops and names the file         |
+| `search-keys.json`   | a search stops and names the file        |
+| `search-pauses.json` | it counts as no pauses                   |
+| `machines.json`      | the run stops and names the file         |
+| `allowed.json`       | nothing in it counts, a question says so |
+| `todos.json`         | the file is named, and the run goes on   |
+| `updates.json`       | it counts as never checked               |
+| `memory.md`          | not UTF-8: a warning, its notes unused   |
+| `_tasks/*.json`      | the task is not listed                   |
 
 A damaged file is never overwritten, except `updates.json`. A wrong value in `settings.json` names its key and the `/ settings` command that replaces it. You can also fix that line. The other values are kept. A key that this version does not know stays.

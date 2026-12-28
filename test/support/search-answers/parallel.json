@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"search_id\": \"search_0c03b86d459a861d33e3f7b7440d3002\", \"results\": [{\"url\": \"http://bun.com/blog/release-notes/bun-v1.5.0\", \"title\": \"Bun 1.5 | Bun Blog\", \"publish_date\": \"2026-12-18\", \"excerpts\": [\"**Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time.**\\n\\n```\\nbun compile ./server.ts\\n```\\n\\n```\\n./server\\n```\\n\\n[`bun compile`](#bun-compile) turns the code you already have, npm packages included, into a native executable. A compiled Express server starts 3.5x faster than on Bun's JIT, and uses 39% less memory.\\n\\nThe compiler is already in production: compiling Claude Code ahead of time cut its memory and CPU usage by 40%.\\n\\n...\\n\\n* [`bun test`](#bun-test) runs test files written for Vitest\\n* Idle servers use 71% to 91% less CPU\\n* [gzip compresses 5x faster](#gzip-compresses-5x-faster) , and Brotli up to 30x\\n* `Bun.serve()` supports [HTTP/2](#http-2-in-bun-serve)\\n* New APIs:\"]}, {\"url\": \"https://github.com/oven-sh/bun/issues/49571\", \"title\": \"Breaking changes in Bun 1.5 · Issue #49571 · oven-sh/bun · GitHub\", \"publish_date\": \"2026-11-24\", \"excerpts\": [\"## Merged\\n\\n### Headline\\n\\n* Node.js compatibility target bumped from 26.3.0 to 26.12.1 ( [Build with Bun 1.4.4, update Node.js to 26.12.1 \\\\#46533](https://github.com/oven-sh/bun/pull/46533) ). `process.versions.node` is `26.12.1` . `NODE_MODULE_VERSION` ( `147` ) and the N-API version are unchanged.\\n* The bundled ICU is upgraded from 78.3 to 79.1 (Unicode 18.0, CLDR 49), so `Intl` output changes and differs from Node's: `toLocaleDateString(\\\"ko\\\")` is `1970/1/1` (was `1970. 1.\"]}], \"warnings\": null, \"metadata\": null, \"session_id\": \"session_0c03b86d459a861d33e3f7b7440d3002\"}"
+      }
+    ],
+    "isError": false
+  }
+}

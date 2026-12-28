@@ -1,3 +1,5 @@
+export const SLASH_SECRETS = ["auth.json", "search-keys.json"];
+
 export const SECRET_PLACES = [
   ".aws",
   ".azure",

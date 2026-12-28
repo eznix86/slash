@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"metadata\": {\"latency\": 0.6599700239021331, \"query\": \"Bun 1.5 release notes\", \"search_uuid\": \"78aed990-f04d-45a8-8fb0-b8d681dc67cf\"}, \"results\": {\"web\": [{\"description\": \"Release notes, engineering deep-dives and announcements from the team building Bun.\", \"favicon_url\": \"https://you.com/favicon?domain=bun.com&size=128\", \"original_thumbnail_url\": \"https://bun.com/og/blog.png\", \"page_age\": \"2026-12-18T00:00:00\", \"snippets\": [\"Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time. It also has a built-in type checker, linter and formatter, and runs Vitest tests. ... This is a security release.\", \"Fixes 82 issues (addressing 381 👍). bun test --parallel, --isolate, --shard, and --changed, bun install streams tarballs to disk using 17x less memory, source maps use 8x less memory, 5.5x faster gzip with zlib-ng, Range request support in Bun.serve(), SHA3 in node:crypto and WebCrypto, ws+unix:// WebSocket client, and many bugfixes and Node.js compatibility improvements\"], \"thumbnail_url\": \"https://bun.com/og/blog.png\", \"title\": \"Blog | Bun\", \"url\": \"https://bun.com/blog\"}, {\"description\": \"Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time. It also has a built-in type checker, linter and formatter, and runs Vitest tests.\", \"favicon_url\": \"https://you.com/favicon?domain=bun.com&size=128\", \"original_thumbnail_url\": \"https://bun.com/og/blog/bun-v1.5.png\", \"page_age\": \"2026-12-18T21:50:00\", \"snippets\": [\"Interactive sessions under 19 hours old, on each release’s busiest day. Change vs. 2.1.337. Memory is footprint on macOS, RSS elsewhere. CPU is averaged between API calls. ... Compared with Bun’s JIT on Linux x64. Time to the first response, peak memory under load, and CPU time for the first 100,000 requests. ... These are medians on Linux x64 (Intel Xeon 2.5 GHz).\", \"We ran these on an Intel Xeon 2.5 GHz, pinned to 8 cores, with Bun 1.4.0, Node.js 24.21 and pre-release builds of Bun 1.5.\"], \"thumbnail_url\": \"https://bun.com/og/blog/bun-v1.5.png\", \"title\": \"Bun 1.5 | Bun Blog\", \"url\": \"https://bun.com/blog/release-notes/bun-v1.5.0\"}]}}"
+      }
+    ],
+    "isError": false
+  }
+}

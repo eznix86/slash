@@ -1,4 +1,5 @@
 import type { App } from "~/app.ts";
+import { changeSearch, searchSummary } from "~/commands/settings/search-services.ts";
 import {
   named,
   type OptionName,
@@ -62,6 +63,8 @@ async function valueOf(app: App, name: SettingName) {
       const unset = SETTINGS[setting.name].default;
       return unset === "builtIn" ? modelKey(app.defaultModel) : unset;
     }
+    case "search":
+      return searchSummary(app);
     case "judge":
       return shownJudge((await app.settings.savedJudge()) ?? SETTINGS["judge-model"].default);
     case "thinking":
@@ -108,6 +111,9 @@ export async function setFromText(given: App, typed: string, value: string) {
       await app.settings.saveModelOf(setting.name, isUnset ? null : connectedModel(await listModels(app), value));
       break;
     }
+    case "search":
+      await changeSearch(app, value);
+      break;
     case "judge": {
       const isWord = value === "ask" || value === "automatic";
       await app.settings.saveJudge(isWord ? value : await judgeNamed(app, value));

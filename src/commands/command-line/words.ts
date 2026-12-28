@@ -140,7 +140,9 @@ export function takesGlobal(name: AloneWord) {
 export type SettingWords = { name: string; value?: string };
 
 export function settingWordsIn([word = "", name = "", value, ...more]: string[]): SettingWords | undefined {
-  if (wordNamed(word) !== "settings" || more.length > 0 || !name || name.startsWith("-")) return undefined;
+  if (wordNamed(word) !== "settings" || !name || name.startsWith("-")) return undefined;
+  if (settingNamed(name) === "web-search" && value !== undefined) return { name, value: [value, ...more].join(" ") };
+  if (more.length > 0) return undefined;
   if (value !== undefined) return value && !value.startsWith("-") ? { name, value } : undefined;
   return isSetting(name) ? { name } : undefined;
 }
@@ -150,7 +152,7 @@ function isSetting(name = "") {
 }
 
 export function settingLineIn(message: string) {
-  const [, line = ""] = /^\/[ \t]*([a-z]+(?:[ \t]+\S+){1,2})$/i.exec(message.trim()) ?? [];
+  const [, line = ""] = /^\/[ \t]*([a-z]+(?:[ \t]+\S+)+)$/i.exec(message.trim()) ?? [];
   const words = line.split(/[ \t]+/);
   return isSetting(words[1]) ? settingWordsIn(words) : undefined;
 }

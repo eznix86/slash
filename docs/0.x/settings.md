@@ -27,6 +27,7 @@ There is one set of settings for every folder and the global conversation. [`/ s
 | `summary-model` | the model that [shortens long conversations](./compaction#the-summary-model) | `conversation`   |
 | `ask-first`     | [ask first](./questions) before a step that is hard to take back             | on               |
 | `judge-model`   | the model that [judges commands](./questions#the-judge-model)                | `automatic`      |
+| `web-search`    | the [search services](./web#search-services) that are on                     | all of them      |
 | `sandbox`       | experimental: run commands in a [sandbox](#sandbox)                          | `off`            |
 | `cost-limit`    | cost limit per answer in dollars. A model without prices never has one       | off              |
 | `compact-at`    | the tokens of context at which [compaction](./compaction) starts             | `default`        |
@@ -41,6 +42,7 @@ There is one set of settings for every folder and the global conversation. [`/ s
 / settings chat on
 / settings cost-limit 2
 / settings compact-at 300K
+/ settings web-search exa off
 ```
 
 | Setting            | Values                                                      |
@@ -54,6 +56,7 @@ There is one set of settings for every folder and the global conversation. [`/ s
 | `compact-idle`     | tokens, `default` or `off`                                  |
 | `updates`          | `automatic`, `tell` or `off`                                |
 | `sandbox`          | `off`, `background` or `on`                                 |
+| `web-search`       | a service and `on` or `off`. Keys are added in the list     |
 
 The list of the `Judge model` row in `/ settings` also offers [providers to connect](./questions#the-judge-model). A typed model of a provider that is not connected is refused: run `/ providers` first.
 
@@ -86,7 +89,7 @@ On macOS, a command reaches servers on your own computer without a question. On 
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `sandbox`, `explore-model`, `worker-model`, `summary-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `notifications`, `sandbox`, `explore-model`, `worker-model`, `summary-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle`, `web-search` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 

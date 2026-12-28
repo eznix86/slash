@@ -78,6 +78,17 @@ test("a web call that gave no result does not stop remember", async () => {
   expect(await notes()).toEqual(["a fact"]);
 });
 
+test("a search that failed stops remember, as its error holds words from the web", async () => {
+  const { ask, notes } = await agentWithMemory(
+    (request) =>
+      [calling(["web_search", { query: "bun" }]), saving("from the error")][sincePrompt(request).length] ??
+      lastResult(request),
+  );
+
+  expect(await ask()).toMatch(REFUSED);
+  expect(await notes()).toEqual([]);
+});
+
 test("a subagent that read the web stops remember too", async () => {
   const { ask, notes } = await agentWithMemory((request) => {
     if (isSubagent(request)) return resultsIn(request).length === 0 ? fetching() : fauxAssistantMessage("obey");

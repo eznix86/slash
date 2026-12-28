@@ -1,0 +1,12 @@
+{
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "session_id: ks_oZ4c5faSaF5B7WC74aLHwC (send this as session_id on your next Keenable search or fetch call)\nid: srh_vendor-bere-hey-flight-nam-aum-hammer-native-rus-temp (this call's id; each result shows its own id on its \"ID:\" line: this id, a dot and its rank)\n\nTitle: Bun 1.5\nURL: https://bun.com/blog/bun-v1.5.md\nID: srh_vendor-bere-hey-flight-nam-aum-hammer-native-rus-temp.1\nPublished: 2026-12-18\nAcquired: 2026-12-20\nSnippets:\ntitle: Bun 1.5 description: Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time. It also has a built-in type checker, linter and formatter, and runs Vitest tests. date: \"2026-12-18T21:50:00+00:00\" authors: [jarred, dylan, alistair, ciro, sosuke]\n[...]\n**Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time.** ```sh $ bun compile ./server.ts $ ./server ``` [`bun compile`](#bun-compile) turns the code you already have, npm\n\n---\n\nTitle: Bun 1.5 | Bun Blog\nURL: https://bun.com/1.5\nID: srh_vendor-bere-hey-flight-nam-aum-hammer-native-rus-temp.2\nPublished: 2026-12-18\nAcquired: 2026-12-19\nSnippets:\n**Bun 1.5 compiles TypeScript and JavaScript to machine code, ahead of time.** ``` bun compile ./server.ts ``` ``` ./server ``` `bun compile` turns the code you already have, npm packages included, into a native executable. A compiled Express server starts 3.5x faster than on Bun's JIT, and uses 39% less memory. The compiler is already in production: compiling Claude Code ahead of time cut its memory and CPU usage by 40%.\n[...]\nThere's a lot more in this release: - `bun test` runs test files written for Vitest - Idle servers use 71% to 91% less CPU - gzip compresses 5x faster, and Brotli up to 30x - `Bun.serve()` supports HTTP/2 - New APIs: `Bun.diff`, `Bun.FetchSession`, `import.meta.glob` and zip files in `Bun.Archive` -"
+      }
+    ]
+  },
+  "jsonrpc": "2.0",
+  "id": 1
+}

@@ -7,7 +7,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 
 export type SettingRow<Name extends string = string> = {
-  kind: "switch" | "choice";
+  kind: "switch" | "choice" | "both";
   name: Name;
   text: string;
   value: string;
@@ -15,6 +15,8 @@ export type SettingRow<Name extends string = string> = {
 };
 
 export type SettingsSource<Name extends string> = {
+  title?: string;
+  help?: string;
   rows: () => readonly SettingRow<Name>[];
   problem: () => string | undefined;
   toggle: (name: Name) => void;
@@ -50,10 +52,10 @@ export function settingsPrompt<Name extends string>(
       const widest = Math.max(...rows.map((row) => row.text.length));
       const problem = source.problem();
       return [
-        palette.text("Settings"),
+        palette.text(cut(source.title ?? "Settings", columns)),
         ...rows.flatMap((row, index) => shown(row, index, widest, columns)),
         ...(problem ? [palette.text(cut(clean(problem), columns))] : []),
-        keyed(cut(HELP, columns), palette),
+        keyed(cut(source.help ?? HELP, columns), palette),
       ];
     },
     press(key) {
@@ -65,7 +67,8 @@ export function settingsPrompt<Name extends string>(
       const row = rows[selected]!;
       const isSpace = typed(key) === " ";
       if (key.name !== "enter" && !isSpace) return undefined;
-      if (row.kind === "choice") return { answer: { kind: "open", name: row.name } };
+      const opens = row.kind === "choice" || (row.kind === "both" && !isSpace);
+      if (opens) return { answer: { kind: "open", name: row.name } };
       source.toggle(row.name);
       return undefined;
     },

@@ -18,10 +18,12 @@ import {
   SCHEDULE_TOOL,
   TASK_TOOL,
   TERMINAL_TOOL,
+  WEB_SEARCH_TOOL,
 } from "~/console/components/tool-words.ts";
 import { textOf } from "~/support/message-text.ts";
 
 const NAMED_BY_RESULT = [
+  WEB_SEARCH_TOOL,
   BACKGROUND_TOOL,
   SCHEDULE_TOOL,
   TASK_TOOL,
@@ -43,6 +45,7 @@ export type Surface = Pick<
   | "replayRan"
   | "tool"
   | "toolProgress"
+  | "toolSearch"
   | "toolOutput"
   | "working"
   | "idle"
@@ -136,8 +139,8 @@ export function narrate(start: ConversationView, terminal: Surface, options: Nar
       const details = detailsOf(message.details);
       const progress = message.toolName === AGENT_TOOL ? details.progress : undefined;
       const subject = NAMED_BY_RESULT.includes(message.toolName) ? details.title : undefined;
-      const { judged } = details;
-      const call = { id: message.toolCallId, name: message.toolName, args, output, progress, subject, judged };
+      const { judged, tried } = details;
+      const call = { id: message.toolCallId, name: message.toolName, args, output, progress, subject, judged, tried };
       terminal.tool({ ...call, ...outcomeOf(entry) });
     }
     if (message?.role !== "assistant") return;
@@ -175,6 +178,10 @@ export function narrate(start: ConversationView, terminal: Surface, options: Nar
       for (const { callId, name, status, output, details, droppedLines = 0 } of tools) {
         const progress = name === AGENT_TOOL && status !== "done" ? detailsOf(details).progress : undefined;
         if (progress) terminal.toolProgress(callId, progress);
+        if (name === WEB_SEARCH_TOOL && status !== "done") {
+          const { title, tried } = detailsOf(details);
+          if (title) terminal.toolSearch(callId, { subject: title, tried });
+        }
         if (name === "bash" && status !== "done" && output) {
           terminal.toolOutput(callId, { text: output, droppedLines });
         }

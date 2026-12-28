@@ -72,6 +72,7 @@ export async function openLocal(
           void app.alert(scheduleAlert(run, { session: claim.session.path, folder: place.cwd }));
       },
       clock: app.clock,
+      search: app.search,
       machines,
       machineStore: openMachineStore(app.home),
       tasks: agentTasks(app, {

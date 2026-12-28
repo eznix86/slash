@@ -1,19 +1,27 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Cursor } from "@earendil-works/pi-durable";
 import { type Conversation, type EntryId, type EntryRecord, LiveDoc, type LiveState } from "@earendil-works/pi-durable";
-import { toolCallsOf } from "~/agent/transcript/entries.ts";
+import { detailsOf, toolCallsOf } from "~/agent/transcript/entries.ts";
 import { readDoc } from "~/agent/view-docs.ts";
 import type { AgentActivity } from "~/console/components/agent-progress.ts";
-import { onMachine } from "~/console/components/tool-words.ts";
+import { onMachine, WEB_SEARCH_TOOL } from "~/console/components/tool-words.ts";
 
-type Call = { name: string; args: Record<string, unknown> };
+type Call = { name: string; args: Record<string, unknown>; by?: string };
 
 export type Steps = { steps: number; activity?: AgentActivity };
 
 function addCalls(calls: Map<string, Call>, entries: readonly EntryRecord[]) {
   for (const entry of entries) {
     for (const { id, name, arguments: args } of toolCallsOf(entry)) calls.set(id, { name, args });
+    noteAnswered(calls, entry);
   }
+}
+
+function noteAnswered(calls: Map<string, Call>, entry: EntryRecord) {
+  const answered = entry.model?.[0];
+  if (answered?.role !== "toolResult" || answered.toolName !== WEB_SEARCH_TOOL) return;
+  const call = calls.get(answered.toolCallId);
+  if (call) call.by = detailsOf(answered.details).title;
 }
 
 type Read = { calls: Map<string, Call>; upTo?: EntryId };
@@ -47,7 +55,9 @@ function stepsFrom(calls: Map<string, Call>, tools: LiveState["tools"]): Steps {
   const running = tools?.findLast((slot) => slot.status !== "done");
   const id = running?.callId ?? [...calls.keys()].at(-1);
   const call = id === undefined ? undefined : calls.get(id);
-  const activity = call && { tool: call.name, target: targetOf(call).slice(0, 200), isDone: !running };
+  const asked = running?.name === WEB_SEARCH_TOOL ? detailsOf(running.details).title : undefined;
+  const by = asked ?? call?.by;
+  const activity = call && { tool: call.name, target: targetOf(call).slice(0, 200), isDone: !running, by };
   return { steps: calls.size, ...(activity ? { activity } : {}) };
 }
 

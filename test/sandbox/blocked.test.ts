@@ -55,6 +55,10 @@ test("a slash home that a command could write is closed as a whole, so that no f
   expect(rulesIn(`${home}/.slash`).filesystem.denyWrite).toEqual([]);
 });
 
+test.each(["auth.json", "search-keys.json"])("commands in the sandbox cannot read %s of slash", (file) => {
+  expect(rules.filesystem.denyRead).toContain(`${home}/.slash/${file}`);
+});
+
 test("a write grant never opens a secret for reading, and a read grant never opens writing", () => {
   const key = `${home}/.ssh/id_ed25519`;
   const wanted = { project: undefined, slashHome: `${home}/.slash`, home, platform: "darwin" } as const;

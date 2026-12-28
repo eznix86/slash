@@ -32,6 +32,7 @@ type ValueOf = {
   amount: number;
   tokens: number | "off";
   option: OptionValue;
+  search: string[];
 };
 
 type Entry = (typeof SETTINGS)[keyof typeof SETTINGS];
@@ -50,6 +51,7 @@ const IS_VALID = {
   thinking: isLevels,
   amount: isAmount,
   tokens: isTokens,
+  search: (value) => Array.isArray(value) && value.every((id) => typeof id === "string"),
   option: (value, setting) => setting.kind === "option" && setting.values.some((one) => one === value),
 } satisfies Record<Setting["kind"], (value: unknown, setting: Setting) => boolean>;
 
@@ -113,7 +115,23 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     return ((await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default) as OptionValue<Name>;
   }
 
+  async function searchOff() {
+    return (await load())?.webSearchOff ?? [];
+  }
+  function turnSearch(id: string, on: boolean, every: readonly string[]) {
+    return save(({ webSearchOff }) => {
+      const others = (webSearchOff ?? []).filter((one) => one !== id);
+      const off = on ? others : [...others, id];
+      if (every.every((one) => off.includes(one))) {
+        throw new Error("At least one search service stays on. Turn on another one first.");
+      }
+      return { webSearchOff: off };
+    });
+  }
+
   return {
+    searchOff,
+    turnSearch,
     isOn,
     setOn,
     optionOf,
@@ -173,6 +191,8 @@ function replacementOf(name: SettingName) {
       return setting.default === "builtIn" ? "<model>" : setting.default;
     case "judge":
       return setting.default;
+    case "search":
+      return "<service> on";
     case "thinking":
       return "<level>";
     case "amount":

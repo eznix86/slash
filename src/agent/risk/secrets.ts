@@ -8,7 +8,7 @@ import { findRoots, literal, operands, valueOf } from "~/agent/risk/words.ts";
 import { filesBelow, NOTHING_IGNORED } from "~/agent/subagents/search-files.ts";
 import { ignoresAbove } from "~/agent/subagents/search-ignores.ts";
 import { homeDirectory } from "~/config/home.ts";
-import { SECRET_PLACES } from "~/support/secret-places.ts";
+import { SECRET_PLACES, SLASH_SECRETS } from "~/support/secret-places.ts";
 import { isWithin } from "~/support/within.ts";
 
 const OPEN_IN_SSH = /^(config|known_hosts(\.old)?|authorized_keys|.*\.pub)$/;
@@ -26,7 +26,7 @@ const isKeptPrivate = (name: string) => isEnvName(name) || PRIVATE_NAME.test(nam
 export function namesPrivate(path: string) {
   const name = basename(path);
   if (name.endsWith(".pub")) return false;
-  if (isKeptPrivate(name) || path.endsWith(".slash/auth.json")) return true;
+  if (isKeptPrivate(name) || SLASH_SECRETS.some((file) => path.endsWith(`.slash/${file}`))) return true;
   const whole = `/${path}/`;
   const isHeld = SECRET_PLACES.some((place) => whole.includes(`/${place}/`));
   return isHeld && !(OPEN_IN_SSH.test(name) && whole.includes("/.ssh/"));
@@ -46,7 +46,8 @@ function isSecretHere(path: string) {
   const name = basename(path);
   if (name.endsWith(".pub")) return false;
   if (ENV_FILE.test(name)) return !SAMPLE.test(name) && holdsValues(path);
-  if (PRIVATE_NAME.test(name) || path === join(followed(homeDirectory()), "auth.json")) return true;
+  const isOwnSecret = SLASH_SECRETS.some((file) => path === join(followed(homeDirectory()), file));
+  if (PRIVATE_NAME.test(name) || isOwnSecret) return true;
   const homes = [homedir(), followed(homedir())];
   const isHeld = homes.some((home) => SECRET_PLACES.some((place) => isWithin(path, join(home, place))));
   const isOpen = OPEN_IN_SSH.test(name) && homes.some((home) => isWithin(path, join(home, ".ssh")));

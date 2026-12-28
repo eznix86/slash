@@ -12,7 +12,7 @@ Your data stays on your computer, except what a run sends out.
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | your model provider                                             | the conversation: your messages, instructions, notes, todos, files that the agent read, command output |
 | the provider of the judge model                                 | see [the judge](#the-judge)                                                                            |
-| [Exa](https://exa.ai)                                           | the search words of `web_search` and the number of results                                             |
+| a [search service](./web#search-services)                       | the search words of `web_search`, the number of results, and your key for it when you added one        |
 | the server of a web page                                        | the address that `web_read` opens                                                                      |
 | your machines                                                   | the commands and files of the calls that work there                                                    |
 | the provider of the small model, with [auto](./production#auto) | the machine name, the start folder and the command                                                     |
@@ -46,7 +46,7 @@ With `Always ask me`, no judge is called.
 
 ## What is kept
 
-Sessions, notes, todos, settings, machines and logins are in [`~/.slash`](./files). The directory is readable by you only. API keys and logins are in `auth.json`.
+Sessions, notes, todos, settings, machines and logins are in [`~/.slash`](./files). The directory is readable by you only. API keys and logins are in `auth.json`, and keys of search services in `search-keys.json`.
 
 Sessions and command logs hold what the agent read and what commands printed, secrets included. Only what you type in a [terminal visit](./terminals#secrets) is masked, with the limits listed there.
 
