@@ -27,6 +27,7 @@ export async function modelForRun(app: SignIn, requested: string | undefined): P
 
 async function connectFirst(app: SignIn, requested: string | undefined): Promise<ModelChoice> {
   using _keyboard = app.terminal.holdKeyboard();
+  app.terminal.showLogo();
   app.terminal.note("No model is connected yet. Choose a provider.");
   const { provider } = await chooseProvider(app);
   await connect(app, provider);

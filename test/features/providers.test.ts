@@ -164,6 +164,7 @@ test("on a terminal, a run for a provider that is not connected goes to its sign
   const run = startInTerminal(project, ["hello"]);
   await run.shows("No model is connected yet. Choose a provider.");
   await run.shows("Choose a provider", 2);
+  expect(run.display()).toMatch(/▀{11}\n\nNo model is connected yet/);
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
@@ -173,6 +174,9 @@ test("on a terminal, a run for a provider that is not connected goes to its sign
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("small has seen 1: hello");
+  const next = startInTerminal(project, ["again"]);
+  expect(await next.child.exited).toBe(0);
+  expect(next.screen()).not.toContain("▀▀▀");
 }, 30_000);
 
 test("on a terminal with nothing connected, / alone leads to a provider and a model", async () => {

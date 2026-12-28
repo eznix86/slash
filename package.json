@@ -22,5 +22,8 @@
     "@earendil-works/pi-durable": "^1.11.0",
     "@earendil-works/pi-schema": "^1.11.0",
     "commander": "^15.1.0"
+  },
+  "patchedDependencies": {
+    "@earendil-works/pi-ai@1.11.0": "patches/@earendil-works%2Fpi-ai@1.11.0.patch"
   }
 }

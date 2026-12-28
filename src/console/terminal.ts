@@ -19,6 +19,7 @@ import { createKeyboard, type TypeAhead } from "~/console/prompts/keyboard.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { HIDE_CURSOR, SHOW_CURSOR } from "~/console/rendering/escapes.ts";
 import { oneLine } from "~/console/rendering/one-line.ts";
+import { drawLogo } from "~/console/logo.ts";
 import { createPalette } from "~/console/rendering/palette.ts";
 import { isForeground } from "~/support/foreground.ts";
 import { createScreen } from "~/console/rendering/screen.ts";
@@ -333,6 +334,7 @@ export function createTerminal() {
     recorded: () => recordingSurface(journal),
     dim: palette.dim,
     wholePage: () => createRunView({ palette, details: { shown: false }, size, repaint() {}, kept: Infinity }),
+    showLogo: () => screen.print("past", drawLogo(process.env).trimEnd()),
     printPast(text: string) {
       rest();
       screen.print("past", text);
