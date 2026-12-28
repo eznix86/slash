@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { claimAgent } from "~/commands/run/claim.ts";
-import { chooseFromList, destinationOf, type Picked } from "~/commands/sessions/one-list.ts";
+import { type Asked, chooseFromList, destinationOf, type Picked, STILL_WORKING } from "~/commands/sessions/one-list.ts";
 import { broughtTask } from "~/commands/tasks/bring-here.ts";
 import { followThinking, noteWhatCounts, showSettings } from "~/commands/settings/settings.ts";
 import type { Present, Stay, Visit } from "~/commands/chat/stay.ts";
@@ -8,7 +8,7 @@ import { chooseSchedule } from "~/commands/schedules/schedule-picker.ts";
 import { visitSchedule } from "~/commands/schedules/schedule-visit.ts";
 import { carryOut } from "~/commands/tasks/task-actions.ts";
 import { listedBy, showWorkList } from "~/commands/work/list.ts";
-import type { Chosen, Work } from "~/commands/work/work.ts";
+import { type Chosen, hasOwnWork, type Work } from "~/commands/work/work.ts";
 import { visitFor } from "~/commands/tasks/task-visit.ts";
 import { showMachines } from "~/commands/machines.ts";
 import { showSandbox } from "~/commands/sandbox/sandbox.ts";
@@ -51,13 +51,18 @@ const SLASH_COMMANDS = {
   usage: ({ app, stay }) => showUsage(app, stay),
   update: ({ app }) => updateCommand(app),
   new: startNew,
-  sessions: chooseSession,
+  sessions: (chat) => chooseSession(chat),
   global: leaveFolder,
   models: chooseModels,
   cron: openSchedule,
-  tasks: ({ app, work }) => showWorkList(app, work),
-  b: ({ app, work }) => showWorkList(app, work),
+  tasks: openTasks,
+  b: openTasks,
 } satisfies Record<Exclude<SlashCommand, "compact" | "exit" | "sandbox">, (chat: Chat) => Promise<Visit | void>>;
+
+async function openTasks(chat: Chat) {
+  await chat.work.read();
+  return hasOwnWork(chat.work) ? showWorkList(chat.app, chat.work) : chooseSession(chat, "task");
+}
 
 export function runCommand(chat: Chat, command: keyof typeof SLASH_COMMANDS) {
   return reported(chat.app, async () => (await SLASH_COMMANDS[command](chat)) || undefined);
@@ -69,6 +74,7 @@ export function openSandbox({ app, stay }: Chat, atBlocked: boolean) {
 
 export function visitChosen({ app, stay, work }: Chat, chosen: Chosen) {
   return reported(app, async () => {
+    if (chosen.target.kind === "all") return (await chooseSession({ app, stay, work }, "task")) || undefined;
     const tasks = await listTasks(work.tasks());
     const task = await carryOut(
       app,
@@ -114,16 +120,18 @@ function startNew({ app, stay }: Chat) {
   return switchedTo(app, place.kind, { ...options, session: { kind: "new" } });
 }
 
-async function chooseSession({ app, stay }: Chat) {
+async function chooseSession({ app, stay }: Chat, startsAt: Asked["startsAt"] = "current") {
   const { place, options, sessionId } = stay.present;
-  const chosen = await chooseFromList(app, { place, openId: sessionId, startsAt: "current" });
+  const chosen = await chooseFromList(app, { place, openId: sessionId, startsAt });
   if (!chosen || isOpenHere(stay, chosen)) return undefined;
-  const destination = await destinationOf(app, place, chosen, sessionId);
+  const destination = await destinationOf(app, place, chosen, { openId: sessionId, takesDraft: true });
   if (destination.kind === "visit") return destination.visit;
-  const { id } = destination;
+  if (destination.kind === "held") return app.terminal.note(STILL_WORKING);
+  const { id, draft } = destination;
   if (id === sessionId) return saveCurrentSession(place.sessions, id);
   const visit = await switchedTo(app, place.kind, { ...options, session: { kind: "named", id } });
-  return { ...visit, onArrival: () => saveCurrentSession(place.sessions, id) };
+  const kept = draft ? { draft: { text: draft, isRunning: false } } : {};
+  return { ...visit, ...kept, onArrival: () => saveCurrentSession(place.sessions, id) };
 }
 
 function isOpenHere({ present }: Stay, chosen: Picked) {

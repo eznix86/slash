@@ -11,7 +11,7 @@ import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { currentSessionNow } from "~/sessions/current-session.ts";
 import { hostAddress } from "~/sessions/host-address.ts";
-import { listSessions } from "~/sessions/list-sessions.ts";
+import { listSessions, readableSummary } from "~/sessions/list-sessions.ts";
 import { globalDirectory, type Place } from "~/sessions/place.ts";
 import { isSessionId, sessionIds } from "~/sessions/session-ids.ts";
 import { isSessionRunning } from "~/sessions/session-lock.ts";
@@ -36,7 +36,15 @@ export type ListedRow = {
   live: Live;
 };
 
-export type Gathered = { tasks: Task[]; sessions: ListedRow[] };
+export type Gathered = {
+  tasks: Task[];
+  sessions: ListedRow[];
+  tagOf: (session: string) => Tag | undefined;
+  saidAt: ReadonlyMap<string, number>;
+  unread: ReadonlySet<number>;
+};
+
+type Tag = "other tab" | "current";
 
 async function liveState(store: TaskStore, path: string): Promise<Live> {
   if (!isSessionRunning(path)) return undefined;
@@ -112,7 +120,7 @@ export async function sessionsElsewhere(app: App, store: TaskStore, place: Place
   return rows.flat();
 }
 
-function tagsFor(place: Place) {
+export function tagsFor(place: Place): Gathered["tagOf"] {
   const known = new Map<string, ReturnType<typeof tabSessions>>();
   const tab = currentTab();
   return (path: string) => {
@@ -151,12 +159,37 @@ const clockOf = (at: number) => new Date(at).toTimeString().slice(0, 5);
 
 type Group = { rows: TaskRow[]; isLive: boolean; at: number; isElsewhere: boolean };
 
+export function lastSaid(tasks: readonly Task[], sessions: readonly ListedRow[], place: Place) {
+  const said = new Map(sessions.map((session) => [join(session.directory, session.id), session.lastActivity]));
+  for (const { record, state } of tasks) {
+    const { session } = record;
+    if (isUnderWay(state) || said.has(session) || dirname(session) === place.sessions) continue;
+    said.set(session, readableSummary(session)?.lastActivity ?? 0);
+  }
+  return said;
+}
+
 type Shown = { app: App; place: Place; openId?: string };
 
-export function listRows({ tasks, sessions }: Gathered, { app, place, openId }: Shown): TaskRow[] {
-  const tagOf = tagsFor(place);
+function oneForEachSession({ tasks, saidAt, unread }: Gathered, isElsewhere: (session: string) => boolean) {
+  const shown = new Map<string, Task>();
+  for (const task of tasks.toSorted((one, other) => rank(one) - rank(other) || one.record.id - other.record.id)) {
+    const { record, state } = task;
+    const isSaidSince = "at" in state && (saidAt.get(record.session) ?? 0) > state.at;
+    const isListed = !isElsewhere(record.session) || unread.has(record.id);
+    if (isUnderWay(state) || (!isSaidSince && isListed)) shown.set(record.session, task);
+    else shown.delete(record.session);
+  }
+  return shown;
+}
+
+const rank = ({ state }: Task) => Number(isUnderWay(state));
+
+export function listRows(gathered: Gathered, { app, place, openId }: Shown): TaskRow[] {
+  const { sessions, tagOf } = gathered;
   const isElsewhere = (session: string) => dirname(session) !== place.sessions;
-  const shownTasks = tasks.filter((task) => !isElsewhere(task.record.session) || isUnderWay(task.state));
+  const tasked = oneForEachSession(gathered, isElsewhere);
+  const shownTasks = gathered.tasks.filter((task) => tasked.get(task.record.session) === task);
   const groups = taskGroups(shownTasks, app.clock.now(), (task) => {
     const { record, state } = task;
     const brief = briefOf(taskWord(task), tagOf(record.session));
@@ -169,9 +202,14 @@ export function listRows({ tasks, sessions }: Gathered, { app, place, openId }: 
   }).map((rows, at): Group => {
     const { record, state } = shownTasks[at]!;
     const when = "at" in state ? state.at : record.startedAt;
-    return { rows, isLive: isUnderWay(state), at: when, isElsewhere: isElsewhere(record.session) };
+    const isTaken = !isUnderWay(state) && tagOf(record.session) === "other tab";
+    return {
+      rows: isTaken ? rows.map((row, at) => (at === 0 ? { ...row, entry: "open" as const } : row)) : rows,
+      isLive: isUnderWay(state),
+      at: when,
+      isElsewhere: isElsewhere(record.session),
+    };
   });
-  const tasked = new Set(tasks.map((task) => task.record.session));
   const alone = sessions
     .filter((session) => !tasked.has(join(session.directory, session.id)))
     .map((session): Group => {

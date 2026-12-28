@@ -67,7 +67,7 @@ test("a chat that comes back from a visit that failed keeps its model", async ()
   await run.shows("From the next run: Default model");
   await run.shows("Ask anything", 2);
   run.type("/tasks\r");
-  await shown(run, "esc back");
+  await shown(run, "esc close");
   const record = join(project.home, "_tasks", "1.json");
   const kept = await Bun.file(record).json();
   await Bun.write(record, JSON.stringify({ ...kept, folder: "/nowhere/someone" }));

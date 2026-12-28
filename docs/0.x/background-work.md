@@ -22,7 +22,7 @@ The last line of the screen counts what runs:
 2 agents · 1 command · 1 terminal · 3 tasks · 1 waits for you     ↓ open
 ```
 
-Press ↓ on an empty `›` line, or type `/tasks`, to open the list. It works during a run too.
+Press ↓ on an empty `›` line to open the list. It works during a run too. At `›` you can also type `/tasks`. Its last row, `All tasks`, opens [the list of sessions and tasks](./sessions#the-list), and `/tasks` opens that list at once when nothing works in the chat.
 
 ```text
   Agents

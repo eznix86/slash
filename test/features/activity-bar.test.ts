@@ -241,7 +241,7 @@ test("an opened task shows its own subagents and commands, and they can be opene
   await list.shown(/went[\s\S]*(ended · esc back|the answer is ready)/);
 });
 
-test("a task in the list says that it waits for you, /tasks shows the same list, and it opens from there", async () => {
+test("a task in the list says that it waits for you, /tasks opens the list at it, and it opens from there", async () => {
   const question = {
     question: "Which database?",
     choices: [
@@ -256,7 +256,7 @@ test("a task in the list says that it waits for you, /tasks shows the same list,
   const run = start(["-i"], asks, { JOB_CONTROL: "on" });
   await run.shown(/1 task · 1 waits for you +↓ open/);
   run.type("/tasks\r");
-  await run.shown(/Tasks\n› #1 update the README {2,}waits for you[\s\S]*enter opens · x twice stops · esc back/);
+  await run.shown(/Sessions\n[\s\S]*› 1  update the README {2,}waiting for you[\s\S]*enter open · x stop · esc close/);
   run.type("\r");
   await run.shown("enter choose");
   expect(run.display()).toContain("Which database?");

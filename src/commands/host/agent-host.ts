@@ -77,18 +77,22 @@ export async function agentHost(options: AppOptions, socket: string) {
     else lookAfter();
   }
 
-  async function move() {
-    if (!life.isEnding() && run.task() === undefined) {
+  async function move(takesDraft: boolean) {
+    let kept = "";
+    if (!life.isEnding()) {
+      const isTask = run.task() !== undefined;
       const { jobs, schedules } = await run.work();
-      if (run.isBusy() || jobs.length + schedules.length > 0) {
-        screen.leaving();
-        await sendAway({ kind: "background", draft: "" });
-      } else life.end("left");
+      const goesOn = isTask || run.isBusy() || jobs.length + schedules.length > 0;
+      const draft = await screen.dismiss({ keeps: goesOn || takesDraft });
+      if (!goesOn) {
+        kept = draft;
+        life.end("left");
+      } else if (!isTask) await sendAway({ kind: "background", draft });
+      else if (draft) run.keepDraft(draft);
     }
-    screen.dismiss();
     if (!life.isEnding()) return { task: run.task() };
     await finished.promise;
-    return {};
+    return { draft: kept };
   }
 
   async function answer(request: Request, update: (body: unknown) => Promise<void>, peer: Peer) {
@@ -137,7 +141,9 @@ export async function agentHost(options: AppOptions, socket: string) {
           ...(await run.work()),
         };
       case "move":
-        return move();
+        return move(request.takesDraft);
+      case "yield":
+        return screen.yielded(peer, request.draft);
       case "output":
         return { text: await run.conversation().jobOutput(request.job) };
       case "stopJob":

@@ -8,7 +8,7 @@ import { openTaskStore } from "~/tasks/store.ts";
 
 const MOVE_WAIT_MS = 15_000;
 
-export type Brought = { kind: "free" } | { kind: "task"; record: TaskRecord } | { kind: "held" };
+export type Brought = { kind: "free"; draft?: string } | { kind: "task"; record: TaskRecord } | { kind: "held" };
 
 const leftOver = (session: string): Brought => ({ kind: isSessionRunning(session) ? "held" : "free" });
 
@@ -23,14 +23,17 @@ export async function answersFromHost(app: App, session: string) {
   }
 }
 
-export async function bringHere(app: App, session: string): Promise<Brought> {
+export async function bringHere(app: App, session: string, { takesDraft = false } = {}): Promise<Brought> {
   const socket = hostAddress(session);
   if (!isSessionRunning(session) || socket === undefined) return leftOver(session);
   const store = openTaskStore(app.home);
   try {
-    const { task } = await askHost(store.socketPath(socket), { kind: "move" }, MOVE_WAIT_MS);
+    const move = { kind: "move", takesDraft } as const;
+    const { task, draft } = await askHost(store.socketPath(socket), move, MOVE_WAIT_MS);
     const record = task === undefined ? undefined : store.read(task);
-    return record ? { kind: "task", record } : leftOver(session);
+    if (record) return { kind: "task", record };
+    const left = leftOver(session);
+    return left.kind === "free" ? { ...left, draft } : left;
   } catch {
     return leftOver(session);
   }

@@ -317,6 +317,7 @@ export function createTerminal() {
     showHint: hint.show,
     isAsking: () => questionPanel.isShown(),
     restoreDraft: steering.restore,
+    unsent: (): string => steering.draft() || questions.typing(),
     onSendAway(action: (draft: string) => void): Disposable {
       sendAway = action;
       return { [Symbol.dispose]: () => void (sendAway = undefined) };

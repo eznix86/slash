@@ -26,7 +26,7 @@ export async function visitSession(
   place: PlaceKind,
   path: string,
   { enter, onLeft }: Entering,
-): Promise<Visit> {
+): Promise<Extract<Visit, { kind: "session" }>> {
   const session = { kind: "named", id: basename(path) } as const;
   const before = process.cwd();
   enter();

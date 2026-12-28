@@ -20,7 +20,13 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
   const joined = await joinHost(
     connection,
     { kind: "start", place: place.kind, session: pick, offersWaysOut, measures, person: terminal.isInteractive },
-    { intro: terminal.intro, warn: terminal.warn, lost: () => new Error(LOST) },
+    {
+      intro: terminal.intro,
+      warn: terminal.warn,
+      lost: () => new Error(LOST),
+      unsent: terminal.unsent,
+      notSent: (text) => terminal.notSent([text]),
+    },
   );
   const endsWithItsClient = sayBeforeKilled(joined.abandon);
   const { session: path, becomesCurrent } = joined.first;

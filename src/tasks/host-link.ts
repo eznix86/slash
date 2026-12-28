@@ -22,6 +22,8 @@ export type JoinOptions = {
   delivered?: (line: string) => void;
   warn: (warning: string) => void;
   lost: () => Error;
+  unsent?: () => string;
+  notSent?: (text: string) => void;
 };
 
 type Joined<Kind extends Start["kind"] | "attach"> = Extract<
@@ -32,12 +34,13 @@ type Joined<Kind extends Start["kind"] | "attach"> = Extract<
 export async function joinHost<Request extends Start | { kind: "attach" }>(
   connection: Connection,
   request: Request,
-  { intro, delivered = intro, warn, lost }: JoinOptions,
+  { intro, delivered = intro, warn, lost, unsent, notSent }: JoinOptions,
 ) {
   const joined = Promise.withResolvers<Joined<Request["kind"]>>();
   const gone = new AbortController();
   let leaving: Promise<void> | undefined;
   let departing: Promise<void> | undefined;
+  let isMoved = false;
 
   function depart(reason: Error) {
     gone.abort(reason);
@@ -67,9 +70,17 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
     }
   }
 
+  async function handOver() {
+    isMoved = true;
+    const draft = unsent?.() ?? "";
+    const { isKept } = await askOver<"yield">(connection, { kind: "yield", draft }).catch(() => ({ isKept: false }));
+    if (draft && !isKept) notSent?.(draft);
+    depart(new Departed("Moved to another tab"));
+  }
+
   const attached = connection.ask(request, (body) => {
     const update = readScreenUpdate(body);
-    if (update?.kind === "moved") depart(new Departed("Moved to another tab"));
+    if (update?.kind === "moved") departing = handOver();
     else if (update?.kind === "warning") warn(update.text);
     else if (update?.kind === "intro") intro(update.text);
     else if (update?.kind === "delivered") delivered(update.text);
@@ -79,7 +90,7 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
     } else if (update) joined.resolve(update as Joined<Request["kind"]>);
   });
   function ended() {
-    if (!leaving && !gone.signal.aborted) gone.abort(lost());
+    if (!leaving && !isMoved && !gone.signal.aborted) gone.abort(lost());
   }
   attached.then(ended, (error: unknown) => {
     const isUnavailable = connection.isLost() || error instanceof Refused;

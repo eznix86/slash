@@ -70,3 +70,8 @@ export function createWork(app: App, at: WorkAt) {
 }
 
 export type Work = ReturnType<typeof createWork>;
+
+export function hasOwnWork(work: Work) {
+  const { agent, command, terminal, schedule } = countsOf(work.snapshot());
+  return [agent, command, terminal, schedule].some(Boolean);
+}

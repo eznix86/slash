@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { App } from "~/app.ts";
 import { openChat } from "~/commands/chat/chat.ts";
 import type { Claim } from "~/commands/run/claim.ts";
-import type { TaskAnswer, TaskSource } from "~/console/prompts/task-list.ts";
+import type { TaskAnswer } from "~/console/prompts/task-list.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 
@@ -34,28 +34,16 @@ test("a switch that fails does not make the session of the chat the current one"
   task.end({ kind: "finished", at: 2 });
   task[Symbol.dispose]();
   const failures: string[] = [];
-  let pick!: (answer: TaskAnswer) => void;
-  const keys = [
-    async () => "/tasks",
-    async (signal?: AbortSignal) => {
-      pick({ kind: "open", target: { kind: "task", id: task.id } });
-      signal!.throwIfAborted();
-    },
-  ];
+  const typed = ["/tasks"];
   const terminal = new Proxy(
     {
       isInteractive: false,
-      async askMessage(signal?: AbortSignal) {
-        const next = keys.shift();
+      async askMessage() {
+        const next = typed.shift();
         if (next === undefined) throw new Interrupted();
-        return next(signal);
+        return next;
       },
-      pages: {
-        list(_source: TaskSource, answered: (answer: TaskAnswer) => void) {
-          pick = answered;
-          return {};
-        },
-      },
+      listTasks: async (): Promise<TaskAnswer> => ({ kind: "open", target: { kind: "task", id: task.id } }),
       holdKeyboard: () => ({ [Symbol.dispose]() {} }),
       fail: (message: string) => failures.push(message),
     } as Record<string, unknown>,

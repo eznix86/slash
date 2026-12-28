@@ -15,7 +15,7 @@ import { type HostedConversation, hostedConversation } from "~/commands/host/hos
 import { taskAlerts } from "~/commands/host/task-alerts.ts";
 import { waitingCompaction } from "~/commands/host/waiting-compaction.ts";
 import type { ModelChoice } from "~/config/settings.ts";
-import { markStartedByAgent, markStartedInBackground } from "~/sessions/background-sessions.ts";
+import { markStartedByAgent, markStartedInBackground, markUsedInTab } from "~/sessions/background-sessions.ts";
 import { saveHostAddress } from "~/sessions/host-address.ts";
 import { currentSessionNow, NO_SESSION, saveCurrentSession } from "~/sessions/current-session.ts";
 import { sessionIds } from "~/sessions/session-ids.ts";
@@ -135,6 +135,7 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     const session = claim.session.path;
     const prompt = runs.prompt() ?? (await runs.conversation.lastExchange())?.sent ?? "";
     markStartedInBackground(session);
+    if (start.session.kind !== "aside") markUsedInTab(session);
     if (currentSessionNow(dirname(session), sessionIds(sessions)) === basename(session)) {
       saveCurrentSession(sessions, NO_SESSION);
     }
@@ -319,6 +320,10 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     },
 
     close: closeAgent,
+
+    keepDraft(unsent: string) {
+      draft = unsent;
+    },
 
     async background({ draft: unsent, pending, title, startedBy }: BecomeTask) {
       if (startedBy) markStartedByAgent(present(claimed).claim.session.path);

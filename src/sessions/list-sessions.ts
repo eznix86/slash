@@ -17,7 +17,7 @@ export async function listSessions(place: Place) {
     .sort((one, other) => other.lastActivity - one.lastActivity || other.id.localeCompare(one.id));
 }
 
-function readableSummary(path: string) {
+export function readableSummary(path: string) {
   try {
     return summarizeSession(path);
   } catch {

@@ -19,6 +19,7 @@ export type RowTarget =
   | { kind: "saved"; schedule: string }
   | { kind: "agent"; id: number }
   | { kind: "command"; job: number }
+  | { kind: "all" }
   | { kind: "session"; id: string; directory: string; isLive: boolean };
 
 export type TaskRow = {
@@ -34,11 +35,12 @@ export type TaskRow = {
   section?: string;
   keeps?: number;
   cannotDelete?: string;
+  entry?: RowKeys["entry"];
 };
 
 export type RowKeys = {
   entry: "open" | "read" | "type" | "choose";
-  removal: "stop" | "remove" | "close" | "delete";
+  removal: "stop" | "remove" | "close" | "delete" | "none";
   canContinue: boolean;
 };
 
@@ -71,7 +73,28 @@ const LEAST_TITLE = 12;
 const FILTER = "Filter: ";
 const LOSING = "x again deletes its changes that were not delivered";
 
-const keyOf = (target: RowTarget) => JSON.stringify(target);
+function keyOf(target: RowTarget) {
+  switch (target.kind) {
+    case "task":
+    case "agent":
+      return `${target.kind} ${target.id}`;
+    case "job":
+    case "terminal":
+      return `${target.kind} ${target.task} ${target.job}`;
+    case "command":
+      return `${target.kind} ${target.job}`;
+    case "schedule":
+      return `${target.kind} ${target.task} ${target.schedule}`;
+    case "saved":
+      return `${target.kind} ${target.schedule}`;
+    case "session":
+      return `${target.kind} ${target.directory} ${target.id}`;
+    case "all":
+      return target.kind;
+    default:
+      return target satisfies never;
+  }
+}
 
 function fitted({ title, message }: TaskRow, room: number, widest: number) {
   if (message === undefined) return cut(clean(title), room);
@@ -94,10 +117,13 @@ function removalOf({ target, state }: TaskRow): RowKeys["removal"] {
       return "remove";
     case "session":
       return "delete";
+    case "all":
+      return "none";
   }
 }
 
-function entryOf({ target, state }: TaskRow): RowKeys["entry"] {
+function entryOf({ target, state, entry }: TaskRow): RowKeys["entry"] {
+  if (entry) return entry;
   switch (target.kind) {
     case "task":
       return state === "open" ? "open" : "read";
@@ -106,6 +132,7 @@ function entryOf({ target, state }: TaskRow): RowKeys["entry"] {
     case "saved":
     case "agent":
     case "command":
+    case "all":
       return "open";
     case "job":
     case "schedule":
@@ -129,6 +156,7 @@ function labelOf({ target, label }: TaskRow) {
     case "agent":
     case "command":
     case "session":
+    case "all":
       return "";
   }
 }
@@ -180,7 +208,7 @@ export function taskListPrompt(
 
   function pressRemoval(isX: boolean) {
     const { item: task } = selected();
-    if (!task) return;
+    if (!task || removalOf(task) === "none") return;
     cursor.keep();
     if (marks.marked() !== removalMark(task)) isMarkedByX = isX;
     marks.press(removalMark(task), () => {
@@ -229,8 +257,7 @@ export function taskListPrompt(
   }
 
   function choose(kind: "read" | "open" | "continue", target: RowTarget) {
-    const staysHere =
-      kind === "read" || target.kind === "agent" || target.kind === "command" || target.kind === "terminal";
+    const staysHere = kind === "read" || ["agent", "command", "terminal", "all"].includes(target.kind);
     const question = staysHere ? undefined : source.leaving?.();
     const key = `${kind} ${keyOf(target)}`;
     if (question !== undefined && warned?.key !== key) {

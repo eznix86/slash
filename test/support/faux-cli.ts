@@ -194,7 +194,7 @@ const scripts: Record<string, FauxResponseStep[]> = {
   ],
   naming: Array.from({ length: 6 }, () => naming),
   agents: Array.from({ length: 30 }, () => agentsScript()),
-  survivor: [bash(survivor), results],
+  survivor: [bash(survivor), results, report],
   shipping: Array.from({ length: 6 }, () => shipping),
   behind: Array.from({ length: 8 }, () => behind),
   asking: [

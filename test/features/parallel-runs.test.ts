@@ -160,7 +160,7 @@ test("a chat that cannot switch to a busy session stays in its own, which stays 
   run.type("/s\r");
   await run.shows("esc close");
   run.type("\x1b[B\r");
-  await run.shows('on "older"');
+  await run.shows("Still working in the other tab");
   await run.shows(ASKS, 2);
   run.type("still here\r");
   await run.shows("small has seen 2: still here");

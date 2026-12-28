@@ -84,6 +84,8 @@ async function attach({ terminal }: App, store: TaskStore, record: TaskRecord) {
         intro: terminal.intro,
         delivered: terminal.afterAnswer,
         warn: terminal.warn,
+        unsent: terminal.unsent,
+        notSent: (text) => terminal.notSent([text]),
         lost: () => new Departed(whatBecameOf(store, id)),
       },
     );

@@ -52,7 +52,8 @@ export type Request =
   | { kind: "ping" }
   | { kind: "partial" }
   | { kind: "stop" }
-  | { kind: "move" }
+  | { kind: "move"; takesDraft: boolean }
+  | { kind: "yield"; draft: string }
   | { kind: "output"; job: number }
   | { kind: "stopJob"; job: number }
   | { kind: "removeSchedule"; id: string }
@@ -79,7 +80,8 @@ export type Answers = {
   ping: { state?: "running" | "waiting"; asking?: boolean; jobs?: JobInfo[]; schedules?: ScheduleInfo[] };
   partial: { answer?: string };
   stop: Nothing;
-  move: { task?: number };
+  move: { task?: number; draft?: string };
+  yield: { isKept: boolean };
   output: { text: string };
   stopJob: Nothing;
   removeSchedule: Nothing;
@@ -133,7 +135,8 @@ const ANSWERS = {
     isRecord(value) && (value.answer === undefined || isText(value.answer)),
   stop: isRecord,
   move: (value: unknown): value is Answers["move"] =>
-    isRecord(value) && (value.task === undefined || typeof value.task === "number"),
+    isRecord(value) && (value.task === undefined || typeof value.task === "number") && isOptionalText(value.draft),
+  yield: (value: unknown): value is Answers["yield"] => isRecord(value) && typeof value.isKept === "boolean",
   output: (value: unknown): value is Answers["output"] => isRecord(value) && isText(value.text),
   stopJob: isRecord,
   removeSchedule: isRecord,
@@ -145,7 +148,7 @@ type Read<Kind extends Request["kind"]> = (
   body: Record<string, unknown>,
 ) => Extract<Request, { kind: Kind }> | undefined;
 
-type Bare = "close" | "ping" | "partial" | "stop" | "move" | "attach" | "detach" | "abandon";
+type Bare = "close" | "ping" | "partial" | "stop" | "attach" | "detach" | "abandon";
 
 const bare =
   <Kind extends Bare>(kind: Kind) =>
@@ -201,7 +204,8 @@ const REQUESTS = {
   ping: bare("ping"),
   partial: bare("partial"),
   stop: bare("stop"),
-  move: bare("move"),
+  move: ({ takesDraft }) => (typeof takesDraft === "boolean" ? { kind: "move", takesDraft } : undefined),
+  yield: ({ draft }) => (isText(draft) ? { kind: "yield", draft } : undefined),
   output: aboutJob("output"),
   stopJob: aboutJob("stopJob"),
   attach: bare("attach"),

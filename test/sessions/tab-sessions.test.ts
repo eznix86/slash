@@ -1,22 +1,18 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { markStartedInBackground } from "~/sessions/background-sessions.ts";
-import type { Tab } from "~/sessions/tab.ts";
+import { shellStart, type Tab } from "~/sessions/tab.ts";
 import { giveToTab, tabSessions, takeForTab } from "~/sessions/tab-sessions.ts";
-import { ROOT_CONVERSATION_ID } from "~/support/session-log.ts";
+import * as summaries from "~/sessions/session-summary.ts";
+import { fauxSession } from "~test/support/faux-session.ts";
 
 let sessions: string;
 beforeEach(async () => {
   sessions = await mkdtemp(join(tmpdir(), "tabs-"));
 });
 afterEach(() => rm(sessions, { recursive: true, force: true }));
-
-async function fauxSession(directory: string, id: string, said: string) {
-  const value = { kind: "pi.user", id: 2, conversationId: ROOT_CONVERSATION_ID, model: [{ content: said }] };
-  await Bun.write(join(directory, id, "main.jsonl"), `${JSON.stringify({ writes: [{ value }] })}\n`);
-}
 
 const place = () => ({ kind: "folder" as const, cwd: "/nowhere/someone", sessions, lockFile: "" });
 
@@ -73,4 +69,39 @@ test("a new session in a tab is one that no tab has", async () => {
   const one = await takeForTab(place(), living("one"), "new");
   const two = await takeForTab(place(), living("two"), "new");
   expect(one.id).not.toBe(two.id);
+});
+
+test("a shell that still runs is the same tab, whatever name the machine has now", async () => {
+  const shell = { pid: process.pid, start: shellStart(process.pid) };
+  const before: Tab = { name: "one", machine: "old-name.local", shell };
+  await giveToTab(sessions, before, "2000-01-01T00-00-00-000Z");
+  const now = { ...before, machine: "new-name.local" };
+  const later = Date.now() + 13 * 60 * 60 * 1000;
+  const real = Date.now;
+  Date.now = () => later;
+  try {
+    expect(tabSessions(sessions, now).mine).toBe("2000-01-01T00-00-00-000Z");
+    expect([...tabSessions(sessions, living("two")).others]).toEqual(["2000-01-01T00-00-00-000Z"]);
+  } finally {
+    Date.now = real;
+  }
+});
+
+test("a new tab takes a session that left the background for a tab", async () => {
+  await fauxSession(sessions, "2000-01-01T00-00-00-000Z", "mine");
+  await giveToTab(sessions, gone("one"), "2000-01-01T00-00-00-000Z");
+  markStartedInBackground(join(sessions, "2000-01-01T00-00-00-000Z"));
+  await Bun.write(join(sessions, "current"), "none");
+  expect((await takeForTab(place(), living("two"), "current")).continues).toBe("mine");
+});
+
+test("a new tab reads the current session alone when it is free", async () => {
+  for (const day of ["01", "02", "03"]) await fauxSession(sessions, `2000-01-${day}T00-00-00-000Z`, day);
+  const read = spyOn(summaries, "summarizeSession");
+  try {
+    expect((await takeForTab(place(), living("one"), "current")).continues).toBe("03");
+    expect(read.mock.calls).toHaveLength(1);
+  } finally {
+    read.mockRestore();
+  }
 });

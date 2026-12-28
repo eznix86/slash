@@ -55,11 +55,20 @@ export function createQuestions({
     return closed;
   }
 
+  let writing: MessageQuestion["draft"];
+
   return {
+    typing() {
+      const { before = "", after = "" } = writing?.input ?? {};
+      return (before + after).trim() ? before + after : "";
+    },
     async askMessage(signal?: AbortSignal, question?: MessageQuestion) {
       before();
       const follows = screen.isAfterMessage();
-      const text = await ask(messagePrompt(palette, rows, { ...question, down, follows, around }), signal);
+      writing = question?.draft;
+      const prompt = messagePrompt(palette, rows, { ...question, down, follows, around });
+      const text = await ask(prompt, signal);
+      writing = undefined;
       if (text) {
         screen.hasSentMessage();
         sent(clean(text));

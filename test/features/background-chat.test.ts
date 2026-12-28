@@ -85,7 +85,7 @@ test("/tasks in a chat lists what runs, opens it and stops it with x twice", asy
   await gone(pidsIn(project));
   await shown(run, "ended · esc back");
   run.type("\x1b");
-  await shown(run, "Nothing is running");
+  await shown(run, "› All tasks");
   run.type("\x1b");
   await shown(run, /Ask anything\s*$/);
   run.type("and now\r");
@@ -147,4 +147,23 @@ test("leaving stops a background subagent, and the next message does not bring i
 
   expect(await run.child.exited).toBe(0);
   expect(run.display()).toContain("Stopped 1 agent");
+});
+
+test("/tasks in a chat with nothing at work opens the list of sessions and tasks", async () => {
+  const run = chat({ FAUX_SCRIPT: "chat" });
+  await shown(run, "Ask anything");
+  run.type("/tasks\r");
+  expect(await shown(run, "esc close")).toContain("Sessions");
+});
+
+test("/tasks in a chat with work lists the work first, and All tasks last", async () => {
+  const run = chat(calls(bash(gated)));
+  await shown(run, /Ask anything\s+1 command +↓ open/);
+  run.type("/tasks\r");
+  const listed = await shown(run, "x twice stops");
+  expect(listed).toMatch(/Commands\n› echo[\s\S]*\n +All tasks/);
+  run.type("\x1b[B");
+  expect(await shown(run, /› All tasks/)).toContain("enter opens · esc back");
+  run.type("\r");
+  expect(await shown(run, "esc close")).toContain("Sessions");
 });

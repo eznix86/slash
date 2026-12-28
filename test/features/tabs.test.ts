@@ -1,8 +1,15 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { folderName } from "~/sessions/folder.ts";
+import { saveHostAddress } from "~/sessions/host-address.ts";
+import { tryLock } from "~/support/lock.ts";
+import { serveMessages } from "~/support/socket-messages.ts";
+import { PROTOCOL_VERSION, readRequest } from "~/tasks/protocol.ts";
+import { openTaskStore } from "~/tasks/store.ts";
+import { until } from "~test/support/background.ts";
 import { commandPid } from "~test/support/hosted.ts";
-import { useTabs } from "~test/support/tabs.ts";
+import { type Tab, useTabs } from "~test/support/tabs.ts";
 
 setDefaultTimeout(60_000);
 const { project: newProject, tab: newTab } = useTabs();
@@ -127,6 +134,7 @@ test("open it here goes on in the conversation that works", async () => {
   left.type("\r");
   await left.shows("Running");
   await release(project);
+  await left.shows("small has seen 2: and then");
   await left.shows("Ask anything");
   left.type(ESCAPE);
   expect((await opened()).exit).toBe(0);
@@ -172,3 +180,108 @@ test("enter on the conversation of an open chat keeps the chat", async () => {
   tab.type(ESCAPE);
   expect((await chat()).exit).toBe(0);
 });
+
+test("enter brings the ended task of another tab's conversation here", async () => {
+  const { project, left, right } = await sentAway();
+  await release(project);
+  await left.shows("$ ");
+  const list = right.start("s sessions");
+  await right.shows("other tab");
+  await until(async () => right.since().includes("done") || undefined);
+  right.type("\r");
+  expect((await list()).screen).toContain("Current session: go");
+  expect((await right.run("s here now")).screen).toContain("here now");
+});
+
+async function halfWritten(left: Tab) {
+  const chat = left.start("s -i");
+  await left.shows("Ask anything");
+  left.type("half written");
+  await left.shows("half written");
+  return chat;
+}
+
+test("what was typed and not sent moves with the conversation to the chat that takes it", async () => {
+  const { left, right } = await twoTabs();
+  await left.run("s fix the login");
+  const chat = await halfWritten(left);
+  await right.run("s write docs");
+  right.start("s -i");
+  await right.shows("Ask anything");
+  right.type("/sessions\r");
+  await right.shows("other tab");
+  right.type(`${DOWN}\r`);
+  expect((await chat()).screen).toContain("Moved to another tab");
+  await right.shows("half written");
+});
+
+test("what was typed and cannot move is shown as not sent", async () => {
+  const { left, right } = await twoTabs();
+  await left.run("s fix the login");
+  const chat = await halfWritten(left);
+  const list = right.start("s sessions");
+  await right.shows("other tab");
+  right.type("\r");
+  expect((await chat()).screen).toContain("Not sent: half written");
+  await list();
+});
+
+test("a draft typed during a run moves with the run", async () => {
+  const { project, left, right } = await twoTabs();
+  const chat = left.start("FAUX_SCRIPT=survivor s -i go");
+  await commandPid(project);
+  left.type("/half written");
+  await left.shows("half written");
+  right.start("s sessions");
+  await right.shows("other tab");
+  right.type("\r");
+  expect((await chat()).screen).toContain("Moved to another tab");
+  await right.shows("half written");
+  await release(project);
+});
+
+test("a tab that closed leaves a conversation that went to the background to the next tab", async () => {
+  const { project, left } = await sentAway();
+  await release(project);
+  await until(async () => ((await project.run("report", ["tasks"])).stdout.includes("finished") ? true : undefined));
+  left.child.kill("SIGKILL");
+  await left.child.exited;
+  const next = await newTab(project, "third");
+  expect((await next.run("s more")).screen).toContain('continues "go"');
+});
+
+test("an older slash that does not hand over keeps its conversation, and the tab says so", async () => {
+  const { project, left, right } = await twoTabs();
+  await left.run("s fix the login");
+  const [id] = await project.sessions();
+  const session = join(project.home, folderName(project.folder), id!);
+  using _lock = tryLock(`${session}.lock`);
+  const socket = openTaskStore({ directory: project.home }).newSocketPath();
+  await using _host = olderHost(socket);
+  saveHostAddress(session, basename(socket));
+
+  const list = right.start("s sessions");
+  await right.shows("other tab");
+  right.type("\r");
+  expect((await list()).screen).toContain("Still working in the other tab");
+
+  const asked = left.start("s more");
+  await left.shows("Open it here");
+  left.type("\r");
+  const done = await asked();
+  expect(done.screen).toContain("Still working in the other tab");
+  expect(done.screen).not.toContain("small has seen 2");
+});
+
+function olderHost(path: string) {
+  const server = serveMessages({
+    path,
+    version: PROTOCOL_VERSION,
+    read: readRequest,
+    async handle(request) {
+      if (request.kind === "move") throw new Error("Unknown request");
+      return {};
+    },
+  });
+  return { [Symbol.asyncDispose]: () => server.close() };
+}

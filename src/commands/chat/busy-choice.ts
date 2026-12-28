@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { App } from "~/app.ts";
 import { openChat } from "~/commands/chat/chat.ts";
 import type { Action } from "~/commands/command-line/action.ts";
+import { STILL_WORKING } from "~/commands/sessions/one-list.ts";
 import { answersFromHost, bringHere } from "~/commands/tasks/bring-here.ts";
 import { visitFor } from "~/commands/tasks/task-visit.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -63,7 +64,8 @@ export async function choiceWhenBusy<Chosen extends Asked>(app: App, action: Cho
   if (choice === undefined) return undefined;
   if (choice === "new") return { ...action, session: { kind: "new" } };
   const brought = await bringHere(app, path);
-  if (brought.kind !== "task") return action;
+  if (brought.kind === "held") return void app.terminal.note(STILL_WORKING);
+  if (brought.kind === "free") return action;
   await openChat(app, await visitFor(app, { kind: "open", record: brought.record }), openingOf(action));
   return undefined;
 }

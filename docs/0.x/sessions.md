@@ -13,7 +13,7 @@ A session is one conversation. Each terminal tab keeps its own for each folder, 
 / sessions             # choose another
 ```
 
-A new tab takes the last session of the folder that no other tab has, or starts a new one. When it takes one up, the first line says which:
+A new tab takes the last session of the folder that no open tab has and that is not at work, or starts a new one. A session that started as a [background task](./background-runs) counts once a tab has used it. When a tab takes one up, the first line says which:
 
 ```text
 continues "fix the login"
@@ -35,7 +35,9 @@ Sessions
      port the parser        waiting for you · ~/code/parser
 ```
 
-Your folder comes first. `Other folders` shows only what works or waits for you. A row says `working`, `waiting for you`, `done`, or when it was last used. `current` marks the session of this tab, and `other tab` one that another open tab has.
+Your folder comes first. `Other folders` shows what works or waits for you there, and ended tasks that you have not read.
+
+Each session has one row. It shows its task while the task works or waits, and after it ends until you say more. A row says `working`, `waiting for you`, `done`, or when it was last used. `current` marks the session that this tab goes on in, and `other tab` one that another open tab has.
 
 | Key                           | Effect                                                         |
 | ----------------------------- | -------------------------------------------------------------- |
@@ -50,7 +52,7 @@ Your folder comes first. `Other folders` shows only what works or waits for you.
 
 ## Move a conversation between tabs
 
-Press Enter on a session with `other tab` to take it. A chat or a run in the other tab moves here without stopping, and that tab says `Moved to another tab`.
+Press Enter on a session with `other tab` to take it. A chat or a run in the other tab moves here without stopping, with the text that you had not sent. That tab says `Moved to another tab`. If the text cannot move, that tab shows it as `Not sent`.
 
 If your own tab's session works somewhere else, for example after [Ctrl+B](./background-runs#send-a-run-to-the-background), `/` asks:
 

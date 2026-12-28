@@ -94,14 +94,14 @@ test("/tasks in a chat opens a task and leaves the chat, and /b starts one in th
   expect(await ended(project, 2)).toMatchObject({ kind: "finished" });
   expect(store(project).read(2)).toMatchObject({ folder: project.folder, title: "other work" });
   run.type("/tasks\r");
-  await shown(run, "esc back");
+  await shown(run, "esc close");
   run.type("\r");
   await run.shows("Thinking");
   await release(project);
   await run.shows("small has seen 1: go");
   await shown(run, /small has seen 1: go[\s\S]*Ask anything/);
   run.type("/b\r");
-  await shown(run, "esc back");
+  await shown(run, "esc close");
   run.type("\r");
   await shown(run, /› \/b\n[\s\S]*Ask anything/);
   run.type("/new\r");
@@ -162,7 +162,7 @@ test("an older task opens from the list in a chat", async () => {
     run.type("/new\r");
     await shown(run, /new session[\s\S]*Ask anything/);
     run.type("/tasks\r");
-    await shown(run, "enter opens");
+    await shown(run, "enter open");
     run.type("\r");
     await shown(run, /Task 1 ran in an older version of \/ and goes on in this one[\s\S]*Ask anything/);
     expect(run.display()).toContain("› earlier");

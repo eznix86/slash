@@ -1,10 +1,11 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { startedInBackground } from "~/sessions/background-sessions.ts";
-import { currentSessionNow } from "~/sessions/current-session.ts";
-import { listSessions } from "~/sessions/list-sessions.ts";
+import { isLeftToTheBackground, markUsedInTab } from "~/sessions/background-sessions.ts";
+import { currentSession, currentSessionNow } from "~/sessions/current-session.ts";
+import { readableSummary } from "~/sessions/list-sessions.ts";
 import type { Place } from "~/sessions/place.ts";
 import { sessionIdAfter, sessionIds } from "~/sessions/session-ids.ts";
+import { sessionName } from "~/sessions/session-name.ts";
 import { isSessionRunning } from "~/sessions/session-lock.ts";
 import { isSameTab, livingTabs, type SeenTab, type Tab } from "~/sessions/tab.ts";
 import { isRecord, isText } from "~/support/guards.ts";
@@ -36,14 +37,17 @@ function savedTabs(directory: string): Entry[] {
   }
 }
 
-export function tabSessions(directory: string, tab: Tab | undefined) {
-  const living = livingTabs(savedTabs(directory));
+function sharedBetween(living: readonly Entry[], tab: Tab | undefined) {
   const isMine = (entry: Entry) => tab !== undefined && isSameTab(entry, tab);
   return {
     mine: living.find(isMine)?.session,
     others: new Set(living.filter((entry) => !isMine(entry)).flatMap((entry) => entry.session ?? [])),
+    kept: living.filter((entry) => !isMine(entry)),
   };
 }
+
+export const tabSessions = (directory: string, tab: Tab | undefined) =>
+  sharedBetween(livingTabs(savedTabs(directory)), tab);
 
 export function sessionOfTab(directory: string, tab: Tab | undefined) {
   const ids = sessionIds(directory);
@@ -51,44 +55,72 @@ export function sessionOfTab(directory: string, tab: Tab | undefined) {
   return mine !== undefined && ids.includes(mine) ? mine : currentSessionNow(directory, ids);
 }
 
-async function changeTabs<T>(directory: string, tab: Tab, choose: () => Promise<T & { id: string }>) {
+type Shared = ReturnType<typeof sharedBetween>;
+
+type Choose<T> = (shared: Shared) => T | undefined;
+
+async function changeTabs<T extends { id: string }>(directory: string, tab: Tab, choose: Choose<T>) {
   using _lock = await waitForLockRemovedOnRelease(join(directory, "tabs.lock"));
-  const chosen = await choose();
-  const others = livingTabs(savedTabs(directory))
-    .filter((entry) => !isSameTab(entry, tab))
-    .map((entry) => (entry.session === chosen.id ? { ...entry, session: undefined } : entry));
+  const shared = tabSessions(directory, tab);
+  const chosen = choose(shared);
+  if (chosen === undefined) return chosen;
+  const others = shared.kept.map((entry) => (entry.session === chosen.id ? { ...entry, session: undefined } : entry));
   const temporary = `${tabsFile(directory)}.${crypto.randomUUID()}.tmp`;
   writeFileSync(temporary, JSON.stringify([...others, { ...tab, session: chosen.id, used: Date.now() }]), {
     mode: 0o600,
   });
   renameSync(temporary, tabsFile(directory));
+  markUsedInTab(join(directory, chosen.id));
   return chosen;
 }
 
 export async function giveToTab(directory: string, tab: Tab, id: string) {
-  await changeTabs(directory, tab, async () => ({ id }));
+  await changeTabs(directory, tab, () => ({ id }));
 }
 
-export function takeForTab(place: Place, tab: Tab, wanted: "current" | "new") {
-  return changeTabs(place.sessions, tab, async (): Promise<{ id: string; continues?: string }> => {
-    const ids = sessionIds(place.sessions);
-    const { mine, others } = tabSessions(place.sessions, tab);
-    if (wanted === "current") {
-      if (mine !== undefined && ids.includes(mine)) return { id: mine };
-      const free = await freeSession(place, others);
-      if (free) return { id: free.id, continues: free.name ?? free.title };
-    }
-    return { id: sessionIdAfter([...ids, ...others].sort().at(-1)) };
-  });
+type Taken = { id: string; continues?: string };
+
+const isFree = (directory: string, id: string, others: Set<string>) =>
+  !others.has(id) && !isSessionRunning(join(directory, id));
+
+export async function takeForTab({ sessions }: Place, tab: Tab, wanted: "current" | "new"): Promise<Taken> {
+  for (;;) {
+    const { mine, others } = tabSessions(sessions, tab);
+    const seeks = wanted === "current" && (mine === undefined || !sessionIds(sessions).includes(mine));
+    const free = seeks ? await freeSession(sessions, others) : undefined;
+    const taken = await changeTabs<Taken>(sessions, tab, (shared) => {
+      const ids = sessionIds(sessions);
+      if (wanted === "current" && shared.mine !== undefined && ids.includes(shared.mine)) return { id: shared.mine };
+      if (free) return isFree(sessions, free.id, shared.others) ? free : undefined;
+      return { id: sessionIdAfter([...ids, ...shared.others].sort().at(-1)) };
+    });
+    if (taken) return taken;
+  }
 }
 
-async function freeSession(place: Place, others: Set<string>) {
-  const sessions = await listSessions(place);
-  const free = sessions.filter(
-    ({ id, current }) =>
-      !others.has(id) &&
-      (current || !startedInBackground(place.sessions, id)) &&
-      !isSessionRunning(join(place.sessions, id)),
-  );
-  return free.find((session) => session.current) ?? free[0];
+function saidIn(directory: string, id: string) {
+  const path = join(directory, id);
+  const summary = readableSummary(path);
+  return summary && { id, continues: sessionName(path) ?? summary.title, lastActivity: summary.lastActivity };
+}
+
+const writtenAt = (directory: string, id: string) =>
+  statSync(join(directory, id, "main.jsonl"), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+
+async function freeSession(directory: string, others: Set<string>) {
+  const ids = sessionIds(directory);
+  const current = await currentSession(directory, ids);
+  const atCurrent = current !== undefined && isFree(directory, current, others) && saidIn(directory, current);
+  if (atCurrent) return { id: atCurrent.id, continues: atCurrent.continues };
+  const candidates = ids
+    .map((id) => ({ id, written: writtenAt(directory, id) }))
+    .sort((one, other) => other.written - one.written || other.id.localeCompare(one.id));
+  let newest: ReturnType<typeof saidIn>;
+  for (const { id, written } of candidates) {
+    if (newest && written < newest.lastActivity) break;
+    if (!isFree(directory, id, others) || isLeftToTheBackground(directory, id)) continue;
+    const said = saidIn(directory, id);
+    if (said && (!newest || said.lastActivity > newest.lastActivity)) newest = said;
+  }
+  return newest && { id: newest.id, continues: newest.continues };
 }

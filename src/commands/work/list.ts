@@ -1,12 +1,11 @@
 import type { App } from "~/app.ts";
 import { hasWork, leaveQuestion } from "~/commands/chat/leaving.ts";
-import { NO_TASKS } from "~/commands/tasks/task-words.ts";
 import { type Listed, stopOrRemove } from "~/commands/tasks/task-actions.ts";
 import { visitTerminal } from "~/commands/work/terminal-visit.ts";
 import { agentView, commandView } from "~/commands/work/views.ts";
 import { type Listing, moreEnded, workRows } from "~/commands/work/kinds.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
-import type { RowKeys, RowTarget, TaskSource } from "~/console/prompts/task-list.ts";
+import type { RowKeys, RowTarget, TaskRow, TaskSource } from "~/console/prompts/task-list.ts";
 import type { Move, Page } from "~/console/work/page.ts";
 import { describeFailure } from "~/support/interrupt.ts";
 import { listTasks, type Task } from "~/tasks/state.ts";
@@ -24,7 +23,8 @@ const ENTER_WORDS = {
 function keys(row: RowKeys | undefined) {
   if (!row) return "esc back";
   const onward = row.canContinue ? " · c continues" : "";
-  return `enter ${ENTER_WORDS[row.entry]} · x twice ${row.removal}s${onward} · esc back`;
+  const removal = row.removal === "none" ? "" : ` · x twice ${row.removal}s`;
+  return `enter ${ENTER_WORDS[row.entry]}${removal}${onward} · esc back`;
 }
 
 export const listedBy = (work: Work, tasks: () => Task[]): Listed => ({
@@ -37,7 +37,9 @@ async function otherTasks(work: Work) {
   return (await listTasks(work.tasks())).filter((task) => task.record.id !== work.task);
 }
 
-function listPage(app: App, work: Work, first: Task[]): Page {
+const ALL_TASKS: TaskRow = { target: { kind: "all" }, title: "All tasks", status: "", state: "open", heading: "" };
+
+function listPage(app: App, work: Work, first: Task[], last: TaskRow[] = []): Page {
   let all = first;
   let notice: string | undefined;
   let repaint = () => {};
@@ -57,7 +59,7 @@ function listPage(app: App, work: Work, first: Task[]): Page {
     holdsChoice: true,
     fillsScreen: true,
     footnote: () => moreEnded(listing()),
-    rows: () => workRows(app, listing()),
+    rows: () => [...workRows(app, listing()), ...last],
     problem: () => notice,
     keys,
     leaving() {
@@ -115,6 +117,7 @@ function listPage(app: App, work: Work, first: Task[]): Page {
       case "schedule":
       case "saved":
       case "session":
+      case "all":
         return openAtPrompt(chosen);
       default:
         return target satisfies never;
@@ -151,6 +154,5 @@ export function openWorkList(app: App, work: Work) {
 
 export async function showWorkList(app: App, work: Work) {
   const [all] = await Promise.all([otherTasks(work), work.read()]);
-  if (workRows(app, { ...work.snapshot(), all }).length === 0) return app.terminal.note(NO_TASKS);
-  app.terminal.look(listPage(app, work, all));
+  app.terminal.look(listPage(app, work, all, [ALL_TASKS]));
 }
