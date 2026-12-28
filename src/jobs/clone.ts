@@ -7,10 +7,19 @@ import { userGit } from "~/jobs/user-git.ts";
 import { listed } from "~/undo/repository.ts";
 
 const PATHS_AT_ONCE = 500;
+const LEFT_LOCKS = ["index.lock", "gc.pid", "objects/maintenance.lock"];
+const ATTEMPTS = 3;
+const BETWEEN_ATTEMPTS_MS = 200;
+const GONE = /^cp: (?:cannot (?:stat|open|access) )?'?(\/.+?)'?(?: for reading)?: No such file or directory$/;
 const CLONING = process.platform === "darwin" ? ["-c", "-R", "-p"] : ["-a", "--reflink=auto"];
 
-async function output(command: string[], signal: AbortSignal) {
-  const child = Bun.spawn(command, { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+async function finished(command: string[], signal: AbortSignal) {
+  const child = Bun.spawn(command, {
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, LC_ALL: "C" },
+  });
   const kill = () => child.kill("SIGKILL");
   signal.addEventListener("abort", kill, { once: true });
   try {
@@ -18,18 +27,51 @@ async function output(command: string[], signal: AbortSignal) {
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    if ((await child.exited) !== 0) throw new Error(complaint.trim().split("\n")[0] || `${command[0]} did not finish`);
+    const code = await child.exited;
     signal.throwIfAborted();
-    return found;
+    return { code, found, complaint: complaint.trim() };
   } finally {
     signal.removeEventListener("abort", kill);
   }
 }
 
+const failure = (command: string[], complaint: string) =>
+  new Error(complaint.split("\n")[0] || `${command[0]} did not finish`);
+
+async function output(command: string[], signal: AbortSignal) {
+  const { code, found, complaint } = await finished(command, signal);
+  if (code !== 0) throw failure(command, complaint);
+  return found;
+}
+
+function goneFrom(original: string, complaint: string) {
+  const paths = complaint.split("\n").map((line) => GONE.exec(line)?.[1]);
+  if (!paths.every((path) => path !== undefined && path !== original && isWithin(path, original))) return undefined;
+  return paths.filter((path) => path !== undefined);
+}
+
+function isSpare(original: string, path: string) {
+  const parts = relative(original, path).split(sep);
+  return !parts.includes(".git") || path.endsWith(".lock");
+}
+
+async function copyTree(original: string, copy: string, signal: AbortSignal) {
+  const command = ["cp", ...CLONING, original, copy];
+  for (let attempt = 1; ; attempt++) {
+    const { code, complaint } = await finished(command, signal);
+    if (code === 0) return;
+    const gone = goneFrom(original, complaint);
+    if (gone?.every((path) => isSpare(original, path))) return;
+    if (!gone || attempt === ATTEMPTS) throw failure(command, complaint);
+    await rm(copy, { recursive: true, force: true });
+    await Bun.sleep(BETWEEN_ATTEMPTS_MS);
+  }
+}
+
 export async function cloneProject(original: string, copy: string, signal: AbortSignal) {
-  await output(["cp", ...CLONING, original, copy], signal);
+  await copyTree(original, copy, signal);
   if (lstatSync(join(copy, ".git"), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("its .git is a link");
-  await rm(join(copy, ".git", "index.lock"), { force: true });
+  for (const lock of LEFT_LOCKS) await rm(join(copy, ".git", lock), { force: true });
   await cutOffNested(copy, signal);
   await refuseSharedRepository(copy);
 }
