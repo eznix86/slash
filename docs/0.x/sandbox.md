@@ -62,15 +62,16 @@ Files
 
 The last line shows the keys of the selected row.
 
-| Row     | Key        | Effect                                     |
-| ------- | ---------- | ------------------------------------------ |
-| Sandbox | Enter      | on, then background jobs only, then off    |
-| blocked | `f`        | allow it in this folder                    |
-| blocked | `g`        | allow it everywhere                        |
-| blocked | `d`        | deny a site, or hide a file, everywhere    |
-| blocked | `x`        | forget it                                  |
-| rule    | `f` or `g` | move it to this folder, or everywhere      |
-| rule    | `x`, twice | remove it, also an earlier `g` to a question |
+| Row     | Key        | Effect                                                  |
+| ------- | ---------- | ------------------------------------------------------- |
+| Sandbox | Enter      | on, then background jobs only, then off                 |
+| blocked | `y`        | allow a version that slash [could not judge](./inspect) |
+| blocked | `f`        | allow it in this folder                                 |
+| blocked | `g`        | allow it everywhere                                     |
+| blocked | `d`        | deny a site, or hide a file, everywhere                 |
+| blocked | `x`        | forget it                                               |
+| rule    | `f` or `g` | move it to this folder, or everywhere                   |
+| rule    | `x`, twice | remove it, also an earlier `g` to a question            |
 
 A hidden file cannot be read or written by the agent. `asks when you are there` marks a place that no rule opens, such as a secret: answer the question to use it. `always shut` marks a place that nothing opens. A file that only the command named, not the system, needs `f` or `g` twice.
 

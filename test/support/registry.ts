@@ -9,6 +9,7 @@ export type Published = {
   dependencies?: Record<string, string>;
   optionalDependencies?: Record<string, string>;
   daysOld?: number;
+  redirect?: string;
   integrity?: string;
 };
 
@@ -100,7 +101,9 @@ export function fakeRegistry(packages: Packages = {}) {
         return state.isReportingDown ? new Response("down", { status: 500 }) : reports(request);
       }
       if (path.startsWith("scripts/")) {
-        const script = packages.scripts?.[path.slice("scripts/".length)]?.files?.script;
+        const { redirect, files } = packages.scripts?.[path.slice("scripts/".length)] ?? {};
+        if (redirect !== undefined) return Response.redirect(redirect, 302);
+        const script = files?.script;
         return script === undefined ? new Response("", { status: 404 }) : new Response(script);
       }
       const [name, file] = path.split("/-/");

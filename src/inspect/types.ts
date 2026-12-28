@@ -1,4 +1,5 @@
 import type { Api, Model, Models, Usage } from "@earendil-works/pi-ai";
+import type { Network } from "~/agent/web/network.ts";
 import type { InspectorChoice } from "~/models/inspect-models.ts";
 
 export type Verdict = "safe" | "unsafe" | "unsure";
@@ -31,7 +32,15 @@ export type Inspection =
 
 export type Progress = { done: number; total: number };
 
+export type Limits = {
+  isBare: boolean;
+  hiddenBy: (path: string) => string | undefined;
+  siteBar: (host: string) => Promise<string | undefined>;
+};
+
 export type InspectContext = {
+  limits?: Limits;
+  network?: Network;
   home: string;
   inspector: () => Promise<InspectorChoice>;
   models: Pick<Models, "completeSimple">;
@@ -48,6 +57,8 @@ export type InspectContext = {
 };
 
 export type Services = {
+  limits: Limits;
+  network: Network;
   registry: string;
   reports: string;
   now: number;

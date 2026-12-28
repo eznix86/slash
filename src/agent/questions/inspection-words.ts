@@ -22,9 +22,11 @@ export function inspectingWord(running: Inspecting[]) {
   return `Inspecting ${counted(total, noun)}`;
 }
 
-const named = (name: string) => name.replace(/(?<=.)@(?=[^@]*$)/, " ");
+export const named = (name: string) => name.replace(/(?<=.)@(?=[^@]*$)/, " ");
 
 const described = ({ name, finding, file }: Finding) => `${named(name)}: ${finding}${file ? ` (${file})` : ""}`;
+
+export const cannotInspect = (tool: string) => `slash cannot inspect what ${tool} installs.`;
 
 export function reasonOf(findings: Finding[], notes: readonly string[]) {
   const lines = findings.map(described);

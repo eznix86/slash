@@ -30,6 +30,18 @@ A question without the word `unsafe` means that slash could not tell, and it say
 
 The question shows three findings. Press `ctrl+o` to see them all. A command that is risky on its own, such as a push, is asked about once, with the findings below its reasons.
 
+Tools such as `pip`, `brew`, `cargo` or `helm` install what slash cannot read, so it asks before they run. Press `a` to allow the same command in this session, or `g` to allow it everywhere.
+
+## When you are not there
+
+In a script, a pipe or a [`-b` job](./background-runs) that nobody watches, code that was not found safe does not run. The last line says so, and [`/ blocked`](./sandbox) lists it:
+
+```text
+1 not run · / blocked
+```
+
+There, `y` allows a version that slash could not judge. For an `unsafe` one, run the command where you can answer.
+
 ## What you see
 
 While slash reads, one line counts the packages. Press Esc to stop it. A row then says what was done:
@@ -47,8 +59,11 @@ There is no row when every package was checked before. After an install, slash a
 ## What is checked
 
 - packages that `npm`, `bun`, `pnpm` and `yarn` install or run, with everything they depend on
-- shell scripts that a command runs, also the ones in your project
-- scripts that go from `curl` or `wget` into a shell. After your yes, the copy that was checked runs
+- the install scripts of your project and its workspaces, and the files they call, when you install its packages
+- shell scripts that a command runs, also the ones in your project, and the files that `npx` or `bunx` run with a tool such as `tsx`
+- scripts that go from `curl` or `wget` into a shell. After your yes, the copy that was read runs. A command with more to it, such as `2>/dev/null` before the pipe, downloads again, and the question says so
+
+A script that changed since it was read is read again before it runs. With the [sandbox](./sandbox) on, slash fetches only from sites that you allowed and reads no hidden file.
 
 Each package gets a quick check of its files, and a model reads the ones that matter. The list of known harmful packages on [osv.dev](https://osv.dev) is asked too. An answer is kept in `~/.slash/inspected.jsonl`, so the same version is read once.
 
@@ -69,12 +84,11 @@ With `ask`, or when no model is there, you are asked about each new package. A m
 / settings inspect off
 ```
 
-With [`ask-first`](./questions) off, slash still asks about `unsafe` code, and runs the rest.
+With [`ask-first`](./questions) off, slash still asks about `unsafe` code, and runs the rest, also what `pip` or `brew` install.
 
 ## Limits
 
-- Without you there, such as in a script, a pipe or a [`-b` job](./background-runs), code that is not safe does not run.
 - Commands on [machines](./machines), your own [`!` commands](./your-commands) and [terminals](./terminals) are not checked.
-- Other tools, such as `pip`, `brew` or `cargo`, are not checked. The [judge model](./judge-model) still looks at the command.
 - A script that the command itself makes or downloads to a file cannot be read, so slash asks.
+- Without the sandbox, an address that holds a variable or a very long query is not downloaded before your yes.
 - A very large install is not all read by the model. The quick check still runs on every package.

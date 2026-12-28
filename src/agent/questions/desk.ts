@@ -22,16 +22,20 @@ const REPLY_KEY = "reply";
 
 export const REPLY_WAKES = [ReplySignal.key(REPLY_KEY)];
 
+export const replyKey = (again: number) => (again === 0 ? REPLY_KEY : `${REPLY_KEY}.${again}`);
+
+export const wakesOn = (key: string) => [ReplySignal.key(key)];
+
 type ReadsSignals = Pick<HookApi, "readSignal">;
 
-export async function replyTo(api: ReadsSignals, context: Context): Promise<Reply | undefined> {
-  const state = await api.readSignal(ReplySignal, REPLY_KEY, context);
+export async function replyTo(api: ReadsSignals, context: Context, key = REPLY_KEY): Promise<Reply | undefined> {
+  const state = await api.readSignal(ReplySignal, key, context);
   return state?.kind === "value" && isReply(state.value) ? state.value : undefined;
 }
 
-type Entry = { task: TaskId; asked: Asked; onAlways: string[]; onEverywhere?: Allowed[] };
+type Entry = { task: TaskId; asked: Asked; onAlways: string[]; onEverywhere?: Allowed[]; wakes?: string };
 
-type Grants = { onAlways?: string[]; onEverywhere?: Allowed[] };
+type Grants = { onAlways?: string[]; onEverywhere?: Allowed[]; wakes?: string };
 
 type Desk = {
   pending: Entry[];
@@ -110,7 +114,7 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
       if (!entry) return;
       const { asked } = entry;
       if (asked.kind !== "cost" && !listening.has(id))
-        await tx.signal(entry.task, ReplySignal, REPLY_KEY, { ...reply });
+        await tx.signal(entry.task, ReplySignal, entry.wakes ?? REPLY_KEY, { ...reply });
       const desk = await deskOf(tx);
       if (asked.kind === "cost") {
         if (reply.kind !== "goOn") return;
@@ -126,11 +130,16 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
     listening.get(id)?.(reply);
   }
 
-  async function ask(task: TaskId, asked: Asked, context: Context, { onAlways = [], onEverywhere }: Grants = {}) {
+  async function ask(
+    task: TaskId,
+    asked: Asked,
+    context: Context,
+    { onAlways = [], onEverywhere, wakes }: Grants = {},
+  ) {
     await harness().commit(async (tx) => {
       const desk = await deskOf(tx);
       const kept = await Promise.all(desk.pending.map((entry) => isLive(tx, entry.task)));
-      const next = { task, asked, onAlways, ...(onEverywhere ? { onEverywhere } : {}) };
+      const next = { task, asked, onAlways, ...(onEverywhere ? { onEverywhere } : {}), ...(wakes ? { wakes } : {}) };
       const isThere = desk.pending.some((entry) => Bun.deepEquals(JSON.parse(JSON.stringify(entry)), next));
       if (isThere && !kept.includes(false)) return;
       desk.pending = desk.pending.filter((entry, at) => kept[at] && entry.task !== task);

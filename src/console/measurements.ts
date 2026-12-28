@@ -11,6 +11,8 @@ export type ConversationFigures = {
   changed?: ChangedFiles;
   blocked?: number;
   blockedInAll?: number;
+  notRun?: number;
+  notRunInAll?: number;
 };
 
 export type ClosingFigures = ConversationFigures & { model?: string };

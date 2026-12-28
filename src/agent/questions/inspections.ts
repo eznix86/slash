@@ -1,10 +1,16 @@
 import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
 import { type HookApi, type Harness, LiveDoc, recordUsage, type ToolExecutionResult } from "@earendil-works/pi-durable";
 import { withCopy } from "~/agent/questions/checked-copy.ts";
+import { replyKey } from "~/agent/questions/desk.ts";
+import { inspectLimits } from "~/agent/questions/inspect-limits.ts";
+import type { OwnLimits } from "~/agent/own-limits.ts";
+import type { Network } from "~/agent/web/network.ts";
 import {
   afterInstall,
   CAN_DIFFER,
+  cannotInspect,
   type Inspecting,
+  named,
   type Noun,
   reportNotes,
   rowOf,
@@ -15,9 +21,12 @@ import type { Install, Manager } from "~/inspect/install.ts";
 import { inspect } from "~/inspect/inspect.ts";
 import { lockedKeys } from "~/inspect/locked-keys.ts";
 import { openLog } from "~/inspect/log.ts";
+import { isUnchanged, type Source, sourcesOf, sourced } from "~/inspect/sources.ts";
 import { projectOf } from "~/inspect/tree.ts";
 import type { Finding, InspectContext, Inspection, Progress, Verdict } from "~/inspect/types.ts";
 import type { InspectorChoice } from "~/models/inspect-models.ts";
+import type { Block } from "~/sandbox/blocked-list.ts";
+import { messageOf } from "~/support/message-of.ts";
 import { isRecord } from "~/support/guards.ts";
 
 export type InspectGuard = {
@@ -27,8 +36,13 @@ export type InspectGuard = {
   from?: Pick<InspectContext, "registry" | "reports">;
 };
 
+export type NoteUnrun = (block: Omit<Block, "task">) => Promise<void>;
+
+export type Handed = { before: Snapshot[]; shown: string[] };
+
 export type Held = {
-  kind: Verdict;
+  kind: Verdict | "unknown";
+  tool?: string;
   findings: Finding[];
   verb: "Install" | "Run";
   isAlone: boolean;
@@ -39,14 +53,21 @@ export type Held = {
 
 type Snapshot = { folder: string; manager: Manager; keys: string[] };
 
-type Memo = { held: Held | null; before: Snapshot[] };
+type Memo = { held: Held | null; before: Snapshot[]; sources: Source[] };
 
 const INSPECTION = "slash.inspection";
+const HANDED = `${INSPECTION}.handed`;
+
+type Asking = Pick<HookApi, "models" | "conversationId" | "taskId">;
 
 type Options = {
   guard: InspectGuard | undefined;
   harness: () => Harness;
   warn: (message: string) => void;
+  limits?: OwnLimits;
+  network?: Network;
+  noteUnrun?: NoteUnrun;
+  granted?: (context: Context) => Promise<string[]>;
 };
 
 const isNpm = (install: Install) => install.kind === "npm";
@@ -72,7 +93,11 @@ function runsInstead(command: string, installs: Install[], inspection: Inspectio
 }
 
 function heldOf(command: string, cwd: string, installs: Install[], inspection: Inspection): Held | null {
-  if (inspection.kind === "nothing" || inspection.kind === "unknown") return null;
+  if (inspection.kind === "nothing") return null;
+  if (inspection.kind === "unknown") {
+    const { tool } = inspection;
+    return { kind: "unknown", tool, findings: [], verb: "Install", isAlone: false, notes: [] };
+  }
   const findings = inspection.kind === "safe" ? [] : inspection.findings;
   const runs = runsInstead(command, installs, inspection);
   const isDownload = installs.some((one) => one.kind === "script" && one.from.kind === "address");
@@ -89,8 +114,8 @@ function heldOf(command: string, cwd: string, installs: Install[], inspection: I
   };
 }
 
-export function createInspections({ guard, harness, warn }: Options) {
-  const show = (api: HookApi, inspecting: Inspecting | undefined) =>
+export function createInspections({ guard, harness, warn, limits, network, granted, noteUnrun }: Options) {
+  const show = (api: Asking, inspecting: Inspecting | undefined) =>
     harness().commit(async (tx) => {
       const { tools } = await tx.doc(LiveDoc, api.conversationId);
       const slot = tools?.find((one) => one.taskId === api.taskId);
@@ -98,7 +123,7 @@ export function createInspections({ guard, harness, warn }: Options) {
       else if (slot) delete slot.details;
     }, BACKGROUND_CONTEXT);
 
-  function progressOf(api: HookApi, noun: Noun) {
+  function progressOf(api: Asking, noun: Noun) {
     let latest: Inspecting | undefined;
     let writing: Promise<void> | undefined;
     async function write() {
@@ -121,10 +146,12 @@ export function createInspections({ guard, harness, warn }: Options) {
     };
   }
 
-  async function inspected(command: string, cwd: string, api: HookApi, context: Context, only?: Set<string>) {
+  async function inspected(command: string, cwd: string, api: Asking, context: Context, only?: Set<string>) {
     const progress = progressOf(api, nounOf(broughtIn(command, cwd)));
     try {
       return await inspect(command, cwd, {
+        limits: await inspectLimits(limits, async () => (await granted?.(context)) ?? []),
+        network,
         home: guard!.home,
         inspector: guard!.inspector,
         ...guard!.from,
@@ -140,21 +167,57 @@ export function createInspections({ guard, harness, warn }: Options) {
     }
   }
 
-  const memoOf = (api: HookApi, context: Context) => api.memo<Memo>(INSPECTION, context);
+  const nameOf = (index: number) => (index === 0 ? INSPECTION : `${INSPECTION}.${index}`);
+
+  async function latest(api: Pick<HookApi, "memo">, context: Context) {
+    let index = 0;
+    let memo: Memo | undefined;
+    for (;;) {
+      const next = await api.memo<Memo>(nameOf(index), context);
+      if (!next) return { memo, index };
+      memo = next;
+      index++;
+    }
+  }
+
+  const askedOf = (index: number) => `${INSPECTION}.asked.${index - 1}`;
 
   async function look(command: string, cwd: string, api: HookApi, context: Context) {
-    const memo = await memoOf(api, context);
-    if (memo) return memo.held ?? undefined;
-    if (!guard || broughtIn(command, cwd).length === 0 || !(await guard.isOn())) return undefined;
+    const { memo, index } = await latest(api, context);
+    if (memo && (await isUnchanged(memo.sources))) return memo.held ?? undefined;
+    if (!memo && (!guard || broughtIn(command, cwd).length === 0 || !(await guard.isOn()))) return undefined;
     const installs = broughtIn(command, cwd);
     const before = snapshots(installs);
-    const held = heldOf(command, cwd, installs, await inspected(command, cwd, api, context));
-    const kept = JSON.parse(JSON.stringify({ held, before })) as Memo;
-    return (await api.memo<Memo>(INSPECTION, kept, context)).held ?? undefined;
+    const sources = await sourcesOf(installs);
+    const inspection = await inspected(command, cwd, api, context);
+    const held = heldOf(command, cwd, installs, inspection);
+    const copies = held?.runs && "asRead" in inspection && inspection.asRead ? [inspection.asRead.path] : [];
+    const kept = JSON.parse(
+      JSON.stringify({ held, before, sources: [...sources, ...(await sourced(copies))] }),
+    ) as Memo;
+    return (await api.memo<Memo>(nameOf(index), kept, context)).held ?? undefined;
   }
 
   async function recall(api: HookApi, context: Context) {
-    return (await memoOf(api, context))?.held ?? undefined;
+    return (await latest(api, context)).memo?.held ?? undefined;
+  }
+
+  const wakeKey = async (api: HookApi, context: Context) =>
+    replyKey(Math.max(0, (await latest(api, context)).index - 1));
+
+  async function isCurrent(api: HookApi, context: Context) {
+    const { memo } = await latest(api, context);
+    return !memo || isUnchanged(memo.sources);
+  }
+
+  async function markAsked(api: HookApi, context: Context) {
+    const { index } = await latest(api, context);
+    if (index > 0) await api.memo(askedOf(index), true, context);
+  }
+
+  async function isAsked(api: Pick<HookApi, "memo">, context: Context) {
+    const { index } = await latest(api, context);
+    return index > 0 && (await api.memo<boolean>(askedOf(index), context)) === true;
   }
 
   async function accept({ kind, findings }: Held) {
@@ -162,11 +225,31 @@ export function createInspections({ guard, harness, warn }: Options) {
     await openLog(guard!.home).accepted(findings.flatMap(({ candidate }) => candidate ?? []));
   }
 
-  function noted({ findings }: Held) {
+  async function noted({ kind, tool, findings }: Held, command: string) {
+    if (tool !== undefined) {
+      warn(`Not run. ${cannotInspect(tool)}`);
+      await note({ kind: "inspect", place: tool, command, finding: cannotInspect(tool) });
+      return;
+    }
     warn(`Not run. ${toldAgent(findings.slice(0, 1))}`);
+    const verdict = kind === "unsafe" ? kind : "unsure";
+    for (const { name, finding, candidate } of findings) {
+      await note({ kind: "inspect", place: named(name), command, finding, verdict, candidate });
+    }
   }
 
-  async function installedSince(before: Snapshot[], api: HookApi, context: Context) {
+  async function note(block: Omit<Block, "task">) {
+    try {
+      await noteUnrun?.(block);
+    } catch (error) {
+      warn(messageOf(error));
+    }
+  }
+
+  const shownBy = async (held: Held | null, api: Pick<HookApi, "memo">, context: Context) =>
+    (await isAsked(api, context)) ? (held?.findings.map((one) => one.name) ?? []) : [];
+
+  async function installedSince(before: Snapshot[], api: Asking, context: Context) {
     const findings: Finding[] = [];
     for (const { folder, manager, keys } of before) {
       const added = new Set(lockedKeys(folder)).difference(new Set(keys));
@@ -178,21 +261,40 @@ export function createInspections({ guard, harness, warn }: Options) {
     return findings;
   }
 
+  async function newSince({ before, shown }: Handed, api: Asking, context: Context) {
+    const findings = (await installedSince(before, api, context)).filter((one) => !shown.includes(one.name));
+    if (findings.length > 0) warn(`Installed, and not found safe. ${toldAgent(findings.slice(0, 1))}`);
+    return findings;
+  }
+
+  async function handOver(api: Pick<HookApi, "memo">, context: Context): Promise<Handed | undefined> {
+    const { memo } = await latest(api, context);
+    if (!memo || memo.before.length === 0) return undefined;
+    await api.memo(HANDED, true, context);
+    return { before: memo.before, shown: await shownBy(memo.held, api, context) };
+  }
+
+  async function ended(handed: Handed, api: Asking, context: Context) {
+    const findings = await newSince(handed, api, context);
+    return findings.length > 0 ? afterInstall(findings) : undefined;
+  }
+
   async function after(result: ToolExecutionResult, didRun: boolean, api: HookApi, context: Context) {
-    const memo = await memoOf(api, context);
+    const { memo } = await latest(api, context);
     if (!memo) return undefined;
-    const findings = didRun ? await installedSince(memo.before, api, context) : [];
+    const isRunHere = didRun && (await api.memo<boolean>(HANDED, context)) !== true;
+    const handed = { before: memo.before, shown: await shownBy(memo.held, api, context) };
+    const findings = isRunHere ? await newSince(handed, api, context) : [];
     const row = memo.held?.row;
     if (!row && findings.length === 0) return undefined;
     const details = isRecord(result.details) ? result.details : {};
     const marked = { ...result, details: { ...details, ...(row ? { inspected: row } : {}) } };
     if (findings.length === 0) return marked;
-    warn(`Installed, and not found safe. ${toldAgent(findings.slice(0, 1))}`);
     const told = { code: "inspected", severity: "warn" as const, message: afterInstall(findings) };
     return { ...marked, diagnostics: [...(result.diagnostics ?? []), told] };
   }
 
-  return { look, recall, accept, noted, after };
+  return { look, recall, wakeKey, isCurrent, markAsked, isAsked, accept, noted, after, handOver, ended };
 }
 
 export type Inspections = ReturnType<typeof createInspections>;

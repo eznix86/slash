@@ -126,7 +126,12 @@ function reportOn(job: Job, logs: JobLogs) {
   const there = job.machine ? ` It ran on ${job.machine.name}.` : "";
   const head = `Background ${what} ${outcomeOf(how)} after ${ageOf(job)}.${there}`;
   const left = how.kind === "exited" && how.leftProcesses ? [LEFT_PROCESSES] : [];
-  return { line, text: [head, ...left, ...bodyOf(job, how, logs), ...fullOutputOf(job, how)].join("\n") };
+  return {
+    line,
+    text: [head, ...left, ...bodyOf(job, how, logs), ...fullOutputOf(job, how), ...(how.found ? [how.found] : [])].join(
+      "\n",
+    ),
+  };
 }
 
 function fullOutputOf({ machine }: Job, how: Ending) {

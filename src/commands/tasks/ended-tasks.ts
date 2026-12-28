@@ -21,9 +21,9 @@ export function announceEnded(home: Home, terminal: Terminal) {
       .list()
       .reverse()
       .flatMap((record) => newsOf(store, record) ?? []);
-    for (const { line, blocked } of lines.slice(0, MOST_LINES)) {
+    for (const { line, blocked, notRun } of lines.slice(0, MOST_LINES)) {
       terminal.note(line);
-      if (blocked) terminal.showNotice([blockedLine(blocked, `${COMMAND_NAME} blocked`)]);
+      if (blocked) terminal.showNotice([blockedLine({ blocked, notRun }, `${COMMAND_NAME} blocked`)]);
     }
     if (lines.length > MOST_LINES) terminal.note(`and ${lines.length - MOST_LINES} more`);
   } catch (error) {
@@ -39,5 +39,5 @@ function newsOf(store: TaskStore, { id, announces }: TaskRecord) {
   if (!store.markSeen(id) || record.end?.kind === "stopped") return undefined;
   const how = stateName(record.end ?? { kind: "interrupted" });
   const line = `Task ${id} ${how}: ${cut(oneLine(clean(taskTitle(record))), LONGEST_TITLE)} · ${COMMAND_NAME} tasks`;
-  return { line, blocked: record.end?.figures?.blocked };
+  return { line, blocked: record.end?.figures?.blocked, notRun: record.end?.figures?.notRun };
 }

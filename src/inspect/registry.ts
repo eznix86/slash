@@ -19,6 +19,10 @@ export type Registry = ReturnType<typeof openRegistry>;
 export async function bytesOf(url: string, most: number, { signal }: Pick<Services, "signal">) {
   const within = AbortSignal.any([signal, AbortSignal.timeout(ANSWER_WITHIN_MS)]);
   const response = await fetch(url, { headers: { "user-agent": USER_AGENT }, signal: within });
+  return bytesFrom(response, most);
+}
+
+export async function bytesFrom(response: Response, most: number) {
   if (!response.ok) {
     await response.body?.cancel();
     if (response.status === 404) throw new Refusal("it is not on the public registry");

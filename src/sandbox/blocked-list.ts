@@ -2,12 +2,13 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { redactText } from "~/agent/questions/redact.ts";
 import { shownPath } from "~/config/home.ts";
+import type { Fingerprint } from "~/inspect/types.ts";
 import { readIfPresent, replaceFile } from "~/support/files.ts";
 import { isRecord, isText } from "~/support/guards.ts";
 import { waitForLock } from "~/support/lock.ts";
 import { parsedJson } from "~/support/parsed-json.ts";
 
-const KINDS = ["connect", "write", "read"] as const;
+const KINDS = ["connect", "write", "read", "inspect"] as const;
 const MOST_ENTRIES = 100;
 const LONGEST_COMMAND = 500;
 
@@ -21,9 +22,14 @@ export type Block = {
   isFolder?: boolean;
   unchecked?: boolean;
   among?: number;
+  finding?: string;
+  verdict?: "unsafe" | "unsure";
+  candidate?: Fingerprint;
 };
 
 export type BlockedEntry = Block & { count: number; first: number; last: number };
+
+const isFingerprint = (value: unknown) => isRecord(value) && isText(value.key) && isText(value.print);
 
 const isEntry = (value: unknown): value is BlockedEntry =>
   isRecord(value) &&
@@ -31,6 +37,8 @@ const isEntry = (value: unknown): value is BlockedEntry =>
   isText(value.place) &&
   isText(value.command) &&
   [value.task, value.among].every((figure) => figure === undefined || typeof figure === "number") &&
+  [value.finding, value.verdict].every((text) => text === undefined || isText(text)) &&
+  (value.candidate === undefined || isFingerprint(value.candidate)) &&
   [value.isFolder, value.unchecked].every((flag) => flag === undefined || typeof flag === "boolean") &&
   [value.count, value.first, value.last].every((figure) => typeof figure === "number");
 

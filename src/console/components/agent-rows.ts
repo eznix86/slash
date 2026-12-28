@@ -35,7 +35,8 @@ function doing(progress: AgentProgress | undefined, room: number) {
   return by.length < room ? `${cut(words, room - by.length)}${by}` : cut(words, room);
 }
 
-export function activityWords({ tool, target, isDone, by }: AgentActivity) {
+export function activityWords({ tool, target, isDone, by, inspecting }: AgentActivity) {
+  if (inspecting !== undefined) return inspecting;
   const call = { name: tool, args: { query: target }, subject: by };
   const named = by === undefined ? toolNamed(tool) : wordsOf(call);
   const [running, done] = named.verbs;

@@ -2,8 +2,9 @@ import { basename } from "node:path";
 import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import type { Install } from "~/inspect/install.ts";
-import { isManager, managerNamed, npmInstalls } from "~/inspect/npm-command.ts";
-import { scriptInstalls } from "~/inspect/script-command.ts";
+import { bareName, isManager, managerNamed, npmInstalls } from "~/inspect/npm-command.ts";
+import { projectScripts } from "~/inspect/own-scripts.ts";
+import { file, scriptInstalls } from "~/inspect/script-command.ts";
 
 const OTHER_TOOLS = [
   /^(pip|pip3|pipx) (.* )?(install|run)\b/,
@@ -100,13 +101,29 @@ function packagesIn(invocation: Invocation, folder: string): Install[] {
 
 type Around = { isDownloading: boolean; isMaking: boolean };
 
+const RUNS_A_FILE = /^(node|tsx|ts-node|vite-node|esno|jiti|nodemon|zx|bun|deno|python[\d.]*|ruby)$/;
+const CODE_FILE = /\.([cm]?[jt]sx?|sh|bash|py|rb)$/;
+
+function ranFiles(invocation: Invocation, folder: string): Install[] {
+  const words = wordsIn(invocation);
+  const tool = words.findIndex((word, at) => at > 0 && RUNS_A_FILE.test(bareName(word.text)));
+  if (tool < 0) return [];
+  const ran = words.slice(tool + 1).find((word) => !word.text.startsWith("-") && CODE_FILE.test(word.text));
+  return file(ran, invocation, folder);
+}
+
+const isRun = (install: Install) => install.kind === "npm" && install.action === "run";
+
 function installsOf(invocation: Invocation, folder: string, around: Around): Install[] {
   if (invocation.isRemote) return [];
   const packages = withAssigned(packagesIn(invocation, invocation.cwd ?? folder), invocation);
   if (invocation.cwd === undefined && packages.length > 0) {
     return [refused(invocation.program, "the folder it installs into cannot be read")];
   }
-  if (packages.length > 0) return packages;
+  if (packages.length > 0) {
+    const ran = packages.some(isRun) ? ranFiles(invocation, invocation.cwd ?? folder) : [];
+    return [...packages, ...ran];
+  }
   const other = otherTool(invocation);
   return other.length > 0 ? other : scriptInstalls(invocation, invocation.cwd ?? folder, around);
 }
@@ -126,18 +143,37 @@ function aroundOf(invocations: Invocation[]): Around {
   return { isDownloading, isMaking: invocations.some(isFetching) };
 }
 
+const HARMLESS_FLAGS = new Set(
+  `-D --save-dev --dev -d -P --save-prod --save -S -E --save-exact --exact -O --save-optional --optional
+  --save-peer --peer -g --global --frozen-lockfile --immutable --silent -s --quiet -q --no-audit --no-fund
+  --ignore-scripts --prefer-offline -y --yes -w --workspace --workspace-root -F --filter --omit --include
+  -C --dir --prefix --cwd --legacy-peer-deps --no-save --production`.split(/\s+/),
+);
+const ASSIGNS = /(^|[;&|\n({]\s*)[A-Za-z_]\w*\+?=/;
+const LOADS_CODE =
+  /\b(NODE_OPTIONS|BASH_ENV|ENV|LD_PRELOAD|DYLD_\w+|npm_config_\w+)\+?=|--(script-shell|node-options)\b/i;
+
+function isPlain(invocation: Invocation) {
+  const { line, args } = invocation;
+  const isFlag = (word: Word) => word.text.startsWith("-") && !HARMLESS_FLAGS.has(word.text.split("=")[0]!);
+  return line.length === args.length + 1 && !args.some(isFlag);
+}
+
 function isStep(invocation: Invocation, folder: string, installs: Install[], around: Around) {
   const { program, overwritten } = invocation;
   if (overwritten.length > 0) return false;
   if (program === "cd") return true;
-  if (installsOf(invocation, folder, around).length > 0) return true;
+  const brought = installsOf(invocation, folder, around);
+  if (brought.some(isRun)) return false;
+  if (brought.some((install) => install.kind === "npm")) return isPlain(invocation);
+  if (brought.length > 0) return true;
   if (!installs.some((install) => install.kind === "script" && install.from.kind === "address")) return false;
   return DOWNLOADS.has(program) && !invocation.args.some((word) => /^(-o.+|-o|-O|--output.*)$/.test(word.text));
 }
 
 export function onlyInstalls(command: string, folder: string): boolean {
   const { invocations, unreadable } = readInvocations(command, folder);
-  if (unreadable !== undefined) return false;
+  if (unreadable !== undefined || ASSIGNS.test(command) || LOADS_CODE.test(command)) return false;
   const around = aroundOf(invocations);
   const installs = broughtIn(command, folder);
   return invocations.every((invocation) => isStep(invocation, folder, installs, around));
@@ -147,6 +183,7 @@ export function broughtIn(command: string, folder: string): Install[] {
   const { invocations, unreadable } = readInvocations(command, folder);
   const around = aroundOf(invocations);
   const installs = invocations.flatMap((invocation) => installsOf(invocation, folder, around));
+  installs.push(...installs.flatMap(projectScripts));
   if (unreadable !== undefined && INSTALLING.test(command)) {
     installs.push(refused("the command", `it cannot be read: ${unreadable}`));
   }

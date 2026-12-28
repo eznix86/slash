@@ -220,6 +220,8 @@ export async function openAgent(options: AgentOptions, context: Context) {
   const aboutSandbox = sandboxNote(confined);
   const project = followsCwd ? undefined : cwd;
   const slashHome = guard.sandbox?.slashHome ?? "";
+  const noted = options.blockedFolder === undefined ? undefined : blockedList(options.blockedFolder);
+  let notRun = 0;
   const limits = ownLimits({ ...confined, slashHome, project, copy: options.copy });
   const hidden = hiddenTools(limits, cwd);
   const shared = workspace(instructions, cwd, memory, aboutSandbox, undo.hooks);
@@ -236,7 +238,14 @@ export async function openAgent(options: AgentOptions, context: Context) {
     warn,
     isJob: options.job !== undefined,
     isConfined: confined.isOn,
-    isUnbound: limits.isUnbound,
+    limits,
+    network: options.network ?? systemNetwork,
+    isWatched: options.isWatched,
+    noteUnrun:
+      noted &&
+      (async (block) => {
+        if (await noted.add({ ...block, task: options.taskNumber?.() })) notRun++;
+      }),
   });
   const sandbox = sandboxFor(guard, {
     project,
@@ -280,6 +289,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     working: undo.working,
     beside,
     sandbox,
+    inspections: asking.inspections,
   });
   const terminals = createTerminals({ ...opened, changed: jobs.changed, warn });
   const reached = { network: options.network ?? systemNetwork, clock, refusal: limits.siteRefusal };
@@ -420,6 +430,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
       compactor,
       readCompactAt,
       blockedCount: () => sandbox?.blockedCount() ?? 0,
+      unrunCount: () => notRun,
       hasUnfinishedRun: live?.run !== undefined,
       [Symbol.asyncDispose]: close,
     };

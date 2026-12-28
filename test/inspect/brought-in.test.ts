@@ -16,6 +16,7 @@ beforeAll(async () => {
   await Bun.write(join(folder, "node_modules", "typescript", "bin", "tsc"), "");
   await symlink("../typescript/bin/tsc", join(folder, "node_modules", ".bin", "tsc"));
   await Bun.write(join(folder, "setup.sh"), "echo up\n");
+  await Bun.write(join(folder, "setup.ts"), "1;\n");
   await Bun.write(join(folder, ".env"), "TOKEN=made-up\n");
   await mkdir(join(folder, "sub"));
   await Bun.write(join(folder, "tool"), "#!/usr/bin/env bash\necho up\n");
@@ -29,7 +30,7 @@ function read(command: string) {
       case "npm":
         return [install.manager, install.action, ...install.specs, ...(install.isGlobal ? ["global"] : [])].join(" ");
       case "script":
-        return `script ${install.from.kind === "file" ? install.from.path.slice(folder.length + 1) : install.from.url}`;
+        return `script ${install.from.kind === "address" ? install.from.url : install.from.path.slice(folder.length + 1)}`;
       case "refused":
         return `refused ${install.finding}`;
       case "unknown":
@@ -166,3 +167,27 @@ test.each([
 test("moving HOME moves the config, so it is refused", () => {
   expect(read("HOME=/elsewhere npm i a")).toEqual(["refused the command names another config file"]);
 });
+
+test.each([
+  ["npx tsx ./setup.ts", "script setup.ts"],
+  ["bunx tsx setup.ts --yes", "script setup.ts"],
+  ["pnpm dlx vite-node ./setup.ts", "script setup.ts"],
+  ["npm exec -- ts-node setup.ts", "script setup.ts"],
+  ["bun x tsx ./setup.ts", "script setup.ts"],
+])("the file that %s runs is read", (command, expected) => {
+  expect(read(command)).toContain(expected);
+});
+
+test.each(['cd "$DIR" && bash setup.sh', 'cd "$DIR" && ./setup.sh', "true || cd sub; bash setup.sh"])(
+  "%s runs a script from a folder that cannot be told",
+  (command) => {
+    expect(read(command)).toContain("refused slash cannot tell which folder it is in");
+  },
+);
+
+test.each(["bash setup.sh -n", "sh setup.sh -c x", "bash -o pipefail setup.sh", "bash -euo pipefail setup.sh -n"])(
+  "%s runs the script, and the flags after it are its own",
+  (command) => {
+    expect(read(command)).toEqual(["script setup.sh"]);
+  },
+);

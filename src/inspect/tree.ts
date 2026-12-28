@@ -32,7 +32,7 @@ const OWN_LOCKS: Record<Manager, readonly LockName[]> = {
 
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : undefined);
 
-const manifestAt = (folder: string) => {
+export const manifestAt = (folder: string) => {
   const found = parsedJson(read(join(folder, "package.json")) ?? "");
   return isRecord(found) ? found : undefined;
 };
@@ -45,7 +45,7 @@ function workspacePatterns(folder: string): string[] {
   return named.flatMap((list) => (Array.isArray(list) ? list.filter((one) => typeof one === "string") : []));
 }
 
-function members(root: string) {
+export function members(root: string) {
   return workspacePatterns(root)
     .filter((pattern) => !pattern.startsWith("!"))
     .flatMap((pattern) => [...new Bun.Glob(`${pattern.replace(/^\.\/|\/$/g, "")}/package.json`).scanSync(root)])

@@ -11,7 +11,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { toRows } from "~/console/rendering/rows.ts";
 import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 
-export type SandboxKey = "enter" | "f" | "g" | "d" | "x";
+export type SandboxKey = "enter" | "y" | "f" | "g" | "d" | "x";
 
 export type SandboxRow = {
   id: string;
@@ -31,7 +31,7 @@ export type SandboxSource = {
   press: (row: SandboxRow, key: SandboxKey) => void;
 };
 
-const LETTERS = ["f", "g", "d", "x"] as const;
+const LETTERS = ["y", "f", "g", "d", "x"] as const;
 const ROWS_AROUND = 3;
 const LONGEST_NAME = 44;
 const SETTLE_MS = 300;

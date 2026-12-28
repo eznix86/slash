@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import type { FrontCommands, Started } from "~/agent/jobs/front-commands.ts";
 import { type Ending, jobsOf, titled } from "~/agent/jobs/jobs.ts";
 import { MOST_COMMANDS, type StartCommand } from "~/agent/jobs/tools.ts";
+import type { Handed, Inspections } from "~/agent/questions/inspections.ts";
 import { ASKED_FOR } from "~/agent/questions/on-machine.ts";
 import type { JobLogs } from "~/agent/jobs/logs.ts";
 import type { Machines } from "~/agent/machines/open-machines.ts";
@@ -42,13 +43,20 @@ type Input = {
   machine?: string;
   entry?: Machine;
   adopted?: true;
+  inspected?: Handed;
 };
 
 export type Working = (key: string) => Promise<() => void>;
 
 type Phase = { phase: "run" } | TellPhase;
 
-type Options = { machines: Machines; working: Working; front: FrontCommands; sandbox: Sandbox | undefined };
+type Options = {
+  machines: Machines;
+  working: Working;
+  front: FrontCommands;
+  sandbox: Sandbox | undefined;
+  inspections: Inspections;
+};
 
 type Result =
   | { ok: true; value: { exitCode: number; leftProcesses?: boolean; spillPath?: string } }
@@ -67,14 +75,14 @@ function endingOf(result: Result, leftovers?: string): Ending {
   return { kind: "exited", code: exitCode, leftProcesses: isMarked || !!leftProcesses, ...spilled };
 }
 
-export function commandJob(logs: JobLogs, { machines, working, front, sandbox }: Options) {
+export function commandJob(logs: JobLogs, { machines, working, front, sandbox, inspections }: Options) {
   return defineTask<Input, Phase, null>({
     name: "slash.command",
     version: 1,
     initial: () => ({ phase: "run" }),
     phases: {
       run: async (task, runtime, context) => {
-        const { job, command, timeout, isEndless, machine, entry, adopted } = task.input;
+        const { job, command, timeout, isEndless, machine, entry, adopted, inspected } = task.input;
         const started = async () => {
           const leftovers = logs.leftoversMark(job);
           const options = {
@@ -107,7 +115,9 @@ export function commandJob(logs: JobLogs, { machines, working, front, sandbox }:
         };
         const how = await (adopted ? taken() : started());
         context.abortSignal?.throwIfAborted();
-        await endThenGather(job, how, runtime, context);
+        const hasRun = inspected && how.kind !== "interrupted";
+        const found = hasRun ? await inspections.ended(inspected, runtime, context) : undefined;
+        await endThenGather(job, found === undefined ? how : { ...how, found }, runtime, context);
       },
       tell: (_task, runtime, context) => tell(logs, runtime, context),
     },
@@ -118,7 +128,7 @@ export function commandJob(logs: JobLogs, { machines, working, front, sandbox }:
   });
 }
 
-export function commandStarts(command: ReturnType<typeof commandJob>) {
+export function commandStarts(command: ReturnType<typeof commandJob>, inspections: Inspections) {
   async function listCommand(
     { command: line, timeout, isEndless, machine }: StartCommand,
     how: { adopted?: true; hold?: (job: number) => void; startedAt?: number },
@@ -126,6 +136,7 @@ export function commandStarts(command: ReturnType<typeof commandJob>) {
     context: Context,
   ) {
     const entry = machine === undefined ? undefined : await api.memo<Machine>(ASKED_FOR, context);
+    const inspected = machine === undefined ? await inspections.handOver(api, context) : undefined;
     return api.commit(async (tx) => {
       const doc = await jobsOf(tx, api.conversationId);
       const busy = doc.jobs.filter((job) => job.kind === "command" && job.state.kind === "running");
@@ -142,6 +153,7 @@ export function commandStarts(command: ReturnType<typeof commandJob>) {
           ...(timeout === undefined ? {} : { timeout }),
           ...(machine === undefined ? {} : { machine }),
           ...(entry === undefined ? {} : { entry }),
+          ...(inspected && { inspected }),
         },
         { ownership: { kind: "conversation" }, background: true, abandonOnRestart: true },
       );

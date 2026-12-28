@@ -11,7 +11,7 @@ import { type Next, nextInput, sendingAway } from "~/commands/chat/idle-prompt.t
 import { runInForeground } from "~/commands/run/foreground-command.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
 import { type Chat, openSandbox, reopenedForMachines, runCommand, visitChosen } from "~/commands/chat/chat-switch.ts";
-import { blockedLine } from "~/console/blocked-line.ts";
+import { blockedLine, type Stopped } from "~/console/blocked-line.ts";
 import { watchFirstMachine } from "~/commands/chat/first-machine.ts";
 import { createWork } from "~/commands/work/work.ts";
 import { compactNow } from "~/commands/compaction/compact.ts";
@@ -44,7 +44,7 @@ type Step =
 type Talk = Chat & {
   draft: InputDraft;
   compaction: IdleCompaction;
-  blocked?: number;
+  blocked?: Stopped;
   isFirstMachineDue: Awaited<ReturnType<typeof watchFirstMachine>>;
 };
 
@@ -249,7 +249,8 @@ async function takeTurn({ terminal, clock, alert }: App, stay: Stay, turn: TurnO
     const meter = { since: started, timedBy: timerOf(stay) };
     terminal.measurements({ ...figures, model: stay.model.modelId }, meter, CHAT_UNDO);
     await sayUndoCoverage(terminal, stay.present.place);
-    return figures.blocked;
+    const { blocked, notRun } = figures;
+    return blocked ? { blocked, notRun } : undefined;
   } catch (error) {
     if (error instanceof Departed || goneOf(stay)?.aborted) throw error;
     terminal.fail(describeFailure(error));

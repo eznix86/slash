@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { systemNetwork } from "~/agent/web/network.ts";
 import { askModel, printable, promptOf } from "~/inspect/ask.ts";
 import { broughtIn } from "~/inspect/brought-in.ts";
 import type { Install, NpmInstall } from "~/inspect/install.ts";
@@ -18,6 +19,7 @@ import {
   type InspectContext,
   type Inspection,
   type InspectingModel,
+  type Limits,
   type Read,
   Refusal,
   type Services,
@@ -28,6 +30,7 @@ import type { InspectorChoice } from "~/models/inspect-models.ts";
 import { mapAtMost } from "~/support/map-at-most.ts";
 
 const AT_ONCE = 8;
+const UNLIMITED: Limits = { isBare: true, hiddenBy: () => undefined, siteBar: async () => undefined };
 export const MOST_CHARACTERS = 500_000 * 4;
 const YOUNG_MS = 90 * 86_400_000;
 
@@ -354,6 +357,8 @@ export async function inspect(command: string, folder: string, context: InspectC
     now: (context.now ?? Date.now)(),
     signal: context.signal ?? new AbortController().signal,
     scanWithinMs: context.scanWithinMs,
+    limits: context.limits ?? UNLIMITED,
+    network: context.network ?? systemNetwork,
   };
   services.signal.throwIfAborted();
   const scratch = await mkdtemp(join(tmpdir(), "slash-inspect-"));

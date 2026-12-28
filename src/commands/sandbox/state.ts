@@ -2,7 +2,8 @@ import { join } from "node:path";
 import type { App } from "~/app.ts";
 import { openAllowed } from "~/config/allowed.ts";
 import { underHome } from "~/config/home.ts";
-import { type BlockedEntry, blockedList } from "~/sandbox/blocked-list.ts";
+import { openLog } from "~/inspect/log.ts";
+import { type BlockedEntry, type BlockedKind, blockedList } from "~/sandbox/blocked-list.ts";
 import { type ListName, type Lists, readOwnRules, wrongRules } from "~/sandbox/own-rules.ts";
 import { changeRules, type RuleChange } from "~/sandbox/rule-edit.ts";
 import { RULES_FILE } from "~/sandbox/rule-files.ts";
@@ -61,7 +62,7 @@ export function sandboxStore({ home, settings }: App, place: Place) {
 
   const canReach = (host: string, { deny }: Lists) => siteRuling({ allow: [], deny }, host).kind !== "denied";
 
-  function canAsk({ kind, place }: BlockedEntry, own: Lists) {
+  function canAsk({ kind, place }: BlockedEntry & { kind: Exclude<BlockedKind, "inspect"> }, own: Lists) {
     if (kind === "connect") return canReach(place, own);
     const rules = rulesOf(own);
     return rules.canAllow(place, kind) && !rules.hidden.by(place);
@@ -97,9 +98,10 @@ export function sandboxStore({ home, settings }: App, place: Place) {
       }),
     );
     const blocked = entries.map((entry): Blocked => {
+      if (entry.kind === "inspect") return { ...entry, asks: false };
       const lists = ({ connect: "allow", write: "write", read: undefined } as const)[entry.kind];
       const opens = lists && canOpen(entry, lists, own) ? { opens: lists } : {};
-      return { ...entry, ...opens, asks: canAsk(entry, own) };
+      return { ...entry, ...opens, asks: canAsk({ ...entry, kind: entry.kind }, own) };
     });
     return { mode: await settings.optionOf("sandbox"), blocked, rules, granted, writable, warnings };
   }
@@ -122,6 +124,10 @@ export function sandboxStore({ home, settings }: App, place: Place) {
     allow: (entry: Blocked, where: Where) => ruleFor(entry, entry.opens!, where),
     deny: (entry: Blocked) => ruleFor(entry, entry.kind === "connect" ? "deny" : "hide", "all"),
     forget: (entry: Blocked) => list.forget(entry),
+    async accept(entry: Blocked) {
+      await openLog(home.directory).accepted([entry.candidate!]);
+      await list.forget(entry);
+    },
     move: (rule: Rule, where: Where) => write(change("add", { ...rule, where }), change("remove", rule)),
     remove: (rule: Rule) => write(change("remove", rule)),
     revoke: ({ key }: Granted) => allowed.remove(key),

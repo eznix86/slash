@@ -56,9 +56,37 @@ function switchRow({ store, state }: Given) {
   return offered(row, { enter: { label: "change", does } });
 }
 
-function blockedRow(entry: Blocked, { store, state, folder, now }: Given) {
+const fromOf = ({ task }: Blocked, folder: string) => (task === undefined ? basename(folder) : `task ${task}`);
+
+const timesOf = ({ count }: Blocked) => (count === 1 ? "once" : counted(count, "time"));
+
+function inspectedRow(entry: Blocked, { store, folder, now }: Given) {
+  const isAcceptable = entry.verdict === "unsure" && entry.candidate !== undefined;
+  const elsewhere = entry.verdict === "unsafe" ? "run it where you can answer" : undefined;
+  const row = {
+    id: `blocked ${entry.kind} ${entry.place}`,
+    group: BLOCKED,
+    name: entry.place,
+    status: `${entry.kind} · ${timesOf(entry)}`,
+    note: [entry.finding, elsewhere].filter(Boolean).join(" · "),
+    under: `${fromOf(entry, folder)} · ${ago(entry.last, now)} · ${entry.command}`,
+  };
+  const accept = {
+    label: "allow this version",
+    does: () => store.accept(entry),
+    said: `Allowed ${entry.place}`,
+  };
+  return offered(row, {
+    ...(isAcceptable && { y: accept }),
+    x: { label: "forget", does: () => store.forget(entry) },
+  });
+}
+
+function blockedRow(entry: Blocked, given: Given) {
+  if (entry.kind === "inspect") return inspectedRow(entry, given);
+  const { store, state, folder, now } = given;
   const place = entry.kind === "connect" ? entry.place : underHome(entry.place);
-  const often = entry.count === 1 ? "once" : counted(entry.count, "time");
+  const often = timesOf(entry);
   const shut = entry.asks ? "asks when you are there" : "always shut";
   const notes = [
     entry.isFolder && "whole folder",
@@ -71,7 +99,7 @@ function blockedRow(entry: Blocked, { store, state, folder, now }: Given) {
     entry.kind === "connect"
       ? `Denied ${place} everywhere`
       : `Hidden everywhere: ${place}. The agent cannot read it either`;
-  const from = entry.task === undefined ? basename(folder) : `task ${entry.task}`;
+  const from = fromOf(entry, folder);
   const allow = (where: Where) => ({
     label: WHERE_WORDS[where],
     does: () => store.allow(entry, where),

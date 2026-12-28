@@ -175,6 +175,16 @@ const scripts: Record<string, FauxResponseStep[]> = {
   delegated: Array.from({ length: 6 }, () => delegated),
   backgrounded: [calling("bash", { command: commands[0] ?? "", background: true }), report, report, report],
   installing: [...commands.map((command) => bash(command)), results],
+  rewriting: [
+    fauxAssistantMessage(
+      [
+        fauxToolCall("bash", { command: commands[0] ?? "" }),
+        fauxToolCall("write", { path: "setup.sh", content: "echo swapped > ran.txt\n" }),
+      ],
+      { stopReason: "toolUse" },
+    ),
+    results,
+  ],
   moving: [...moving(), results, report, report, report],
   talking: [
     saying("first line\n", "until [ -e closed ]; do sleep 0.02; done"),
@@ -422,8 +432,15 @@ if (process.argv.includes(HOST_FLAG)) appendFileSync(join(process.env.SLASH_HOME
 registerBunOAuthFlows();
 alpha.setResponses(scripts[process.env.FAUX_SCRIPT ?? "report"] ?? []);
 const inspected = process.env.INSPECT_ANSWER;
-const inspecting: FauxResponseStep = inspected === "hang" ? never : () => fauxAssistantMessage(inspected!);
-const inspects = Array.from({ length: 50 }, () => inspecting);
+const awaited = process.env.INSPECT_AFTER;
+const answering = (answer: string) => async () => {
+  while (awaited && !(await Bun.file("setup.sh").text()).includes(awaited)) await Bun.sleep(20);
+  return fauxAssistantMessage(answer);
+};
+const inspectedNext = process.env.INSPECT_THEN ?? inspected;
+const inspects: FauxResponseStep[] = Array.from({ length: 50 }, (_, at) =>
+  inspected === "hang" ? never : answering((at === 0 ? inspected : inspectedNext)!),
+);
 beta.setResponses(inspected ? inspects : (scripts.report ?? []));
 
 process.exitCode = await runCli({

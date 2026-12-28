@@ -10,7 +10,9 @@ export const titled = (text: string) => cut(flatten(clean(text)), LONGEST_TITLE)
 
 export type Stopper = "agent" | "user" | "leave" | "end";
 
-export type Ending =
+export type Ending = End & { found?: string };
+
+type End =
   | { kind: "exited"; code: number; leftProcesses?: boolean; fullOutput?: string }
   | { kind: "timedOut"; fullOutput?: string }
   | { kind: "reported"; report: string }

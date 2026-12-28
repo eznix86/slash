@@ -238,8 +238,8 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   async function costOf({ watches, runs }: Resident) {
     await watches.stopAll().catch(() => {});
     try {
-      const { cost, blockedInAll } = await runs.conversation.figures({ card: false });
-      return { cost, ...(blockedInAll ? { blocked: blockedInAll } : {}) };
+      const { cost, blockedInAll, notRunInAll: notRun } = await runs.conversation.figures({ card: false });
+      return { cost, ...(blockedInAll ? { blocked: blockedInAll, notRun } : {}) };
     } catch {
       return undefined;
     }

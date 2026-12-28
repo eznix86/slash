@@ -59,7 +59,8 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   if (await finishSummary(terminal, agent, shown)) figures = { ...(await agent.figures()), changed: figures.changed };
   terminal.measurements({ ...figures, model: opened.model.modelId }, { timedBy: timerOf(opened) }, undo);
   await sayUndoCoverage(terminal, claim.place);
-  if (figures.blocked) terminal.showNotice([blockedLine(figures.blocked, blocked)]);
+  const { blocked: count, notRun } = figures;
+  if (count) terminal.showNotice([blockedLine({ blocked: count, notRun }, blocked)]);
   noteWaitingSchedules(app, await agent.status(), place);
   await terminal.viewsClosed();
 }

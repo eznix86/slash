@@ -3,7 +3,7 @@ import { type CompactionOutcome, isUnsaid } from "~/agent/compaction-outcome.ts"
 import type { EntryId } from "~/agent/conversation.ts";
 import type { ConversationStatus } from "~/agent/jobs/status.ts";
 import type { IdleCompaction } from "~/commands/compaction/idle-compaction.ts";
-import { blockedLine } from "~/console/blocked-line.ts";
+import { blockedLine, type Stopped } from "~/console/blocked-line.ts";
 import { hasWork, leaveQuestion, type LeftWork, workIn } from "~/commands/chat/leaving.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
 import { refusedLine } from "~/commands/chat/refused-line.ts";
@@ -18,7 +18,7 @@ export type Idle = {
   draft: Draft;
   compaction: IdleCompaction;
   work: Work;
-  blocked?: number;
+  blocked?: Stopped;
 };
 
 export type Next =

@@ -33,15 +33,15 @@ SLASH_HOME=~/slash-test / explain this project
 
 Each folder has its own directory, `~/.slash/<folder name>/`:
 
-| Path            | What is in it                         |
-| --------------- | ------------------------------------- |
-| `<session id>/` | one session, as JSONL                 |
-| `current`       | the chosen session                    |
-| `todos.json`    | the [todo list](./todos)              |
-| `memory.md`     | the [notes](./memory) of the folder   |
-| `sandbox.json`  | your sandbox rules for this folder    |
-| `blocked.json`  | what the [sandbox](./sandbox) blocked |
-| `undo/`         | the [undo](./undo) store              |
+| Path            | What is in it                                                            |
+| --------------- | ------------------------------------------------------------------------ |
+| `<session id>/` | one session, as JSONL                                                    |
+| `current`       | the chosen session                                                       |
+| `todos.json`    | the [todo list](./todos)                                                 |
+| `memory.md`     | the [notes](./memory) of the folder                                      |
+| `sandbox.json`  | your sandbox rules for this folder                                       |
+| `blocked.json`  | what the [sandbox](./sandbox) blocked, and what [was not run](./inspect) |
+| `undo/`         | the [undo](./undo) store                                                 |
 
 In a session, `jobs/<n>.log` is the output of a background command.
 

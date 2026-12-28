@@ -17,6 +17,7 @@ import { backgroundBash, backgroundTool } from "~/agent/jobs/tools.ts";
 import { countSteps } from "~/agent/subagents/progress.ts";
 import { frontSubagents } from "~/agent/subagents/front.ts";
 import { createSlots } from "~/agent/subagents/slots.ts";
+import type { Inspections } from "~/agent/questions/inspections.ts";
 import { counted } from "~/support/counted.ts";
 import type { Live } from "~/agent/live.ts";
 import type { Sandbox } from "~/sandbox/sandbox.ts";
@@ -31,6 +32,7 @@ export type ConversationJobsOptions = Live & {
   machines: Machines;
   working: Working;
   sandbox: Sandbox | undefined;
+  inspections: Inspections;
 };
 
 export function createConversationJobs({
@@ -42,6 +44,7 @@ export function createConversationJobs({
   machines,
   working,
   sandbox,
+  inspections,
 }: ConversationJobsOptions) {
   const logs = jobLogs(session);
 
@@ -58,7 +61,7 @@ export function createConversationJobs({
   const calls = frontCalls();
   const front = frontCommands({ logs, working, calls, sandbox });
   const agents = frontSubagents(calls);
-  const command = commandJob(logs, { machines, working, front, sandbox });
+  const command = commandJob(logs, { machines, working, front, sandbox, inspections });
   const agent = agentJob(logs, takeSlot);
 
   const allJobs = async (context: Context) => (await harness().snapshot(JobsDoc, root().id, context))?.jobs ?? [];
@@ -69,7 +72,7 @@ export function createConversationJobs({
     return job;
   }
 
-  const { startCommand, adoptCommand } = commandStarts(command);
+  const { startCommand, adoptCommand } = commandStarts(command, inspections);
   const startAgent = agentStarts(agent);
   const endings = jobEndings({ harness, root, logs, allJobs });
   const { stop } = endings;

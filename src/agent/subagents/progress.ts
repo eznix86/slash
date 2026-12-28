@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Cursor } from "@earendil-works/pi-durable";
 import { type Conversation, type EntryId, type EntryRecord, LiveDoc, type LiveState } from "@earendil-works/pi-durable";
+import { inspectingWord } from "~/agent/questions/inspection-words.ts";
 import { detailsOf, toolCallsOf } from "~/agent/transcript/entries.ts";
 import { readDoc } from "~/agent/view-docs.ts";
 import type { AgentActivity } from "~/console/components/agent-progress.ts";
@@ -57,7 +58,14 @@ function stepsFrom(calls: Map<string, Call>, tools: LiveState["tools"]): Steps {
   const call = id === undefined ? undefined : calls.get(id);
   const asked = running?.name === WEB_SEARCH_TOOL ? detailsOf(running.details).title : undefined;
   const by = asked ?? call?.by;
-  const activity = call && { tool: call.name, target: targetOf(call).slice(0, 200), isDone: !running, by };
+  const inspecting = inspectingWord((tools ?? []).flatMap((slot) => detailsOf(slot.details).inspecting ?? []));
+  const activity = call && {
+    tool: call.name,
+    target: targetOf(call).slice(0, 200),
+    isDone: !running,
+    by,
+    ...(inspecting && { inspecting }),
+  };
   return { steps: calls.size, ...(activity ? { activity } : {}) };
 }
 

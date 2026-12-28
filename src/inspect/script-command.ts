@@ -1,6 +1,6 @@
 import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { remoteScript } from "~/agent/risk/downloads.ts";
 import type { Invocation } from "~/agent/risk/invocations.ts";
 import { followed } from "~/agent/risk/place.ts";
@@ -16,8 +16,9 @@ const SHEBANG = /^#!.*\b(sh|bash|zsh|dash|ksh|fish)\b/;
 const refused = (name: string, finding: string): Install => ({ kind: "refused", name, finding });
 
 const NOT_THERE = "it is not there yet, so it cannot be read";
+export const WHICH_FOLDER = "slash cannot tell which folder it is in";
 
-function pathOf(word: string, folder: string) {
+export function pathOf(word: string, folder: string) {
   return word.startsWith("~/") ? resolve(homedir(), word.slice(2)) : resolve(folder, word);
 }
 
@@ -50,9 +51,14 @@ function fromAddress(invocation: Invocation): Install[] {
   return [...new Set(addresses)].map((url) => ({ kind: "script", from: { kind: "address", url } }));
 }
 
-function file(word: Word | undefined, invocation: Invocation, folder: string): Install[] {
+const isUnplaced = ({ cwd, alsoIn }: Invocation) => cwd === undefined || alsoIn.length > 0;
+
+const isRelative = (text: string) => !isAbsolute(text) && !text.startsWith("~/");
+
+export function file(word: Word | undefined, invocation: Invocation, folder: string): Install[] {
   if (!word) return [];
   if (word.isDynamic) return [refused("a script", "the script is named only when the command runs")];
+  if (isUnplaced(invocation) && isRelative(word.text)) return [refused(word.text, WHICH_FOLDER)];
   const path = pathOf(word.text, folder);
   if (invocation.fetched.has(path)) {
     return [refused(word.text, NOT_THERE)];
@@ -73,10 +79,32 @@ function substituted({ program, args, line }: Invocation): Word[] {
   return code ? [code] : [];
 }
 
+const VALUED_BY_SHELL = /^([-+][a-zA-Z]*[oO]|--rcfile|--init-file)$/;
+
+function shellWords(args: Word[]) {
+  const flags: string[] = [];
+  let at = 0;
+  for (; /^[-+]/.test(args[at]?.text ?? ""); at++) {
+    const { text } = args[at]!;
+    if (text === "--") {
+      at++;
+      break;
+    }
+    flags.push(text);
+    if (VALUED_BY_SHELL.test(text)) at++;
+  }
+  const isFromInput = flags.some((flag) => /^-[a-z]*s[a-z]*$/.test(flag));
+  return { flags, operand: isFromInput ? undefined : args[at] };
+}
+
+const isAstray = (head: Word, invocation: Invocation) =>
+  isUnplaced(invocation) && isRelative(head.text) && !head.text.includes("node_modules/");
+
 function sourcesIn(invocation: Invocation, folder: string): Install[] {
   const { program, args, line, reads, upstream } = invocation;
   const head = line.at(-args.length - 1);
   if (head?.text.includes("/") && head.inner.length === 0) {
+    if (isAstray(head, invocation)) return file(head, invocation, folder);
     const path = pathOf(head.text, folder);
     if (invocation.fetched.has(path)) return file(head, invocation, folder);
     if (isShellScript(path)) return file(head, invocation, folder);
@@ -85,8 +113,9 @@ function sourcesIn(invocation: Invocation, folder: string): Install[] {
     return fromAddress(invocation);
   const run = substituted(invocation);
   if (addressesIn(run).length > 0) return fromAddress({ ...invocation, args: run });
-  if (!SHELLS.test(program) || args.some((word) => /^-[a-z]*[cn][a-z]*$/.test(word.text))) return [];
-  const operand = args.find((word) => !word.text.startsWith("-"));
+  if (!SHELLS.test(program)) return [];
+  const { flags, operand } = shellWords(args);
+  if (flags.some((flag) => /^-[a-z]*[cn][a-z]*$/.test(flag))) return [];
   if (operand) return file(operand, invocation, folder);
   if (reads[0]) return file(reads[0], invocation, folder);
   const [name, ...piped] = upstream.at(-1) ?? [];

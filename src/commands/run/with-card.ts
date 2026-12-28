@@ -12,7 +12,10 @@ export async function withCard<T>(opened: Opened, terminal: Terminal, commands: 
     if (!(error instanceof Departed) && !goneOf(opened)?.aborted) {
       const figures = await opened.conversation.figures().catch(() => undefined);
       if (figures?.changed) terminal.changes(figures.changed, commands.undo);
-      if (figures?.blocked) terminal.showNotice([blockedLine(figures.blocked, commands.blocked)]);
+      if (figures?.blocked) {
+        const { blocked, notRun } = figures;
+        terminal.showNotice([blockedLine({ blocked, notRun }, commands.blocked)]);
+      }
     }
     throw error;
   }
