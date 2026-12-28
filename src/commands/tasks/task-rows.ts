@@ -8,14 +8,18 @@ import type { RowTarget, TaskRow } from "~/console/prompts/task-list.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { mayHoldChanges } from "~/tasks/record.ts";
 import { isAsking, isUnderWay, jobsIn, schedulesIn, type Task, type TaskState } from "~/tasks/state.ts";
+import { type ShownTitle, shownTitles } from "~/commands/tasks/title.ts";
 
-export function taskRows(task: Task, now: number): TaskRow[] {
-  const { id } = task.record;
-  return [
-    rowOf(task),
-    ...jobsIn(task.state).map((job) => jobRow(id, job)),
-    ...schedulesIn(task.state).map((schedule) => scheduleRow(id, schedule, now)),
-  ];
+export function taskRows(tasks: readonly Task[], now: number): TaskRow[] {
+  const titles = shownTitles(tasks.map((task) => task.record));
+  return tasks.flatMap((task, at) => {
+    const { id } = task.record;
+    return [
+      rowOf(task, titles[at]!),
+      ...jobsIn(task.state).map((job) => jobRow(id, job)),
+      ...schedulesIn(task.state).map((schedule) => scheduleRow(id, schedule, now)),
+    ];
+  });
 }
 
 function jobRow(task: number, { id, kind, title, startedAt }: JobInfo): TaskRow {
@@ -30,14 +34,14 @@ export function scheduleRow(task: number, { id, title, next }: ScheduleInfo, now
   return { target: { kind: "schedule", task, schedule: id }, title: clean(title), status, state: "under" };
 }
 
-function rowOf({ record, state }: Task): TaskRow {
+function rowOf({ record, state }: Task, shown: ShownTitle): TaskRow {
   const cost = "figures" in state ? formatCost(state.figures?.cost) : undefined;
   const by = record.startedBy ? " · agent" : "";
   const named = isAsking(state) ? "waits for you" : `${stateName(state)}${when(record.startedAt, state)}`;
   const status = `${named}${by} · ${underHome(record.folder)}`;
   return {
     target: { kind: "task", id: record.id },
-    title: record.title,
+    ...shown,
     status: cost ? `${status} · ${cost}` : status,
     state: stateOfRow(state),
     ...(!isUnderWay(state) && mayHoldChanges(record) && { losesChanges: true }),

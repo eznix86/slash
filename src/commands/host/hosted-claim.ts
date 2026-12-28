@@ -33,7 +33,7 @@ export async function claimInHost(app: App, place: Place, pick: SessionPick, opt
       if (asksJudge) await askJudge(app, model);
       const { hasUnfinishedRun, thinking } = await joined.open({ model, announce });
       return linkedAgent(app, joined, {
-        session: id,
+        session: path,
         model,
         thinking,
         hasUnfinishedRun,

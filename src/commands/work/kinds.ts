@@ -74,9 +74,9 @@ const KINDS = {
   task: {
     count: ({ tasks }) => tasks.length,
     rows: ({ all }, app) =>
-      listed(all)
-        .shown.flatMap((task) => taskRows(task, app.clock.now()))
-        .map((row) => (row.target.kind === "task" ? { ...row, title: `#${row.target.id} ${row.title}` } : row)),
+      taskRows(listed(all).shown, app.clock.now()).map((row) =>
+        row.target.kind === "task" ? { ...row, title: `#${row.target.id} ${row.title}` } : row,
+      ),
   },
 } satisfies Record<WorkKind, Entry>;
 

@@ -29,6 +29,7 @@ import { oneLine } from "~/console/rendering/one-line.ts";
 import type { Answers, BecomeTask, Open, Start, WorksIn } from "~/tasks/protocol.ts";
 import { titleOfPrompt } from "~/tasks/record.ts";
 import { type OwnedTask, openTaskStore } from "~/tasks/store.ts";
+import { taskTitle } from "~/commands/tasks/title.ts";
 
 const CLEAN_UP_WAIT_MS = 5000;
 
@@ -78,8 +79,14 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   let plan: JobPlan | undefined;
   let job: HostJob | undefined;
   let broken: string | undefined;
-  const titleOf = (id: number) => store.read(id)?.title ?? "";
-  const alerts = taskAlerts({ alert: app.alert, titleOf });
+  function subjectOf(id: number) {
+    const record = store.read(id);
+    if (record) return record;
+    const { claim } = present(claimed);
+    return { session: claim.session.path, folder: claim.place.cwd, title: `Task ${id}` };
+  }
+  const titleOf = (id: number) => taskTitle(subjectOf(id));
+  const alerts = taskAlerts({ alert: app.alert, subjectOf });
   const compaction = waitingCompaction({ clock: app.clock, isWatched: screen.isWatched });
 
   function compactWhileWaiting() {
@@ -246,14 +253,14 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     owned.end({ ...outcome, at: Date.now(), figures });
     if (!alerts.wasWatched() && outcome.kind !== "stopped") {
       const said = plan && outcome.kind === "finished" ? firstReportLine(present(claimed).claim.session.path) : "";
-      await app.alert(endedTaskAlert(owned.id, outcome.kind, said || titleOf(owned.id)));
+      await app.alert(endedTaskAlert(subjectOf(owned.id), outcome.kind, said));
     }
     owned[Symbol.dispose]();
   }
 
   async function endBroken(owned: OwnedTask, reason: string) {
     owned.end({ kind: "failed", reason, at: Date.now() });
-    if (!alerts.wasWatched()) await app.alert(endedTaskAlert(owned.id, "failed", titleOf(owned.id)));
+    if (!alerts.wasWatched()) await app.alert(endedTaskAlert(subjectOf(owned.id), "failed"));
     owned[Symbol.dispose]();
   }
 

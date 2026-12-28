@@ -8,6 +8,7 @@ import type { Terminal } from "~/console/terminal.ts";
 import { describeFailure } from "~/support/interrupt.ts";
 import type { TaskRecord } from "~/tasks/record.ts";
 import { openTaskStore, type TaskStore } from "~/tasks/store.ts";
+import { taskTitle } from "~/commands/tasks/title.ts";
 
 const MOST_LINES = 3;
 const LONGEST_TITLE = 60;
@@ -33,5 +34,5 @@ function newsOf(store: TaskStore, { id, announces }: TaskRecord) {
   if (!record || (!record.end && isAlive)) return undefined;
   if (!store.markSeen(id) || record.end?.kind === "stopped") return undefined;
   const how = stateName(record.end ?? { kind: "interrupted" });
-  return `Task ${id} ${how}: ${cut(oneLine(clean(record.title)), LONGEST_TITLE)} · ${COMMAND_NAME} tasks`;
+  return `Task ${id} ${how}: ${cut(oneLine(clean(taskTitle(record))), LONGEST_TITLE)} · ${COMMAND_NAME} tasks`;
 }

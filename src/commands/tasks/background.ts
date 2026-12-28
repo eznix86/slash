@@ -4,6 +4,7 @@ import type { Action } from "~/commands/command-line/action.ts";
 import { wentAway } from "~/commands/tasks/task-words.ts";
 import { startTask } from "~/tasks/start-task.ts";
 import { openTaskStore } from "~/tasks/store.ts";
+import { taskTitle } from "~/commands/tasks/title.ts";
 
 export async function backgroundCommand(app: App, action: Extract<Action, { kind: "background" }>) {
   const { terminal } = app;
@@ -22,7 +23,9 @@ export async function backgroundCommand(app: App, action: Extract<Action, { kind
     warn: (warning) => warnings.push(warning),
   });
   const notifies = app.notifies && (await app.settings.isOn("notifications"));
-  terminal.note(wentAway({ task, title: store.read(task)?.title ?? prompt, notifies }, worksIn));
+  const record = store.read(task);
+  const title = record ? taskTitle(record) : prompt;
+  terminal.note(wentAway({ task, title, notifies }, worksIn));
   for (const line of lines) terminal.intro(line);
   for (const warning of warnings) terminal.warn(warning);
 }

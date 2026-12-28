@@ -61,7 +61,7 @@ Ctrl+B and tasks that the agent starts work in your folder. So does a task that 
 
 ## The list of tasks
 
-`/ tasks` lists the runs of all folders, running ones first.
+`/ tasks` lists the runs of all folders, running ones first. A task goes by the [name of its session](./sessions#names), or by your message while it has none. When two tasks have the same name, the start of the message follows it.
 
 | Key                           | Effect                                            |
 | ----------------------------- | ------------------------------------------------- |

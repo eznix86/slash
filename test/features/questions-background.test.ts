@@ -1,5 +1,5 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { isAlive, until } from "~test/support/background.ts";
 import { doing, useAgentTasks } from "~test/support/agent-tasks.ts";
 import { alertsIn } from "~test/support/alerts.ts";
@@ -31,7 +31,7 @@ test("a background task waits for the answer, says so, and goes on when it is op
   await ran(["-b", push], env);
   await waiting();
   await until(() => notified().length === 1 || undefined);
-  expect(notified()[0]!.title).toBe("/ task 1 waits for you");
+  expect(notified()[0]).toEqual({ title: push, line: `Waits for you · ${basename(project().folder)}` });
   const opened = await openFirst(project());
   await shown(opened, RUN);
   expect(opened.display()).toContain("asked by task 1");

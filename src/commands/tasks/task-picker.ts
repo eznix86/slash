@@ -48,7 +48,7 @@ export async function chooseTask(app: App): Promise<TaskChoice | undefined> {
       {
         title: "Tasks",
         empty: NO_TASKS,
-        rows: () => tasks.flatMap((task) => taskRows(task, app.clock.now())),
+        rows: () => taskRows(tasks, app.clock.now()),
         problem: () => refused ?? unread,
         confirm,
       },

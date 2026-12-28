@@ -43,7 +43,7 @@ test.each(["closed", "SIGHUP", "SIGKILL"] as const)(
     expect(await ended(project)).toMatchObject({ kind: "finished" });
     expect((await project.run("report", ["tasks", "read", "1"])).stdout).toContain("went");
     await until(() => notified(project).length === 1 || undefined);
-    expect(notified(project)).toEqual(["/ task 1 finished"]);
+    expect(notified(project)).toEqual(["go"]);
     await hostsOver(project);
   },
 );
@@ -89,7 +89,7 @@ test("a question that is open when the terminal closes waits in the task, and th
   expect(notified(project)).toEqual([]);
   await lose(run, "closed");
   await until(() => notified(project).length === 1 || undefined);
-  expect(notified(project)).toEqual(["/ task 1 waits for you"]);
+  expect(notified(project)).toEqual(["go"]);
   expect(await tasks(project)).toStartWith("1\twaiting for you\t");
   const opened = await openFirst(project);
   await shown(opened, "Which database?");

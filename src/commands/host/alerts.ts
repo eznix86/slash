@@ -1,24 +1,37 @@
+import { basename } from "node:path";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
-import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
+import { isGlobalSession } from "~/sessions/place.ts";
 import type { Alert } from "~/support/alert.ts";
+import { taskTitle, type Titled } from "~/commands/tasks/title.ts";
 
 const LONGEST_LINE = 100;
 
-const alertOf = (what: string, title: string): Alert => ({
-  title: `${COMMAND_NAME} ${what}`,
-  line: cut(clean(title), LONGEST_LINE),
+export type Subject = Titled & { folder: string };
+
+type Place = Pick<Subject, "session" | "folder">;
+
+const placeOf = ({ session, folder }: Place) => (isGlobalSession(session) ? "global" : basename(folder) || folder);
+
+const alertOf = (title: string, state: string, after: string): Alert => ({
+  title: cut(clean(title), LONGEST_LINE),
+  line: cut(clean(`${state} · ${after}`), LONGEST_LINE),
 });
 
-export const endedTaskAlert = (id: number, how: "finished" | "failed", title: string) =>
-  alertOf(`task ${id} ${how}`, title);
+const aboutTask = (subject: Subject, state: string, after = placeOf(subject)) =>
+  alertOf(taskTitle(subject), state, after);
 
-export const waitingTaskAlert = (id: number, title: string) => alertOf(`task ${id} waits for its next schedule`, title);
+const ENDED = { finished: "Finished", failed: "Failed" } as const;
 
-export const askingTaskAlert = (id: number, title: string) => alertOf(`task ${id} waits for you`, title);
+export const endedTaskAlert = (subject: Subject, how: keyof typeof ENDED, said?: string) =>
+  aboutTask(subject, ENDED[how], said || undefined);
 
-export const foregroundAlert = (how: "finished" | "failed", prompt: string) => alertOf(`run ${how}`, prompt);
+export const waitingTaskAlert = (subject: Subject) => aboutTask(subject, "Waits for its next schedule");
 
-export const scheduleAlert = ({ title, failed }: ScheduleRun) =>
-  alertOf(`scheduled run ${failed ? "failed" : "finished"}`, title);
+export const askingTaskAlert = (subject: Subject) => aboutTask(subject, "Waits for you");
+
+export const foregroundAlert = (how: keyof typeof ENDED, subject: Subject) => aboutTask(subject, ENDED[how]);
+
+export const scheduleAlert = ({ title, failed }: ScheduleRun, place: Place) =>
+  alertOf(title, `Scheduled run ${failed ? "failed" : "finished"}`, placeOf(place));

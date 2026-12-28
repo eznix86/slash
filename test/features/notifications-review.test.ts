@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { connectMessages } from "~/support/socket-messages.ts";
 import { PROTOCOL_VERSION } from "~/tasks/protocol.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
@@ -53,7 +53,7 @@ test("the last single time of a background task is told once, as the end of the 
   await passTime(project, DAY);
   await until(() => store(project).read(1)?.end);
   await hostsOver(project);
-  expect(titles()).toEqual(["/ task 1 waits for its next schedule", "/ task 1 finished"]);
+  expect(titles()).toEqual(["go", "go"]);
 });
 
 test("schedules that are due together make one run and one alert", async () => {
@@ -65,7 +65,9 @@ test("schedules that are due together make one run and one alert", async () => {
   await Bun.sleep(500);
   chat.child.kill("SIGKILL");
   await chat.child.exited;
-  expect(alertsIn(alerts)).toEqual([{ title: "/ scheduled run finished", line: "one, two, three" }]);
+  expect(alertsIn(alerts)).toEqual([
+    { title: "one, two, three", line: `Scheduled run finished · ${basename(project.folder)}` },
+  ]);
 });
 
 test("a task that went idle on a screen is not said to wait after the next run", async () => {
@@ -79,7 +81,7 @@ test("a task that went idle on a screen is not said to wait after the next run",
   await passTime(project, DAY);
   await told(1);
   await stopped(env);
-  expect(titles()).toEqual(["/ scheduled run finished"]);
+  expect(titles()).toEqual(["say hello"]);
 });
 
 test("an idle chat that goes to the background is not said to wait after the next run", async () => {
@@ -92,7 +94,7 @@ test("an idle chat that goes to the background is not said to wait after the nex
   await passTime(project, DAY);
   await told(1);
   await stopped(env);
-  expect(titles()).toEqual(["/ scheduled run finished"]);
+  expect(titles()).toEqual(["say hello"]);
 });
 
 test("a run that ends before its starter has left is still told", async () => {
@@ -123,5 +125,5 @@ test("a run that ends before its starter has left is still told", async () => {
   } finally {
     host.kill("SIGKILL");
   }
-  expect(titles()).toEqual(["/ task 1 finished"]);
+  expect(titles()).toEqual(["go"]);
 });

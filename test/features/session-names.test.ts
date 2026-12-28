@@ -2,8 +2,10 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { useBackground } from "~test/support/background.ts";
+import { alertsIn } from "~test/support/alerts.ts";
+import { until, useBackground } from "~test/support/background.ts";
 import { useSessions } from "~test/support/delete-sessions.ts";
+import { finished } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
 setDefaultTimeout(30_000);
@@ -107,11 +109,16 @@ test.describe("in a run", () => {
 test.describe("in the background", () => {
   const { project, tasks, ended } = useBackground();
 
-  test("a background run names its own session, and its task keeps its title", async () => {
-    await project().run("naming", ["-b", "name it", "fix the login"]);
+  test("a background run names its own session, and its task goes by that name", async () => {
+    const alerts = join(project().root, "alerts");
+    const env = { ...project().env("naming"), ALERT_FILE: alerts };
+    const args = [...project().command, "-b", "name it", "fix the login"];
+    await finished(Bun.spawn(args, { cwd: project().folder, env, stdout: "pipe", stderr: "pipe" }));
     await ended(1);
+    await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
+    expect(alertsIn(alerts)[0]!.title).toBe("fix the login");
     const listed = rows((await project().run("naming", ["sessions"])).stdout);
     expect(listed.map((row) => row[1])).toEqual(["fix the login"]);
-    expect((await tasks()).stdout).toContain("\tname it fix the login\n");
+    expect((await tasks()).stdout).toContain("\tfix the login\n");
   });
 });

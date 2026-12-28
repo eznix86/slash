@@ -1,9 +1,9 @@
-import { askingTaskAlert, waitingTaskAlert } from "~/commands/host/alerts.ts";
+import { askingTaskAlert, type Subject, waitingTaskAlert } from "~/commands/host/alerts.ts";
 import type { Alert } from "~/support/alert.ts";
 
-export type TaskAlertsOptions = { alert: (alert: Alert) => Promise<void>; titleOf: (id: number) => string };
+export type TaskAlertsOptions = { alert: (alert: Alert) => Promise<void>; subjectOf: (id: number) => Subject };
 
-export function taskAlerts({ alert, titleOf }: TaskAlertsOptions) {
+export function taskAlerts({ alert, subjectOf }: TaskAlertsOptions) {
   let isWatched = false;
   let hasSaidWaiting = false;
   let asked: number[] = [];
@@ -21,12 +21,12 @@ export function taskAlerts({ alert, titleOf }: TaskAlertsOptions) {
     sayAsking(id: number) {
       const unsaid = asked.filter((question) => !saidAsking.has(question));
       for (const question of unsaid) saidAsking.add(question);
-      if (unsaid.length > 0) void alert(askingTaskAlert(id, titleOf(id)));
+      if (unsaid.length > 0) void alert(askingTaskAlert(subjectOf(id)));
     },
     sayWaiting(id: number) {
       if (hasSaidWaiting) return;
       hasSaidWaiting = true;
-      if (!isWatched) void alert(waitingTaskAlert(id, titleOf(id)));
+      if (!isWatched) void alert(waitingTaskAlert(subjectOf(id)));
     },
     skipWaiting() {
       hasSaidWaiting = true;

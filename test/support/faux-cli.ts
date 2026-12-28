@@ -11,6 +11,7 @@ import { runCli } from "~/kernel.ts";
 import { ollamaProvider } from "~/models/ollama.ts";
 import { HOST_FLAG } from "~/tasks/start-host.ts";
 import { notifierInto } from "~test/support/alerts.ts";
+import { isNameReminder } from "~test/support/reminders.ts";
 import { patientForCard } from "~test/support/card-clock.ts";
 import { hintingAfter } from "~test/support/hinting-clock.ts";
 import { agentsScript, handOver, type Play, play, reportsResults, resultsIn, textOf } from "~test/support/subagents.ts";
@@ -34,7 +35,7 @@ const never: FauxResponseFactory = (_context, options) => {
 };
 
 const report: FauxResponseFactory = ({ messages }, _options, _state, model) => {
-  const prompts = messages.filter((message) => message.role === "user");
+  const prompts = messages.filter((message) => message.role === "user" && !isNameReminder(message.content));
   const content = prompts.at(-1)?.content;
   const last = typeof content === "string" ? content : content?.map((block) => "text" in block && block.text).join("");
   return fauxAssistantMessage(`${model.id} has seen ${prompts.length}: ${last}`);
@@ -104,7 +105,9 @@ const heard: FauxResponseFactory = ({ messages }) => {
     JSON.stringify({
       system: Bun.hash(system).toString(),
       namesAnItem: system.includes("fix the parser"),
-      users: messages.flatMap((message) => (message.role === "user" ? [message.content] : [])),
+      users: messages.flatMap((message) =>
+        message.role === "user" && !isNameReminder(message.content) ? [message.content] : [],
+      ),
     }),
   );
 };

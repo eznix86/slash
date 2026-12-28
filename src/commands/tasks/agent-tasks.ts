@@ -18,6 +18,7 @@ import { startTask } from "~/tasks/start-task.ts";
 import { isUnderWay, listTasks, type Task, taskOf, type TaskState } from "~/tasks/state.ts";
 import { stopTask } from "~/tasks/stop.ts";
 import { openTaskStore, type TaskStore } from "~/tasks/store.ts";
+import { inWords, type ShownTitle, shownTitles, taskTitle } from "~/commands/tasks/title.ts";
 
 const LONGEST_TITLE = 60;
 const LONGEST_ANSWER = 4000;
@@ -45,7 +46,7 @@ export function agentTasks(
     const store = openTaskStore(home);
     const own = store.list().filter(isOwn);
     const known = own.find((record) => record.startedBy?.call === call);
-    if (known) return started(known.id, known.title);
+    if (known) return started(known.id, taskTitle(known));
     if (startedByAgent(session)) {
       throw new Error("An agent started this task, so it cannot start tasks. Tell the user.");
     }
@@ -62,7 +63,8 @@ export function agentTasks(
       intro: () => {},
       warn: terminal.warn,
     });
-    return started(id, store.read(id)?.title ?? title);
+    const record = store.read(id);
+    return started(id, record ? taskTitle(record) : title);
   }
 
   function visible(store: TaskStore, id: number, cwd: string) {
@@ -73,10 +75,10 @@ export function agentTasks(
     return record;
   }
 
-  function described({ record, state }: Task) {
+  function described({ record, state }: Task, shown: ShownTitle = { title: taskTitle(record) }) {
     const by = isOwn(record) ? " · started here" : "";
     const where = underHome(record.folder);
-    return `${record.id} · ${said(state)} · ${where}${by} · ${titleShown(record.title)}`;
+    return `${record.id} · ${said(state)} · ${where}${by} · ${titleShown(inWords(shown))}`;
   }
 
   return {
@@ -89,7 +91,8 @@ export function agentTasks(
       const cwd = projectFolder(at);
       const tasks = await listTasks(openTaskStore(home));
       const shown = tasks.filter(({ record }) => record.folder === cwd || isOwn(record));
-      return shown.length === 0 ? "No tasks" : shown.map(described).join("\n");
+      const titles = shownTitles(shown.map((task) => task.record));
+      return shown.length === 0 ? "No tasks" : shown.map((task, place) => described(task, titles[place])).join("\n");
     },
     async read(id, at) {
       const store = openTaskStore(home);

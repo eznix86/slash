@@ -13,7 +13,6 @@ import type { AppOptions } from "~/app.ts";
 import { createHostRun, type HostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
 import { openHome } from "~/config/home.ts";
-import { COMMAND_NAME } from "~/config/name.ts";
 import type { Alert } from "~/support/alert.ts";
 import { openTaskStore } from "~/tasks/store.ts";
 import { git } from "~test/jobs/project.ts";
@@ -172,7 +171,7 @@ async function opened(options: { settings?: object; asJob?: boolean } = {}) {
   return host;
 }
 
-const titles = (alerts: Alert[]) => alerts.map(({ title }) => title);
+const states = (alerts: Alert[]) => alerts.map(({ line }) => line.split(" · ")[0]);
 
 test("a question that waits alerts once, and the next question alerts again", async () => {
   const host = await opened();
@@ -187,7 +186,7 @@ test("a question that waits alerts once, and the next question alerts again", as
 
   await host.finish("stopped");
 
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 waits for you`, `${COMMAND_NAME} task 1 waits for you`]);
+  expect(states(host.alerts)).toEqual(["Waits for you", "Waits for you"]);
 });
 
 test("a question alerts only when no screen is taken any more", async () => {
@@ -203,7 +202,23 @@ test("a question alerts only when no screen is taken any more", async () => {
   await until(() => host.alerts[0]);
   await host.finish("stopped");
 
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 waits for you`]);
+  expect(states(host.alerts)).toEqual(["Waits for you"]);
+});
+
+test("a task whose record is gone alerts by its number and the folder of the run", async () => {
+  const host = await opened();
+  host.watch();
+  await host.background("ask");
+  await until(() => host.run.isAsking() || undefined);
+  await rm(join(host.home.directory, "_tasks", "1.json"));
+  host.unwatch();
+
+  host.run.sayAsking();
+  await until(() => host.alerts[0]);
+  await host.finish("stopped");
+
+  expect(host.alerts[0]!.title).toBe("Task 1");
+  expect(host.alerts[0]!.line).toMatch(/^Waits for you · \S+$/);
 });
 
 test("a question does not alert while a screen is taken", async () => {
@@ -227,7 +242,7 @@ test("a task that only waits for its schedule says so once", async () => {
   await host.say("more");
   await host.finish("stopped");
 
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 waits for its next schedule`]);
+  expect(states(host.alerts)).toEqual(["Waits for its next schedule"]);
 });
 
 test("a task whose wait for the schedule was watched does not say it later", async () => {
@@ -256,16 +271,17 @@ test("a run sent away while it only waits for its schedule does not say that it 
 });
 
 test.each([
-  ["go", "finished"],
-  ["fail", "failed"],
-])("a task that nobody watched says at its end that %s %s, and stays unseen", async (prompt, how) => {
+  ["go", "finished", "Finished"],
+  ["fail", "failed", "Failed"],
+])("a task that nobody watched says at its end that %s %s, and stays unseen", async (prompt, how, state) => {
   const host = await opened();
   await host.background(prompt);
   await host.quiet();
 
   await host.finish("left");
 
-  expect(host.alerts).toEqual([{ title: `${COMMAND_NAME} task 1 ${how}`, line: prompt }]);
+  expect(host.alerts.map(({ title }) => title)).toEqual([prompt]);
+  expect(states(host.alerts)).toEqual([state]);
   expect(host.store.read(1)?.end).toMatchObject({ kind: how });
   expect(host.store.isSeen(1)).toBe(false);
 });
@@ -307,7 +323,7 @@ test("the task is ended also when a step before it throws", async () => {
   await expect(host.finish("left")).rejects.toThrow("cannot pause");
 
   expect(host.store.read(1)?.end).toMatchObject({ kind: "finished" });
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 finished`]);
+  expect(states(host.alerts)).toEqual(["Finished"]);
   await host.run.close();
 });
 
@@ -446,7 +462,7 @@ test("a job whose reopening in the folder fails ends as failed with the reason",
 
   expect(host.heard).toEqual([]);
   expect(host.store.read(1)?.end).toMatchObject({ kind: "failed", reason: expect.stringContaining("machines.json") });
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 failed`]);
+  expect(states(host.alerts)).toEqual(["Failed"]);
 });
 
 test("a job whose prompt cannot be sent to its copy ends as failed with the reason", async () => {
@@ -461,5 +477,5 @@ test("a job whose prompt cannot be sent to its copy ends as failed with the reas
   await host.finish("left");
 
   expect(host.store.read(1)?.end).toMatchObject({ kind: "failed", reason: "cannot send" });
-  expect(titles(host.alerts)).toEqual([`${COMMAND_NAME} task 1 failed`]);
+  expect(states(host.alerts)).toEqual(["Failed"]);
 });

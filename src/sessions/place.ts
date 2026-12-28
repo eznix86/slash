@@ -1,5 +1,5 @@
 import { mkdir, realpath } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { Home } from "~/config/home.ts";
 import { describeFolder } from "~/sessions/folder.ts";
 
@@ -8,6 +8,8 @@ const GLOBAL_DIRECTORY = "_global";
 export type PlaceKind = "folder" | "global";
 
 export const globalDirectory = (home: Home) => join(home.directory, GLOBAL_DIRECTORY);
+
+export const isGlobalSession = (session: string) => basename(dirname(session)) === GLOBAL_DIRECTORY;
 
 export function placeKindOf(session: string, home: Home): PlaceKind {
   return dirname(session) === globalDirectory(home) ? "global" : "folder";

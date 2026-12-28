@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { notifySendCommand, osascriptCommand } from "~/support/alert.ts";
 import { alertsIn } from "~test/support/alerts.ts";
 import { until } from "~test/support/background.ts";
@@ -45,7 +45,7 @@ async function ran(prompt: string) {
 
 test("a background job that ends is told with the first line of its report", async () => {
   await ran("go");
-  expect(alertsIn(alerts)).toEqual([{ title: "/ task 1 finished", line: "Started." }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: "Finished · Started." }]);
 });
 
 const held = { HOLD_ANSWER: "1", ...calls(["bash", { command: "true" }]) };
@@ -54,7 +54,7 @@ test("a background task that fails is told as failed", async () => {
   await Bun.write(join(project.folder, "answer"), "fail");
   await run(["-b", "go"], held);
   await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
-  expect(alertsIn(alerts)).toEqual([{ title: "/ task 1 failed", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Failed · ${basename(project.folder)}` }]);
   await hostsOver(project);
 });
 
@@ -80,7 +80,9 @@ test("a scheduled run in an open chat is told when it ends", async () => {
   expect(alertsIn(alerts)).toEqual([]);
   await passTime(project, DAY);
   await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
-  expect(alertsIn(alerts)).toEqual([{ title: "/ scheduled run finished", line: "say hello" }]);
+  expect(alertsIn(alerts)).toEqual([
+    { title: "say hello", line: `Scheduled run finished · ${basename(project.folder)}` },
+  ]);
   chat.child.kill("SIGKILL");
   await chat.child.exited;
 });
@@ -94,8 +96,8 @@ test("a background task that stays for its schedule says once that it waits for 
   await run(["tasks", "stop", "1"], env);
   await hostsOver(project);
   expect(alertsIn(alerts)).toEqual([
-    { title: "/ task 1 waits for its next schedule", line: "go" },
-    { title: "/ scheduled run finished", line: "say hello" },
+    { title: "go", line: `Waits for its next schedule · ${basename(project.folder)}` },
+    { title: "say hello", line: `Scheduled run finished · ${basename(project.folder)}` },
   ]);
 });
 

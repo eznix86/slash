@@ -16,10 +16,10 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-async function namingAgent(respond: FauxResponseFactory) {
-  const directory = await mkdtemp(join(tmpdir(), "pi-name-"));
-  cleanups.push(() => rm(directory, { recursive: true, force: true }));
-  await mkdir(join(directory, "session"));
+async function namingAgent(respond: FauxResponseFactory, kept?: string) {
+  const directory = kept ?? (await mkdtemp(join(tmpdir(), "pi-name-")));
+  if (!kept) cleanups.push(() => rm(directory, { recursive: true, force: true }));
+  await mkdir(join(directory, "session"), { recursive: true });
   const { faux, models } = fauxModels({ id: "model", contextWindow: 1_000_000 });
   faux.setResponses(Array.from({ length: 40 }, () => respond));
   const sessionName = sessionNameFile(join(directory, "session"));
@@ -31,7 +31,7 @@ async function namingAgent(respond: FauxResponseFactory) {
     await conversation.waitUntilIdle();
   }
   const modelSees = async () => JSON.stringify((await agent.root.context(context)).messages);
-  return { agent, conversation, sessionName, say, modelSees };
+  return { directory, agent, conversation, sessionName, say, modelSees };
 }
 
 test("a subagent is not offered the tool", async () => {
@@ -68,4 +68,52 @@ test("in a long conversation the model is told the name once", async () => {
   await sessionName.save("long work");
   for (let turn = 1; turn <= 30; turn++) await say(`turn ${turn}`);
   expect((await modelSees()).split("This session is named")).toHaveLength(2);
+});
+
+const UNNAMED = "This session still has no name";
+
+const notesIn = (seen: string) => seen.split(UNNAMED).length - 1;
+
+test("a session without a name is reminded from the second message on, five times at most", async () => {
+  const { say, modelSees } = await namingAgent(() => fauxAssistantMessage("Fine."));
+  await say("hi");
+  expect(notesIn(await modelSees())).toBe(0);
+  await say("look at the proxy");
+  expect(notesIn(await modelSees())).toBe(1);
+  for (let turn = 1; turn <= 8; turn++) await say(`turn ${turn}`);
+  expect(notesIn(await modelSees())).toBe(5);
+});
+
+test("the reminder is not part of what the person said, and a named session gets none", async () => {
+  const { say, conversation, sessionName, modelSees } = await namingAgent(() => fauxAssistantMessage("Fine."));
+  await say("hi");
+  await say("look at the proxy");
+  expect(await conversation.lastExchange()).toEqual({ sent: "look at the proxy", answer: "Fine." });
+  await sessionName.save("proxy check");
+  await say("go on");
+  expect(notesIn(await modelSees())).toBe(1);
+});
+
+test("a session that is resumed without a name is reminded at its next message", async () => {
+  const before = await namingAgent(() => fauxAssistantMessage("Fine."));
+  await before.say("hi");
+  await before.agent[Symbol.asyncDispose]();
+  const after = await namingAgent(() => fauxAssistantMessage("Fine."), before.directory);
+  await after.say("back again");
+  expect(notesIn(await after.modelSees())).toBe(1);
+});
+
+test("a subagent is not reminded", async () => {
+  const child: string[] = [];
+  const { say } = await namingAgent((request) => {
+    if (isSubagent(request)) child.push(JSON.stringify(request.messages));
+    if (isSubagent(request) || resultsIn(request).length > 0) return fauxAssistantMessage("Done.");
+    return JSON.stringify(request.messages).includes("delegate")
+      ? handOver({ task: "look" })
+      : fauxAssistantMessage("Hi.");
+  });
+  await say("hi");
+  await say("delegate");
+  expect(child.length).toBeGreaterThan(0);
+  expect(child.join()).not.toContain(UNNAMED);
 });

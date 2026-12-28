@@ -97,7 +97,7 @@ test("while a task record cannot be read, no copy is taken for unowned", async (
 
 test("removing a task that holds changes says so before the second press", () => {
   const { store, id } = ran("aaaaaaaa", keptWith("aaaaaaaa"));
-  const rows = taskRows({ record: store.read(id)!, state: { kind: "finished", at: 0 } }, 0);
+  const rows = taskRows([{ record: store.read(id)!, state: { kind: "finished", at: 0 } }], 0);
   const list = taskListPrompt(
     { title: "", empty: "", rows: () => rows, problem: () => undefined, confirm: () => {} },
     createPalette({ NO_COLOR: "1" }),

@@ -34,7 +34,7 @@ export async function openTask(app: App, record: TaskRecord): Promise<Stay> {
     for (const line of delivery ? deliveryLines(delivery) : []) terminal.intro(line);
     const session = basename(record.session);
     const opened = linkedAgent(app, joined, {
-      session,
+      session: record.session,
       model,
       thinking,
       hasUnfinishedRun: false,

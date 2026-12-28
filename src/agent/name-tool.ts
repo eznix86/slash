@@ -9,16 +9,17 @@ export type SessionName = {
 };
 
 const DESCRIPTION =
-  "Names this session in the user's list of sessions. While the session has no name, call it together with your " +
-  "first other tool call, or with your answer when the user starts a discussion. Skip it only for a greeting or a " +
-  "small question that one line answers. Give 2 to 6 words in the user's language that say what the session is " +
+  "Names this session in the user's list of sessions. While the session has no name, call it before your answer, " +
+  "with your first other tool call if there is one, never in the same message as your final answer. " +
+  "Skip it only for a greeting or a small question that one line answers. Give 2 to 6 words in the user's language that say what the session is " +
   "about, without secrets. Later, call it again only when the user asks for a name or the subject has clearly " +
   "changed. A name that the user asked for stays until they ask for another. Do not mention it in your answer.";
 
 const INSTRUCTIONS =
   `A new session has no name. At the first message that is more than a greeting or a small question, call ` +
-  `${NAME_SESSION_TOOL} at once, before or together with your first other step, also when you only answer. Do it ` +
-  "once per session.";
+  `${NAME_SESSION_TOOL} before your answer, with your first other step if there is one, also when you only answer. ` +
+  "Never call it in the same message as your final answer. Do it once per session. When a session began " +
+  "with a greeting or a small question, name it as soon as it has a subject, also in a background task.";
 
 export function nameTools(sessionName: SessionName) {
   const tool = defineTool({

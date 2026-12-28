@@ -89,7 +89,7 @@ test("the notification of an ended job is the first line of its report", async (
   await writeFile(join(project.home, "settings.json"), JSON.stringify({ notifications: true }));
   await ran();
   await until(() => alertsIn(alerts()).length === 1 || undefined);
-  expect(alertsIn(alerts())).toEqual([{ title: "/ task 1 finished", line: "The work is done." }]);
+  expect(alertsIn(alerts())).toEqual([{ title: "change it", line: "Finished · The work is done." }]);
 });
 
 test("in the home folder a job works in the folder itself", async () => {

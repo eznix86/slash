@@ -68,7 +68,8 @@ export async function openLocal(
       subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
       summaryModel: summaryDefault({ settings: app.settings, requested: requestedModels(app) }),
       scheduleRan(run) {
-        if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));
+        if (!isToldByTheEnd?.(run))
+          void app.alert(scheduleAlert(run, { session: claim.session.path, folder: place.cwd }));
       },
       clock: app.clock,
       machines,

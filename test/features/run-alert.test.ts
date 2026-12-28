@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { folderName } from "~/sessions/folder.ts";
+import { sessionNameFile } from "~/sessions/session-name.ts";
 import { alertsIn } from "~test/support/alerts.ts";
 import { until } from "~test/support/background.ts";
 import { calls, createJobsProject, endStarted, heardIn, type Project } from "~test/support/jobs.ts";
@@ -51,12 +53,22 @@ async function answered(args: string[], { after, how }: { after: number; how?: s
 
 test("a long run that finishes is told once, with the prompt and not the answer", async () => {
   await answered(["go"], { after: LONG });
-  expect(alertsIn(alerts)).toEqual([{ title: "/ run finished", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
+});
+
+test("a watched run in a named session is told by that name", async () => {
+  const run = await start(["go"]);
+  const [id] = await project.sessions();
+  await sessionNameFile(join(project.home, folderName(project.folder), id!)).save("proxy check");
+  await passTime(project, LONG);
+  await release();
+  await run.child.exited;
+  expect(alertsIn(alerts)).toEqual([{ title: "proxy check", line: `Finished · ${basename(project.folder)}` }]);
 });
 
 test("a long run that fails is told as failed", async () => {
   await answered(["go"], { after: LONG, how: "fail" });
-  expect(alertsIn(alerts)).toEqual([{ title: "/ run failed", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Failed · ${basename(project.folder)}` }]);
 });
 
 test("a short run is not told", async () => {
@@ -105,7 +117,7 @@ test("each long answer of a chat is told", async () => {
   await release();
   await chat.shows("Ask anything");
   await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
-  expect(alertsIn(alerts)).toEqual([{ title: "/ run finished", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
   chat.child.kill("SIGKILL");
   await chat.child.exited;
 });
@@ -118,7 +130,7 @@ test("a run sent to the background is told by its task alone", async () => {
   await release();
   await until(() => store(project).read(1)?.end);
   await hostsOver(project);
-  expect(alertsIn(alerts).map(({ title }) => title)).toEqual(["/ task 1 finished"]);
+  expect(alertsIn(alerts).map(({ title }) => title)).toEqual(["go"]);
 });
 
 test("a background run that the user watches to its end is told once", async () => {
@@ -143,7 +155,7 @@ test("a background run that the user watches to its end is told once", async () 
   screen.type("\x1b");
   await screen.child.exited;
   await hostsOver(project);
-  expect(alertsIn(alerts)).toEqual([{ title: "/ run finished", line: "go" }]);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
 });
 
 test("a long scheduled run in an open chat gives only its own alert", async () => {
@@ -157,7 +169,9 @@ test("a long scheduled run in an open chat gives only its own alert", async () =
   await passTime(project, DAY + LONG);
   await release();
   await chat.shows("Ask anything", 2);
-  expect(alertsIn(alerts)).toEqual([{ title: "/ scheduled run finished", line: "say hello" }]);
+  expect(alertsIn(alerts)).toEqual([
+    { title: "say hello", line: `Scheduled run finished · ${basename(project.folder)}` },
+  ]);
   chat.child.kill("SIGKILL");
   await chat.child.exited;
 });

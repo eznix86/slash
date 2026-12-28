@@ -26,6 +26,7 @@ export type TaskRow = {
   label?: string;
   lead?: string;
   losesChanges?: boolean;
+  message?: string;
 };
 
 export type RowKeys = { entry: "open" | "read" | "type"; removal: "stop" | "remove" | "close"; canContinue: boolean };
@@ -49,9 +50,18 @@ const MOST_ROWS = 10;
 const ROWS_AROUND_TASKS = 4;
 const ROWS_AROUND_A_SCREEN = 5;
 const LONGEST_TITLE = 40;
+const LONGEST_WITH_MESSAGE = 56;
+const LONGEST_MESSAGE = 24;
+const STATUS_ROOM = 23;
 const LOSING = "x again deletes its changes that were not delivered";
 
 const keyOf = (target: RowTarget) => JSON.stringify(target);
+
+function fitted({ title, message }: TaskRow, room: number, widest: number) {
+  if (message === undefined) return cut(clean(title), room);
+  const tail = cut(clean(message), Math.min(LONGEST_MESSAGE, Math.floor(widest / 2)));
+  return `${cut(clean(title), room - Bun.stringWidth(tail) - 3)} · ${tail}`;
+}
 
 function removalOf({ target, state }: TaskRow): RowKeys["removal"] {
   switch (target.kind) {
@@ -138,10 +148,13 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
     const first = windowAt(index, tasks.length, most);
     const widest = (texts: string[]) => Math.max(...texts.map((text) => Bun.stringWidth(text)));
     const numbers = widest(tasks.map(labelOf));
-    const fitting = Math.min(LONGEST_TITLE, Math.max(1, columns - numbers - 4));
-    const titleOf = ({ lead, title }: TaskRow, room: number) => {
-      const before = lead ? `${lead}  ` : "";
-      return `${before}${cut(clean(title), room - before.length)}`;
+    const besideStatus = columns - numbers - 6 - STATUS_ROOM;
+    const widened = Math.max(LONGEST_TITLE, Math.min(LONGEST_WITH_MESSAGE, besideStatus));
+    const longest = tasks.some((task) => task.message !== undefined) ? widened : LONGEST_TITLE;
+    const fitting = Math.min(longest, Math.max(1, columns - numbers - 4));
+    const titleOf = (task: TaskRow, room: number) => {
+      const before = task.lead ? `${task.lead}  ` : "";
+      return `${before}${fitted(task, room - before.length, fitting - before.length)}`;
     };
     const titles = Math.min(fitting, widest(tasks.map((task) => titleOf(task, fitting))));
     const lines = tasks.slice(first, first + most).flatMap((task, at) => {

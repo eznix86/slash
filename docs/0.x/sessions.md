@@ -43,7 +43,7 @@ The agent names a session when it is clear what the conversation is about, with 
 ● Named the session · fix the login
 ```
 
-It names it again when you ask, or when the subject has clearly changed. A single small question gets no name. The agent asks you nothing for this. Renaming does not change the order of the list.
+It names it again when you ask, or when the subject has clearly changed. A single small question gets no name. A session that began with a greeting is named once it has a subject, and the agent is reminded of it at most five times. The agent asks you nothing for this. Renaming does not change the order of the list.
 
 ## History
 

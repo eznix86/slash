@@ -92,9 +92,18 @@ With `chat` on, `--once` asks for a single run. A run is also single when stdin,
 
 ## Notifications
 
-With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, sends no task notification.
+With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A task that you stop, or that is open on a screen, sends no task notification.
 
-You are also told when a run that you watch in the terminal finishes or fails after more than 10 seconds. In a chat, each answer counts. The notification holds your message, not the answer. A run that you stop or send to the background is not told. A run without a terminal, a run of a `!` command and a compaction are not told.
+You are also told when a run that you watch in the terminal finishes or fails after more than 10 seconds. In a chat, each answer counts. A run that you stop or send to the background is not told. A run without a terminal, a run of a `!` command and a compaction are not told.
+
+The title of a notification is the [name of the session](./sessions#names), or your message while it has no name. A scheduled run has the title of its schedule. The second line says what happened and names the folder, or `global`:
+
+```text
+Compare the login options
+Waits for you · website
+```
+
+A background job that reports says the first line of its report in place of the folder.
 
 On macOS it is a system notification from an app named Slash, with the logo of slash. slash makes this app in `~/.slash/notifier` at the first notification. macOS asks once whether Slash may send notifications. Allow it there, or later in System Settings, under Notifications, Slash. Until you allow it, macOS does not show the notifications of Slash. The first notification is also sent without the app, so you still get it. When the app cannot be made or opened, notifications are sent without it and without the logo. slash tries to make it again after a day.
 

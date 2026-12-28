@@ -9,6 +9,7 @@ import { flatten } from "~/console/rendering/one-line.ts";
 import { isUnderWay, listTasks } from "~/tasks/state.ts";
 import { stopTask } from "~/tasks/stop.ts";
 import { openTaskStore } from "~/tasks/store.ts";
+import { inWords, shownTitles } from "~/commands/tasks/title.ts";
 
 export async function tasksCommand(app: App) {
   if (app.terminal.opensScreens) {
@@ -18,9 +19,10 @@ export async function tasksCommand(app: App) {
   }
   const tasks = await listTasks(openTaskStore(app.home));
   if (tasks.length === 0) process.stdout.write("No tasks\n");
-  for (const { record, state } of tasks) {
+  const titles = shownTitles(tasks.map((task) => task.record));
+  for (const [place, { record, state }] of tasks.entries()) {
     const at = new Date(record.startedAt).toISOString();
-    const row = [record.id, stateName(state), at, record.folder, record.title];
+    const row = [record.id, stateName(state), at, record.folder, inWords(titles[place]!)];
     process.stdout.write(`${row.map((part) => flatten(clean(String(part)))).join("\t")}\n`);
   }
 }
