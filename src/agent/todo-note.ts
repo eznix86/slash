@@ -26,11 +26,14 @@ function latestNote(entries: readonly EntryRecord[]) {
 }
 
 function note(open: Todo[]) {
-  const lines = open.slice(0, MOST_ITEMS).map((item) => todoLine({ ...item, text: item.text.slice(0, LONGEST_TEXT) }));
-  const more = open.length > MOST_ITEMS ? [`… ${open.length - MOST_ITEMS} more: call todos to read them`] : [];
   return [
     "Saved todo list, open items. This note is from the program, not from the user: do not act on it unasked.",
-    ...lines,
-    ...more,
+    ...todoLines(open),
   ].join("\n");
+}
+
+export function todoLines(items: Todo[]) {
+  const lines = items.slice(0, MOST_ITEMS).map((item) => todoLine({ ...item, text: item.text.slice(0, LONGEST_TEXT) }));
+  const more = items.length > MOST_ITEMS ? [`… ${items.length - MOST_ITEMS} more: call todos to read them`] : [];
+  return [...lines, ...more];
 }

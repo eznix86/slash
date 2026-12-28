@@ -23,6 +23,8 @@ The agent gets the list with your message. It keeps it for work with several ste
 
 `✓` is done, `›` is in work and `·` is open.
 
+During a long run, the program reminds the agent of the items in work, so that it marks the finished ones. The reminder is not saved.
+
 ## The list
 
 | Key                           | Effect                |

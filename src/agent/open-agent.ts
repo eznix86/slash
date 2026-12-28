@@ -40,6 +40,7 @@ import type { ModelChoice } from "~/config/settings.ts";
 import { type TaskControls, taskTools } from "~/agent/tasks/tool.ts";
 import { createTerminals } from "~/agent/terminals/terminals.ts";
 import { terminalTools } from "~/agent/terminals/tool.ts";
+import { todoReminder } from "~/agent/todo-reminder.ts";
 import { todoTools } from "~/agent/todo-tool.ts";
 import { jobExtension, type JobSetting } from "~/agent/job-section.ts";
 import { keepForUndo, noUndo } from "~/agent/undo-keeping.ts";
@@ -246,6 +247,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
   const toolSets = [
     CodingTools,
     todoTools(todos),
+    todoReminder(todos),
     offered,
     ...jobs.extensions,
     schedules.extension,

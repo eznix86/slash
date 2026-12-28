@@ -46,7 +46,7 @@ async function sentBy(applyThinking: () => Promise<void>, submit: (message: Mess
     },
   } as unknown as Conversation;
   const opened = { kind: "local", conversation } as unknown as Opened;
-  const options = { prompt: "report", ran, typeAhead: "kept" as const, clock: systemClock };
+  const options = { prompt: "report", ran, typeAhead: "kept" as const, clock: systemClock, alert: async () => {} };
   await expect(answerInTerminal(opened, terminal as unknown as Terminal, options)).rejects.toThrow();
   return messages.map(({ delivery }) => delivery);
 }

@@ -21,7 +21,7 @@ slash is one program. It needs no Node, Bun or Docker.
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
 | `git`                                      | [undo](./undo), and [background jobs](./background-runs#its-own-copy) that work in their own copy |
 | `ssh` with a key                           | work on your [other computers](./machines)                                                        |
-| on Linux: `notify-send` and a desktop      | a notification when a background task is done                                                     |
+| on Linux: `notify-send` and a desktop      | a notification when a background task or a long run is done                                       |
 | on Linux: `bubblewrap`, `socat`, `ripgrep` | the experimental [sandbox](./questions#sandbox)                                                   |
 
 ## How much at once

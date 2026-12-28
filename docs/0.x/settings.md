@@ -21,7 +21,7 @@ There is one set of settings for every folder and the global conversation.
 | `chat`           | a `/ <prompt>` answers and then stays open as a chat                    | off              |
 | `model`          | the default model, as in `/ models`                                     | the built-in one |
 | `thinking`       | the thinking level of the default model                                 | the model's own  |
-| `notifications`  | a system notification about background work                             | on               |
+| `notifications`  | a system notification about background work and long runs               | on               |
 | `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
 | `ask-first`      | [ask first](./questions) before a step that is hard to take back        | on               |
 | `judge-model`    | the model that [judges commands](./questions#the-judge-model)           | `automatic`      |
@@ -90,6 +90,8 @@ With `chat` on, `--once` asks for a single run. A run is also single when stdin,
 
 ## Notifications
 
-With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, is not told.
+With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, sends no task notification.
+
+You are also told when a run that you watch in the terminal finishes or fails after more than 10 seconds. In a chat, each answer counts. The notification holds your message, not the answer. A run that you stop or send to the background is not told. A run without a terminal, a run of a `!` command and a compaction are not told.
 
 On macOS it is a system notification. On Linux it is sent with `notify-send`, and nothing is shown when that program is missing.

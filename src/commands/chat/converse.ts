@@ -230,11 +230,11 @@ type TurnOptions = Turn & Pick<AnswerOptions, "shownThrough" | "isDrafting">;
 
 const askedFrom = ({ present }: Stay) => (present.kind === "hosted" ? `task ${present.task}` : undefined);
 
-async function takeTurn({ terminal, clock }: App, stay: Stay, turn: TurnOptions) {
+async function takeTurn({ terminal, clock, alert }: App, stay: Stay, turn: TurnOptions) {
   const started = terminal.startMeter();
   try {
     using _cursor = terminal.hideCursor();
-    const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock };
+    const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock, alert };
     const figures = await withCard(stay, terminal, CHAT_UNDO, () => answerInTerminal(stay, terminal, options));
     const meter = { since: started, timedBy: timerOf(stay) };
     terminal.measurements({ ...figures, model: stay.model.modelId }, meter, CHAT_UNDO);

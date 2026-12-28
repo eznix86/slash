@@ -50,6 +50,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
       typeAhead: "discarded",
       waitsForJobs: true,
       clock: app.clock,
+      alert: app.alert,
       shownThrough: (entry) => (shown = entry),
     }),
   );

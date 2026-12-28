@@ -18,5 +18,7 @@ export const waitingTaskAlert = (id: number, title: string) => alertOf(`task ${i
 
 export const askingTaskAlert = (id: number, title: string) => alertOf(`task ${id} waits for you`, title);
 
+export const foregroundAlert = (how: "finished" | "failed", prompt: string) => alertOf(`run ${how}`, prompt);
+
 export const scheduleAlert = ({ title, failed }: ScheduleRun) =>
   alertOf(`scheduled run ${failed ? "failed" : "finished"}`, title);

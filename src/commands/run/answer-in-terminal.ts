@@ -1,16 +1,18 @@
-import type { Conversation, EntryId } from "~/agent/conversation.ts";
+import type { Conversation, EntryId, RunFailure } from "~/agent/conversation.ts";
+import type { App } from "~/app.ts";
 import { createBeside } from "~/agent/shell/beside.ts";
 import { keptRecorded, recordRan } from "~/agent/shell/ran.ts";
 import type { Following, Replay } from "~/agent/transcript/follow.ts";
 import { answer, finishUnfinishedRun, joinRun } from "~/agent/run.ts";
 import { followQuestions } from "~/commands/run/follow-questions.ts";
 import { createStopPress } from "~/commands/run/stop-press.ts";
+import { timedRun } from "~/commands/run/run-alert.ts";
 import { hintThatItGoesOn } from "~/commands/run/stay-hint.ts";
 import { compactingWhenAsked } from "~/commands/compaction/steered-compaction.ts";
 import { isExitLine, isOwnLine, steeredCompaction } from "~/commands/command-line/words.ts";
 import type { TypeAhead } from "~/console/prompts/keyboard.ts";
 import type { Terminal } from "~/console/terminal.ts";
-import { abortOnCtrlC, type Interrupt, pressCtrlC } from "~/support/interrupt.ts";
+import { abortOnCtrlC, Departed, type Interrupt, Interrupted, pressCtrlC } from "~/support/interrupt.ts";
 import type { Clock } from "~/support/clock.ts";
 import { asTyped, type Ran } from "~/support/user-command.ts";
 import { goneOf, type Opened } from "~/commands/run/opened.ts";
@@ -32,6 +34,7 @@ export type AnswerOptions = {
   waitsForJobs?: boolean;
   askedFrom?: string;
   clock: Clock;
+  alert: App["alert"];
 };
 
 export async function answerInTerminal(opened: Opened, terminal: Terminal, options: AnswerOptions) {
@@ -72,12 +75,14 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
     shownThrough?.(entry);
   }
   const following = { conversation, terminal: steered.terminal, replay, shownThrough: sawThrough, beside };
+  const alertIfLong = timedRun({ conversation, terminal, clock: options.clock, alert: options.alert });
+  let ending: "finished" | "failed" | undefined;
 
   try {
-    let isLeftUnfinished = false;
+    let leftUnfinished: RunFailure | undefined;
     if (unfinished) {
       try {
-        isLeftUnfinished = (await finishEarlier(unfinished, following, interrupt)) !== undefined;
+        leftUnfinished = await finishEarlier(unfinished, following, interrupt);
       } catch (error) {
         returnUnsent(terminal, prompt, ran);
         throw error;
@@ -88,14 +93,26 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
       beforePrompt?.();
       await answer({ ...following, replay: unshown, ownPrompt: prompt, ran, waits }, interrupt);
     }
-    if (!isLeftUnfinished || prompt !== undefined) await steered.shown();
+    if (prompt !== undefined || !leftUnfinished) ending = "finished";
+    else if (leftUnfinished.reason !== "aborted") ending = "failed";
+    if (!leftUnfinished || prompt !== undefined) await steered.shown();
     return await conversation.figures();
+  } catch (error) {
+    if (!(error instanceof Interrupted || error instanceof Departed)) ending = await endingOfFailed(conversation);
+    throw error;
   } finally {
     await beside.allEnded();
     for (const late of beside.take()) await recordRan(conversation, late, lost);
     terminal.standBy(undefined);
-    if (waits && !isAway && !goneOf(opened)?.aborted) await conversation.stopJobs("end").catch(() => {});
+    const isHere = !isAway && !goneOf(opened)?.aborted;
+    if (waits && isHere) await conversation.stopJobs("end").catch(() => {});
+    if (!ran && ending && isHere) await alertIfLong(ending, prompt);
   }
+}
+
+async function endingOfFailed(conversation: Conversation) {
+  const failure = await conversation.runFailure().catch(() => undefined);
+  return failure?.reason === "aborted" ? undefined : ("failed" as const);
 }
 
 function returnUnsent(terminal: Terminal, prompt: string | undefined, ran: Ran | undefined) {
