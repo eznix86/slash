@@ -43,8 +43,8 @@ async function pickForTab(place: Place, pick: SessionPick): Promise<{ picked: Se
   if (pick.kind !== "current" && pick.kind !== "new") return { picked: pick };
   const tab = currentTab();
   if (!tab) return { picked: pick };
-  const { id, continues } = await takeForTab(place, tab, pick.kind);
-  return { picked: { kind: "tab", id, isNew: pick.kind === "new" }, continues };
+  const { id, continues, isNew = false } = await takeForTab(place, tab, pick.kind);
+  return { picked: { kind: "tab", id, isNew }, continues };
 }
 
 async function claimPicked(app: App, place: Place, pick: SessionPick, options: ClaimOptions) {

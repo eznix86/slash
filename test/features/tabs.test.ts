@@ -65,8 +65,8 @@ test("two tabs that start at the same moment never take the same session", async
 
 test("enter takes the session of a tab that waits at its shell, which then follows the rule of a new tab", async () => {
   const { left, right } = await twoTabs();
-  await left.run("s fix the login");
-  await right.run("s write docs");
+  expect((await left.run("s fix the login")).screen).not.toContain("new session");
+  expect((await right.run("s write docs")).screen).toContain("· new session");
   const list = right.start("s sessions");
   expect(await right.shows("esc close")).toMatch(/fix the login +just now · other tab/);
   right.type(`${DOWN}\r`);

@@ -78,7 +78,7 @@ export async function giveToTab(directory: string, tab: Tab, id: string) {
   await changeTabs(directory, tab, () => ({ id }));
 }
 
-type Taken = { id: string; continues?: string };
+type Taken = { id: string; continues?: string; isNew?: boolean };
 
 const isFree = (directory: string, id: string, others: Set<string>) =>
   !others.has(id) && !isSessionRunning(join(directory, id));
@@ -92,7 +92,10 @@ export async function takeForTab({ sessions }: Place, tab: Tab, wanted: "current
       const ids = sessionIds(sessions);
       if (wanted === "current" && shared.mine !== undefined && ids.includes(shared.mine)) return { id: shared.mine };
       if (free) return isFree(sessions, free.id, shared.others) ? free : undefined;
-      return { id: sessionIdAfter([...ids, ...shared.others].sort().at(-1)) };
+      return {
+        id: sessionIdAfter([...ids, ...shared.others].sort().at(-1)),
+        isNew: wanted === "new" || ids.length > 0,
+      };
     });
     if (taken) return taken;
   }
