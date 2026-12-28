@@ -96,4 +96,6 @@ With `notifications` on, you are told when a background task or a scheduled run 
 
 You are also told when a run that you watch in the terminal finishes or fails after more than 10 seconds. In a chat, each answer counts. The notification holds your message, not the answer. A run that you stop or send to the background is not told. A run without a terminal, a run of a `!` command and a compaction are not told.
 
-On macOS it is a system notification. On Linux it is sent with `notify-send`, and nothing is shown when that program is missing.
+On macOS it is a system notification from an app named Slash, with the logo of slash. slash makes this app in `~/.slash/notifier` at the first notification. macOS asks once whether Slash may send notifications. Allow it there, or later in System Settings, under Notifications, Slash. Until you allow it, macOS does not show the notifications of Slash. The first notification is also sent without the app, so you still get it. When the app cannot be made or opened, notifications are sent without it and without the logo. slash tries to make it again after a day.
+
+On Linux it is sent with `notify-send`, with the logo of slash. Nothing is shown when that program is missing, so there is no logo without `notify-send`.

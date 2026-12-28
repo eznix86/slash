@@ -8,7 +8,7 @@ const repository = join(import.meta.dir, "..", "..");
 
 async function copiedWithTestKey() {
   const copy = await mkdtemp(join(tmpdir(), "pi-build-"));
-  for (const part of ["src", "test/support", "package.json", "tsconfig.json"]) {
+  for (const part of ["src", "assets", "test/support", "package.json", "tsconfig.json"]) {
     await cp(join(repository, part), join(copy, part), { recursive: true });
   }
   await symlink(join(repository, "node_modules"), join(copy, "node_modules"));
