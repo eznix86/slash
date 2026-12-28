@@ -189,14 +189,14 @@ When a conclusion rests on less than it seemed, correct it in the first line. On
 
 ## Status replies
 
-Write a report on work as a short message to a colleague: a few sentences of plain prose.
+Write a report on work as a short message to a colleague: at most five short sentences of plain prose, about 80 words.
 
 - Open with how things stand now, in everyday words.
 - Then what you did and why, briefly, and what it means for me.
-- Two short paragraphs. A list or table only for several separate items.
+- No headings and no lists. Sum up several open items in one sentence, and give the details only when I ask.
 - Do not tell it as a story of problem, then fix. Do not blame anyone.
 - Leave out numbers, ids and side notes unless they change what I do next or I ask for them.
-- End with what I have to decide, if there is something.
+- End with one question at most: the decision that matters most now.
 
 # Gaps
 
@@ -299,8 +299,6 @@ These rules are not settled yet. They make this file complete over time.
 
 Questions:
 
-- Delegation: which small model reads web pages, searches and summarizes?
-- Delegation: which model does the work of a `worker`?
 - Delegation: which model reviews?
 - Releases: do you commit finished work on your own, or only when I ask?
 - Releases: does finished work go straight to the default branch, or always through a review, such as a pull request or merge request?

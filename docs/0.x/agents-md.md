@@ -20,7 +20,7 @@ The [install script](./installation#install-script) writes a `~/.slash/AGENTS.md
 - commit and push only when you ask
 - ask when a request is unclear, and in a background job ask only when a wrong choice is costly
 
-It also has rules for comments, tests, TypeScript, git, releases, servers, investigations and subagents. It ends with open questions, such as which small model reads web pages. The agent asks one when a task needs it, writes your answer into the file as a rule, and removes the question. After the last one the section is gone.
+It also has rules for comments, tests, TypeScript, git, releases, servers, investigations and subagents. It ends with open questions, such as whether finished work goes through a review. The agent asks one when a task needs it, writes your answer into the file as a rule, and removes the question. After the last one the section is gone.
 
 The file goes with every request, about 3,400 tokens, so edit it to fit you.
 
