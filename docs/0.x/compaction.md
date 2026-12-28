@@ -47,7 +47,7 @@ Compacted while idle · 291K → 24K · $0.31
 
 ## The summary model
 
-Your main model makes the summaries. To use another one, such as a cheaper one, set `summary-model` in [`/ setup`](./installation#first-start) or in [settings](./settings):
+Your main model makes the summaries. To use another one, such as a cheaper one, set `summary-model` in [`/ setup`](./installation#run-the-setup-again) or in [settings](./settings):
 
 ```bash
 / settings summary-model <model>

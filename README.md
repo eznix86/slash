@@ -47,6 +47,7 @@ Put `~/.local/bin` in your `PATH`, then add `alias /='noglob slash'` to `~/.zshr
 
 ```bash
 / providers                        # connect a model provider
+/ setup                            # choose your models, step by step
 / explain this project
 git diff | / review this change
 / -b run the slow test suite       # in the background

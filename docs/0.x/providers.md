@@ -18,6 +18,8 @@ API keys from environment variables are not used.
 
 Choose a connected provider again to sign in another way or to disconnect it.
 
+After you connect another provider, [`/ setup`](./installation#run-the-setup-again) helps you choose its models.
+
 | In a list | Effect                    |
 | --------- | ------------------------- |
 | type      | filter the list           |

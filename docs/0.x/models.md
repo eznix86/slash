@@ -10,6 +10,8 @@ description: Choose the default model, use another one for a single run, and set
 
 It lists the models of the connected [providers](./providers), each with the name of its provider. The id is shown only when two rows would look the same, and the filter finds it too. The choice applies to every folder. It asks for the thinking level after the model.
 
+To choose the main model and the ones for subagents and summaries in one go, run [`/ setup`](./installation#run-the-setup-again).
+
 Without a choice, the model is `anthropic/claude-opus-5-6`. When its provider is not connected but another one is, a run offers the model list. Without a terminal it stops and points to `/ models`.
 
 ## One run with another model

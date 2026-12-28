@@ -40,28 +40,28 @@ Put options before the prompt. They can also stand before the first words.
 
 A `first` word can have a prompt after it. An `alone` word counts only when it is the whole input, so `/ models are slow, why` is a prompt.
 
-| Word, or its short forms                   | Where | Effect                                          |
-| ------------------------------------------ | ----- | ----------------------------------------------- |
-| `new`, `n`                                 | first | start a new session. Without a prompt, chat     |
-| `chat`, `c`                                | first | chat, as `-i`                                   |
-| `global`, `g`                              | first | the global conversation. Without a prompt, chat |
-| `b`                                        | first | run in the background, as `-b`. Alone, `tasks`  |
-| `tasks`, `task`                            | alone | [background runs](./background-runs)            |
-| `cron`                                     | alone | [schedules](./schedules)                        |
-| `sessions`, `session`, `s`                 | alone | [choose a session](./sessions)                  |
-| `history`                                  | alone | print the whole conversation                    |
-| `todos`, `todo`, `t`                       | alone | the [todo list](./todos)                        |
-| `usage`, `insight`                         | alone | the [usage report](./usage)                     |
-| `undo`                                     | alone | [undo](./undo) the files of the last run        |
-| `models`, `model`, `m`                     | alone | [choose the default model](./models)            |
-| `memory`, `memories`                       | alone | the [memory](./memory)                          |
-| `machines`, `machine`                      | alone | the [machines](./machines) reached over SSH     |
-| `providers`, `provider`, `p`               | alone | [connect or disconnect a provider](./providers) |
-| `setup`                                    | alone | [the first-start guide again](./installation#first-start) |
-| `settings`, `setting`, `config`, `configs` | alone | the [settings](./settings)                      |
-| `compact`                                  | alone | [summarize](./compaction) a long conversation   |
-| `update`                                   | alone | [update slash](./installation#update) now       |
-| `help`, `h`                                | alone | show the help                                   |
+| Word, or its short forms                   | Where | Effect                                                                 |
+| ------------------------------------------ | ----- | ---------------------------------------------------------------------- |
+| `new`, `n`                                 | first | start a new session. Without a prompt, chat                            |
+| `chat`, `c`                                | first | chat, as `-i`                                                          |
+| `global`, `g`                              | first | the global conversation. Without a prompt, chat                        |
+| `b`                                        | first | run in the background, as `-b`. Alone, `tasks`                         |
+| `tasks`, `task`                            | alone | [background runs](./background-runs)                                   |
+| `cron`                                     | alone | [schedules](./schedules)                                               |
+| `sessions`, `session`, `s`                 | alone | [choose a session](./sessions)                                         |
+| `history`                                  | alone | print the whole conversation                                           |
+| `todos`, `todo`, `t`                       | alone | the [todo list](./todos)                                               |
+| `usage`, `insight`                         | alone | the [usage report](./usage)                                            |
+| `undo`                                     | alone | [undo](./undo) the files of the last run                               |
+| `models`, `model`, `m`                     | alone | [choose the default model](./models)                                   |
+| `memory`, `memories`                       | alone | the [memory](./memory)                                                 |
+| `machines`, `machine`                      | alone | the [machines](./machines) reached over SSH                            |
+| `providers`, `provider`, `p`               | alone | [connect or disconnect a provider](./providers)                        |
+| `setup`                                    | alone | [choose your models, step by step](./installation#run-the-setup-again) |
+| `settings`, `setting`, `config`, `configs` | alone | the [settings](./settings)                                             |
+| `compact`                                  | alone | [summarize](./compaction) a long conversation                          |
+| `update`                                   | alone | [update slash](./installation#update) now                              |
+| `help`, `h`                                | alone | show the help                                                          |
 
 First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `usage`, `todos`, `undo`, `memory`, `settings` and `compact`. Before another one, the text is a prompt. Case does not matter.
 
