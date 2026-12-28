@@ -67,7 +67,7 @@ A clean answer is a good sign, not a proof. An intruder with root can hide from 
 
 ## 4. Decide
 
-Stay in the same folder. The next `/` there goes on with the same conversation:
+Stay in the same tab and folder. The next `/` there goes on with the same conversation:
 
 ```bash
 / keep a copy of both files, then stop it

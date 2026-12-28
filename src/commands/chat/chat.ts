@@ -14,6 +14,8 @@ import { sayFailure } from "~/commands/say-failure.ts";
 import type { Draft } from "~/tasks/protocol.ts";
 import { converse, type Opening } from "~/commands/chat/converse.ts";
 import { keepRunningProgram } from "~/updates/programs.ts";
+import { currentTab } from "~/sessions/tab.ts";
+import { giveToTab } from "~/sessions/tab-sessions.ts";
 
 export async function chatCommand(app: App, action: Extract<Action, { kind: "chat" }>) {
   if (app.terminal.isInteractive && app.terminal.isPlain) {
@@ -27,7 +29,13 @@ export async function chatCommand(app: App, action: Extract<Action, { kind: "cha
     offersWaysOut: true,
     asksJudge: true,
   });
-  await openChat(app, { kind: "session", claim, options: action, shows: "conversation" }, action);
+  const once = action.session.kind === "named";
+  await openChat(app, { kind: "session", claim, options: action, shows: "conversation", once }, action);
+}
+
+async function keepInTab({ place, sessionId }: Stay["present"]) {
+  const tab = currentTab();
+  if (tab) await giveToTab(place.sessions, tab, sessionId);
 }
 
 type Return = { visit: Visit; folder: string };
@@ -60,6 +68,7 @@ export async function openChat(app: App, first: Visit, opening: Opening = {}) {
       stay = arrived;
       back = undefined;
       if (visit.kind === "session") visit.onArrival?.();
+      if (visit.kind !== "session" || !visit.once) await keepInTab(stay.present);
       const claim = claimOf(stay);
       if (claim !== held) {
         await held?.[Symbol.asyncDispose]();

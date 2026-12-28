@@ -32,7 +32,7 @@ export function useSessions() {
   async function listing(args = ["sessions"], env: Record<string, string> = {}) {
     const run = startInTerminal(project, args, env);
     await run.shows("Sessions\r\n");
-    await run.shows("esc cancel");
+    await run.shows("esc close");
     return run;
   }
 

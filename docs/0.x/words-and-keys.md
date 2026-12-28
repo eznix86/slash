@@ -14,7 +14,7 @@ A word goes after `/` in your shell, or after `/` in a chat: `/ todos` and `/tod
 | `chat`, `c`                                | first     | no        | chat, as `-i`                                                             |
 | `global`, `g`                              | first     | yes       | the conversation of no folder. In a chat, also leaves it                  |
 | `b`                                        | first     | yes       | run in the [background](./background-runs). Alone, list the tasks         |
-| `sessions`, `session`, `s`                 | alone `g` | yes       | [choose a session](./sessions)                                            |
+| `sessions`, `session`, `s`                 | alone `g` | yes       | [sessions and tasks](./sessions#the-list)                                 |
 | `history`                                  | alone `g` | yes       | print the whole conversation                                              |
 | `todos`, `todo`, `t`                       | alone `g` | yes       | the [todo list](./todos)                                                  |
 | `undo`                                     | alone `g` | yes       | [undo](./undo) the files of the last run                                  |
@@ -72,7 +72,7 @@ After the sandbox blocked something in a chat, ↓ on the empty line selects `bl
 | `x`, Backspace, Delete, twice | remove, in lists that can, while the filter is empty |
 | Esc                           | close                                                |
 
-Lists with more keys: [sessions](./sessions#the-list), [tasks](./background-runs#the-list-of-tasks), [todos](./todos#the-list), [memory](./memory#your-notes), [schedules](./schedules#list-and-remove), [undo](./undo), [settings](./settings), [sandbox](./sandbox#the-screen).
+Lists with more keys: [sessions and tasks](./sessions#the-list), [todos](./todos#the-list), [memory](./memory#your-notes), [schedules](./schedules#list-and-remove), [undo](./undo), [settings](./settings), [sandbox](./sandbox#the-screen).
 
 ## At a question
 

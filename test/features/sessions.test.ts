@@ -38,8 +38,8 @@ test("a chosen session is continued until a new one starts, and a gone one falls
   await twoSessions();
   const run = startInTerminal(project, ["s"]);
   await run.shows("Sessions\r\n");
-  expect(run.display()).toContain("› write docs      just now · 2 messages   current");
-  expect(run.display()).toContain("  fix the login   just now · 2 messages");
+  expect(run.display()).toContain("› write docs     just now · current");
+  expect(run.display()).toContain("  fix the login  just now");
   run.type("\x1b[B\r");
   expect(await run.child.exited).toBe(0);
 

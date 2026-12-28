@@ -98,7 +98,7 @@ test.describe("in a run", () => {
     expect((await run("more")).stderr).toContain('on "fix the login"');
     chat.type("/s\r");
     await chat.shows("› fix the login");
-    await chat.shows("esc cancel");
+    await chat.shows("esc close");
     chat.type("\x1b");
     await chat.shows(ASKS, 3);
     chat.type("\x1b");

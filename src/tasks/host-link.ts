@@ -69,7 +69,8 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
 
   const attached = connection.ask(request, (body) => {
     const update = readScreenUpdate(body);
-    if (update?.kind === "warning") warn(update.text);
+    if (update?.kind === "moved") depart(new Departed("Moved to another tab"));
+    else if (update?.kind === "warning") warn(update.text);
     else if (update?.kind === "intro") intro(update.text);
     else if (update?.kind === "delivered") delivered(update.text);
     else if (update?.kind === "preparing") {

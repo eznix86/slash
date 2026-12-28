@@ -18,8 +18,14 @@ export function flushInput(descriptor = 0) {
   system?.tcflush(descriptor, FLUSH_INPUT);
 }
 
-export function isJobOfAShell() {
-  if (isForeground() !== true) return false;
+export function sessionLeader() {
+  system ??= openSystem();
+  const leader = system?.getsid(0);
+  return leader !== undefined && leader > 0 ? leader : undefined;
+}
+
+export function isJobOfAShell(descriptor = 0) {
+  if (isForeground(descriptor) !== true) return false;
   const { getpgrp, getpgid, getsid } = system!;
   return getsid(process.ppid) === getsid(0) && getpgid(process.ppid) !== getpgrp();
 }

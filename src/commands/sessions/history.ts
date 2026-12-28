@@ -16,9 +16,9 @@ import { oneLine } from "~/console/rendering/one-line.ts";
 import { joinRows } from "~/console/rendering/rows.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { KEPT_ROWS } from "~/console/work/paged-screen.ts";
-import { currentSessionNow } from "~/sessions/current-session.ts";
 import { describePlace, type PlaceKind } from "~/sessions/place.ts";
-import { sessionIds } from "~/sessions/session-ids.ts";
+import { currentTab } from "~/sessions/tab.ts";
+import { sessionOfTab } from "~/sessions/tab-sessions.ts";
 import { counted } from "~/support/counted.ts";
 import { describeFailure } from "~/support/interrupt.ts";
 import { isAnswered } from "~/support/message-text.ts";
@@ -27,7 +27,7 @@ type Sizing = Pick<Narration, "sizeOf">;
 
 export async function historyCommand(app: App, { place: kind }: { place: PlaceKind }) {
   const place = await describePlace(kind, process.cwd(), app.home);
-  const id = currentSessionNow(place.sessions, sessionIds(place.sessions));
+  const id = sessionOfTab(place.sessions, currentTab());
   if (id === undefined) return app.terminal.note(noSessions(place));
   const { entries, skipped } = recordedEntries(join(place.sessions, id));
   const sizing: Sizing = { sizeOf: async (_from, to) => recordedSize(entries, to) };

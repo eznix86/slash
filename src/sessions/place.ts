@@ -7,7 +7,7 @@ const GLOBAL_DIRECTORY = "_global";
 
 export type PlaceKind = "folder" | "global";
 
-export const globalDirectory = (home: Home) => join(home.directory, GLOBAL_DIRECTORY);
+export const globalDirectory = (home: Pick<Home, "directory">) => join(home.directory, GLOBAL_DIRECTORY);
 
 export const isGlobalSession = (session: string) => basename(dirname(session)) === GLOBAL_DIRECTORY;
 

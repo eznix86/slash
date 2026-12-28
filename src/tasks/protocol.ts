@@ -7,16 +7,17 @@ import { type Call, isJobs, isSchedules, readCall } from "~/agent/conversation-c
 import type { ModelChoice } from "~/config/settings.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import type { PlaceKind } from "~/sessions/place.ts";
+import { isSessionId } from "~/sessions/session-ids.ts";
 import { isRecord, isOptionalText, isText } from "~/support/guards.ts";
 import { isStarter, type Starter } from "~/tasks/record.ts";
 import { connectMessages, type Connection, Refused, within } from "~/support/socket-messages.ts";
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
-const STILL_UNDERSTOOD_VERSIONS = [13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const STILL_UNDERSTOOD_VERSIONS = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 export const SERVED_TO_OLDER = {
-  versions: [13, 12],
+  versions: [14, 13, 12],
   serves: ({ kind }: Request) => ["ping", "partial", "stop", "output", "stopJob"].includes(kind),
 };
 
@@ -51,6 +52,7 @@ export type Request =
   | { kind: "ping" }
   | { kind: "partial" }
   | { kind: "stop" }
+  | { kind: "move" }
   | { kind: "output"; job: number }
   | { kind: "stopJob"; job: number }
   | { kind: "removeSchedule"; id: string }
@@ -77,6 +79,7 @@ export type Answers = {
   ping: { state?: "running" | "waiting"; asking?: boolean; jobs?: JobInfo[]; schedules?: ScheduleInfo[] };
   partial: { answer?: string };
   stop: Nothing;
+  move: { task?: number };
   output: { text: string };
   stopJob: Nothing;
   removeSchedule: Nothing;
@@ -100,7 +103,8 @@ export type ScreenUpdate =
   | { kind: "intro"; text: string }
   | { kind: "delivered"; text: string }
   | { kind: "preparing"; text: string }
-  | { kind: "warning"; text: string };
+  | { kind: "warning"; text: string }
+  | { kind: "moved" };
 
 const isThinking = (value: unknown): value is Thinking =>
   isRecord(value) &&
@@ -128,6 +132,8 @@ const ANSWERS = {
   partial: (value: unknown): value is Answers["partial"] =>
     isRecord(value) && (value.answer === undefined || isText(value.answer)),
   stop: isRecord,
+  move: (value: unknown): value is Answers["move"] =>
+    isRecord(value) && (value.task === undefined || typeof value.task === "number"),
   output: (value: unknown): value is Answers["output"] => isRecord(value) && isText(value.text),
   stopJob: isRecord,
   removeSchedule: isRecord,
@@ -139,7 +145,7 @@ type Read<Kind extends Request["kind"]> = (
   body: Record<string, unknown>,
 ) => Extract<Request, { kind: Kind }> | undefined;
 
-type Bare = "close" | "ping" | "partial" | "stop" | "attach" | "detach" | "abandon";
+type Bare = "close" | "ping" | "partial" | "stop" | "move" | "attach" | "detach" | "abandon";
 
 const bare =
   <Kind extends Bare>(kind: Kind) =>
@@ -160,6 +166,10 @@ const isPlace = (value: unknown): value is PlaceKind => value === "folder" || va
 function readPick(value: unknown): SessionPick | undefined {
   if (!isRecord(value)) return undefined;
   if (value.kind === "named") return isText(value.id) ? { kind: "named", id: value.id } : undefined;
+  if (value.kind === "tab") {
+    if (!isText(value.id) || !isSessionId(value.id) || typeof value.isNew !== "boolean") return undefined;
+    return { kind: "tab", id: value.id, isNew: value.isNew };
+  }
   if (value.kind !== "current" && value.kind !== "new" && value.kind !== "aside") return undefined;
   return { kind: value.kind };
 }
@@ -191,6 +201,7 @@ const REQUESTS = {
   ping: bare("ping"),
   partial: bare("partial"),
   stop: bare("stop"),
+  move: bare("move"),
   output: aboutJob("output"),
   stopJob: aboutJob("stopJob"),
   attach: bare("attach"),
@@ -220,6 +231,8 @@ export function readScreenUpdate(body: unknown): ScreenUpdate | undefined {
   if (!isRecord(body)) return undefined;
   const { kind, text, firstLine, warnings } = body;
   switch (kind) {
+    case "moved":
+      return { kind };
     case "warning":
     case "intro":
     case "delivered":
@@ -262,11 +275,9 @@ export async function isOfThisVersion(socket: string) {
   }
 }
 
-export async function askHost<Kind extends "ping" | "partial" | "stop" | "output" | "stopJob" | "removeSchedule">(
-  socket: string,
-  request: Request & { kind: Kind },
-  milliseconds = 1000,
-) {
+export async function askHost<
+  Kind extends "ping" | "partial" | "stop" | "move" | "output" | "stopJob" | "removeSchedule",
+>(socket: string, request: Request & { kind: Kind }, milliseconds = 1000) {
   async function askIn(version: number) {
     const connecting = connectMessages(socket, version);
     try {

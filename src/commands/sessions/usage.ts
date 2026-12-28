@@ -8,9 +8,9 @@ import type { Stay } from "~/commands/chat/stay.ts";
 import { noSessions } from "~/commands/sessions/session-list.ts";
 import { sayUnread } from "~/commands/sessions/unread-line.ts";
 import { createPalette } from "~/console/rendering/palette.ts";
-import { currentSessionNow } from "~/sessions/current-session.ts";
 import { describePlace, type PlaceKind } from "~/sessions/place.ts";
-import { sessionIds } from "~/sessions/session-ids.ts";
+import { currentTab } from "~/sessions/tab.ts";
+import { sessionOfTab } from "~/sessions/tab-sessions.ts";
 import { type CacheLife, cacheMisses } from "~/agent/usage/cache-misses.ts";
 import { contextParts } from "~/agent/usage/context-parts.ts";
 import { usagePage } from "~/commands/sessions/usage-page.ts";
@@ -21,7 +21,7 @@ const NO_ANSWER = "No answer yet in this session.";
 
 export async function usageCommand(app: App, { place: kind }: { place: PlaceKind }) {
   const place = await describePlace(kind, process.cwd(), app.home);
-  const id = currentSessionNow(place.sessions, sessionIds(place.sessions));
+  const id = sessionOfTab(place.sessions, currentTab());
   if (id === undefined) return app.terminal.note(noSessions(place));
   const isStyled = app.terminal.streamsAnswers;
   const page = await pageOf(app, join(place.sessions, id), isStyled ? process.env : { NO_COLOR: "1" });

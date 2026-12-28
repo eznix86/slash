@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { AGAIN, close, press, useSessions } from "~test/support/delete-sessions.ts";
 
 setDefaultTimeout(30_000);
-const FOOTER = "↑↓ select · type to filter · enter confirm · esc cancel · x delete";
+const FOOTER = "↑↓ select · type to filter · enter choose · x delete · esc close";
 const UP = "\x1b[A";
 const DOWN = "\x1b[B";
 const { directory, sessions, left, listing } = useSessions();
@@ -18,11 +18,11 @@ test.each([
   const run = await listing();
   expect(run.display()).toContain(FOOTER);
   await press(run, DOWN, first);
-  expect(run.display()).toContain(`› two     ${AGAIN}`);
+  expect(run.display()).toContain(`› two    ${AGAIN}`);
   expect(await left()).toHaveLength(3);
   await press(run, second);
   await run.shows("Deleted: two");
-  expect(run.display()).toContain("› one     just now · 2 messages");
+  expect(run.display()).toContain("› one    just now");
   expect(run.display()).toContain("Deleted: two\n\n" + FOOTER);
   expect(run.display()).not.toContain(AGAIN);
   expect(await left()).toEqual([one!, three!]);

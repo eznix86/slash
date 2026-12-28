@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { HELP, readAction } from "~/commands/command-line/command-line.ts";
-import { asked, background, hostsOver, openFirst, release, shown } from "~test/support/open-task.ts";
+import { asked, background, hostsOver, release, shown } from "~test/support/open-task.ts";
 import { createProject, finished } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
@@ -61,8 +61,6 @@ test("with chat by default, a ! behind a space is text for the model, as in a si
 test("a chat that comes back from a visit that failed keeps its model", async () => {
   await background(project, "held");
   await asked(project);
-  const other = await openFirst(project);
-  await other.shows("Thinking");
   const run = open(["-i"]);
   await run.shows("Ask anything");
   run.type("/settings model big\r");
@@ -70,9 +68,12 @@ test("a chat that comes back from a visit that failed keeps its model", async ()
   await run.shows("Ask anything", 2);
   run.type("/tasks\r");
   await shown(run, "esc back");
+  const record = join(project.home, "_tasks", "1.json");
+  const kept = await Bun.file(record).json();
+  await Bun.write(record, JSON.stringify({ ...kept, folder: "/nowhere/someone" }));
   run.type("\r");
-  await run.shows("Task 1 is open on another screen");
-  await shown(run, /Task 1 is open on another screen[\s\S]*Ask anything/);
+  await run.shows("The folder of task 1 is gone");
+  await shown(run, /The folder of task 1 is gone[\s\S]*Ask anything/);
   run.type("second\r");
   await run.shows("small has seen 1: second");
   await shown(run, /small has seen 1: second[\s\S]*Ask anything/);
@@ -84,9 +85,6 @@ test("a chat that comes back from a visit that failed keeps its model", async ()
   run.type("\x04");
   expect(await run.child.exited).toBe(0);
   await release(project);
-  await other.shows("Ask anything");
-  other.type("\x1b");
-  expect(await other.child.exited).toBe(0);
   await hostsOver(project);
 });
 

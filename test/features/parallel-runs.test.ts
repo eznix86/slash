@@ -158,7 +158,7 @@ test("a chat that cannot switch to a busy session stays in its own, which stays 
   await run.shows(ASKS);
   await working(["--session", older, "wait"]);
   run.type("/s\r");
-  await run.shows("esc cancel");
+  await run.shows("esc close");
   run.type("\x1b[B\r");
   await run.shows('on "older"');
   await run.shows(ASKS, 2);
@@ -184,7 +184,7 @@ test("/new and /sessions release the session that the chat leaves", async () => 
   const second = await idOf("second");
   expect((await project.run("report", ["--session", second, "no"])).stderr).toContain('on "second"');
   run.type("/s\r");
-  await run.shows("esc cancel");
+  await run.shows("esc close");
   run.type("\x1b[B\r");
   await run.shows(ASKS, 4);
   expect((await project.run("report", ["--session", second, "free now"])).exitCode).toBe(0);

@@ -23,7 +23,7 @@ A run starts with the folder and the model:
 / in ~/code/app · anthropic/claude-opus-5-6
 ```
 
-It goes on with the current [session](./sessions) of the folder, so the agent remembers what you said before. Each step shows as a row, and an edit shows the lines that changed:
+It goes on with the [session](./sessions) of this tab, so the agent remembers what you said before. Each step shows as a row, and an edit shows the lines that changed:
 
 ```text
 ● Edited src/cart.ts +2 -1

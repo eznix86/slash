@@ -1,9 +1,8 @@
 import type { App } from "~/app.ts";
-import { openChat } from "~/commands/chat/chat.ts";
+import { showList } from "~/commands/sessions/show-list.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
-import { chooseTask } from "~/commands/tasks/task-picker.ts";
+import { describePlace } from "~/sessions/place.ts";
 import { findTask, printTask } from "~/commands/tasks/task-reading.ts";
-import { visitFor } from "~/commands/tasks/task-visit.ts";
 import { stateName } from "~/commands/tasks/task-words.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
@@ -13,11 +12,7 @@ import { openTaskStore } from "~/tasks/store.ts";
 import { inWords, shownTitles } from "~/commands/tasks/title.ts";
 
 export async function tasksCommand(app: App) {
-  if (app.terminal.opensScreens) {
-    const chosen = await chooseTask(app);
-    if (chosen) await openChat(app, await visitFor(app, chosen));
-    return;
-  }
+  if (app.terminal.opensScreens) return showList(app, await describePlace("folder", process.cwd(), app.home), "task");
   const tasks = await listTasks(openTaskStore(app.home));
   if (tasks.length === 0) process.stdout.write("No tasks\n");
   const titles = shownTitles(tasks.map((task) => task.record));

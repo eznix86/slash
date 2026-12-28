@@ -10,12 +10,18 @@ import { mayHoldChanges } from "~/tasks/record.ts";
 import { isAsking, isUnderWay, jobsIn, schedulesIn, type Task, type TaskState } from "~/tasks/state.ts";
 import { type ShownTitle, shownTitles } from "~/commands/tasks/title.ts";
 
+type Status = Pick<TaskRow, "status" | "keeps">;
+
 export function taskRows(tasks: readonly Task[], now: number): TaskRow[] {
+  return taskGroups(tasks, now).flat();
+}
+
+export function taskGroups(tasks: readonly Task[], now: number, describe: (task: Task) => Status = described) {
   const titles = shownTitles(tasks.map((task) => task.record));
-  return tasks.flatMap((task, at) => {
+  return tasks.map((task, at): TaskRow[] => {
     const { id } = task.record;
     return [
-      rowOf(task, titles[at]!),
+      rowOf(task, titles[at]!, describe(task)),
       ...jobsIn(task.state).map((job) => jobRow(id, job)),
       ...schedulesIn(task.state).map((schedule) => scheduleRow(id, schedule, now)),
     ];
@@ -34,15 +40,19 @@ export function scheduleRow(task: number, { id, title, next }: ScheduleInfo, now
   return { target: { kind: "schedule", task, schedule: id }, title: clean(title), status, state: "under" };
 }
 
-function rowOf({ record, state }: Task, shown: ShownTitle): TaskRow {
+function described({ record, state }: Task): Status {
   const cost = "figures" in state ? formatCost(state.figures?.cost) : undefined;
   const by = record.startedBy ? " · agent" : "";
   const named = isAsking(state) ? "waits for you" : `${stateName(state)}${when(record.startedAt, state)}`;
   const status = `${named}${by} · ${underHome(record.folder)}`;
+  return { status: cost ? `${status} · ${cost}` : status };
+}
+
+function rowOf({ record, state }: Task, shown: ShownTitle, status: Status): TaskRow {
   return {
     target: { kind: "task", id: record.id },
     ...shown,
-    status: cost ? `${status} · ${cost}` : status,
+    ...status,
     state: stateOfRow(state),
     ...(!isUnderWay(state) && mayHoldChanges(record) && { losesChanges: true }),
   };

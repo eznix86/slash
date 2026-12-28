@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { claimAgent } from "~/commands/run/claim.ts";
-import { askSession } from "~/commands/sessions/session-list.ts";
+import { chooseFromList, destinationOf, type Picked } from "~/commands/sessions/one-list.ts";
+import { broughtTask } from "~/commands/tasks/bring-here.ts";
 import { followThinking, noteWhatCounts, showSettings } from "~/commands/settings/settings.ts";
 import type { Present, Stay, Visit } from "~/commands/chat/stay.ts";
 import { chooseSchedule } from "~/commands/schedules/schedule-picker.ts";
@@ -74,8 +75,10 @@ export function visitChosen({ app, stay, work }: Chat, chosen: Chosen) {
       listedBy(work, () => tasks),
       chosen,
     );
-    const isHere = stay.present.kind === "hosted" && task?.kind === "open" && task.record.id === stay.present.task;
-    return task && !isHere ? visitFor(app, task) : undefined;
+    const open = join(stay.present.place.sessions, stay.present.sessionId);
+    const isHosted = stay.present.kind === "hosted" && task?.kind === "open" && task.record.id === stay.present.task;
+    const isHere = isHosted || (task?.record.session === open && task.record.end !== undefined);
+    return task && !isHere ? visitFor(app, await broughtTask(app, task)) : undefined;
   });
 }
 
@@ -113,11 +116,18 @@ function startNew({ app, stay }: Chat) {
 
 async function chooseSession({ app, stay }: Chat) {
   const { place, options, sessionId } = stay.present;
-  const id = (await askSession(app, place, sessionId))?.id;
-  if (id === undefined) return undefined;
+  const chosen = await chooseFromList(app, { place, openId: sessionId, startsAt: "current" });
+  if (!chosen || isOpenHere(stay, chosen)) return undefined;
+  const destination = await destinationOf(app, place, chosen, sessionId);
+  if (destination.kind === "visit") return destination.visit;
+  const { id } = destination;
   if (id === sessionId) return saveCurrentSession(place.sessions, id);
   const visit = await switchedTo(app, place.kind, { ...options, session: { kind: "named", id } });
   return { ...visit, onArrival: () => saveCurrentSession(place.sessions, id) };
+}
+
+function isOpenHere({ present }: Stay, chosen: Picked) {
+  return present.kind === "hosted" && chosen.kind === "task" && chosen.choice.record.id === present.task;
 }
 
 function leaveFolder({ app, stay }: Chat) {

@@ -6,7 +6,12 @@ import type { Place } from "~/sessions/place.ts";
 import { sessionIdAfter, sessionIds } from "~/sessions/session-ids.ts";
 import { tryLockSession } from "~/sessions/session-lock.ts";
 
-export type SessionPick = { kind: "current" } | { kind: "new" } | { kind: "aside" } | { kind: "named"; id: string };
+export type SessionPick =
+  | { kind: "current" }
+  | { kind: "new" }
+  | { kind: "aside" }
+  | { kind: "named"; id: string }
+  | { kind: "tab"; id: string; isNew: boolean };
 
 export type SessionChoice =
   { kind: "held"; path: string; becomesCurrent: boolean; [Symbol.dispose](): void } | { kind: "busy"; path: string };
@@ -27,6 +32,11 @@ export async function chooseSession(place: Place, pick: SessionPick): Promise<Se
       const ids = sessionIds(place.sessions);
       await pinCurrentSession(place.sessions, ids);
       return newSession(place, ids, false);
+    }
+    case "tab": {
+      const path = join(place.sessions, pick.id);
+      const lock = tryLockSession(place.sessions, pick.id);
+      return lock ? held(path, lock, true) : { kind: "busy", path };
     }
     case "named":
       for (;;) {

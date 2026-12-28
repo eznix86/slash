@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { App } from "~/app.ts";
 import { readTaskCommand, stopTaskCommand, tasksCommand } from "~/commands/tasks/tasks.ts";
 import type { TaskSource } from "~/console/prompts/task-list.ts";
+import { describePlace } from "~/sessions/place.ts";
 import { serveMessages } from "~/support/socket-messages.ts";
 import { PROTOCOL_VERSION, readRequest, type Request } from "~/tasks/protocol.ts";
 import { openTaskStore, type OwnedTask } from "~/tasks/store.ts";
@@ -17,7 +18,8 @@ const owned: OwnedTask[] = [];
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "pi-read-"));
-  session = join(directory, "session");
+  const place = await describePlace("folder", process.cwd(), { directory } as App["home"]);
+  session = join(place.sessions, "session");
   await mkdir(session);
 });
 afterEach(async () => {
@@ -41,7 +43,7 @@ function fakeApp(extra: Record<string, unknown> = {}) {
     tool() {},
     ...extra,
   };
-  return { app: { home: { directory }, terminal } as unknown as App, shown };
+  return { app: { home: { directory }, terminal, clock: { now: () => 2 } } as unknown as App, shown };
 }
 
 function created(socket = "ab.sock") {

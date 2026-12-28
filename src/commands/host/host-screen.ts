@@ -21,6 +21,12 @@ export function createHostScreen(onLeave: (isExpected: boolean) => void) {
 
   return {
     release,
+    dismiss() {
+      if (!attached) return;
+      attached.isLeaving = true;
+      void attached.send({ kind: "moved" });
+      release();
+    },
     isTaken: () => attached !== undefined,
     isWatched: () => attached !== undefined && !attached.isLeaving,
     leaving() {

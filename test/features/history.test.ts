@@ -34,7 +34,7 @@ test("a chat opened in a folder with a session prints the whole conversation fir
   const run = chat();
   await run.shows(ASKS);
   expect(run.display()).toMatch(
-    /^\/ in \S+ · alpha\/small\n\n› first question\n\nsmall has seen 1: first question\n\n\n› second question\n\nsmall has seen 2: second question\n\n/,
+    /^continues "first question"\n\/ in \S+ · alpha\/small\n\n› first question\n\nsmall has seen 1: first question\n\n\n› second question\n\nsmall has seen 2: second question\n\n/,
   );
   expect(run.display()).toContain("small has seen 2: second question\n\n\n› Ask anything");
   expect(run.display()).not.toContain("Earlier");
@@ -68,7 +68,7 @@ test("the ctrl+o page has the conversation that is open, and each turn once", as
   }
   async function choose(key: string, printed: string) {
     run.type("/s\r");
-    await shown(run, /esc cancel[^\n]*$/);
+    await shown(run, /esc close[^\n]*$/);
     run.type(`${key}\r`);
     await shown(run, new RegExp(`› /s\\n(?![\\s\\S]*› /s)[\\s\\S]*${printed}[\\s\\S]*› ${ASKS}$`));
   }
@@ -95,7 +95,8 @@ test("a single run prints nothing of the conversation", async () => {
   await project.run("report", ["first question"]);
   const run = chat(["second"], "report");
   expect(await run.child.exited).toBe(0);
-  expect(run.display()).not.toContain("first question");
+  expect(run.display()).not.toContain("› first question");
+  expect(run.display()).not.toContain("seen 1");
 });
 
 test("the output of earlier turns is folded in the chat and whole on the ctrl+o page", async () => {
@@ -282,7 +283,7 @@ test("a long conversation is cut at a message of yours, says how much is before,
   await run.shows(ASKS);
   const screen = run.display();
   const [, earlier] =
-    screen.match(/^\/ in [\s\S]*?alpha\/small\n\n  Earlier: (\d+) messages · \/history\n\n› question /) ?? [];
+    screen.match(/\/ in [\s\S]*?alpha\/small\n\n  Earlier: (\d+) messages · \/history\n\n› question /) ?? [];
   const first = Number(screen.match(/› question (\d+)/)![1]);
   expect(Number(earlier)).toBe(2 + 2 * first);
   const lines = screen.split("\n").length;

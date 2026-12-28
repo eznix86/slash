@@ -11,10 +11,18 @@ export async function listSessions(place: Place) {
   return ids
     .flatMap((id) => {
       const path = join(place.sessions, id);
-      const summary = summarizeSession(path);
+      const summary = readableSummary(path);
       return summary ? [{ id, ...summary, name: sessionName(path), current: id === current }] : [];
     })
     .sort((one, other) => other.lastActivity - one.lastActivity || other.id.localeCompare(one.id));
+}
+
+function readableSummary(path: string) {
+  try {
+    return summarizeSession(path);
+  } catch {
+    return undefined;
+  }
 }
 
 export type ListedSession = Awaited<ReturnType<typeof listSessions>>[number];

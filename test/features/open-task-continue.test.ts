@@ -41,10 +41,8 @@ test("c continues an ended task, in the folder of the task", async () => {
   await Bun.write(join(project.folder, "AGENTS.md"), "marker-task");
   await background(project, "report");
   await ended(project);
-  const other = join(project.root, "other");
-  await mkdir(other);
-  const run = await listOf(project, "markers", other);
-  expect(run.display()).toContain("↑↓ select · enter read · c continue · x remove · esc close");
+  const run = await listOf(project, "markers");
+  expect(run.display()).toContain("↑↓ select · type to filter · enter read · c continue · x remove · esc close");
   run.type("c");
   await run.shows("Ask anything");
   expect(run.display()).toContain(`/ in ${project.folder} · alpha/small`);

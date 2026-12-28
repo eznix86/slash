@@ -18,6 +18,7 @@ const ENTER_WORDS = {
   open: "opens",
   read: "reads",
   type: "types in it · ctrl+] leaves",
+  choose: "chooses",
 } satisfies Record<RowKeys["entry"], string>;
 
 function keys(row: RowKeys | undefined) {
@@ -113,6 +114,7 @@ function listPage(app: App, work: Work, first: Task[]): Page {
       case "job":
       case "schedule":
       case "saved":
+      case "session":
         return openAtPrompt(chosen);
       default:
         return target satisfies never;

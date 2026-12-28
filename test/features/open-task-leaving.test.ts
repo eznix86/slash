@@ -107,13 +107,14 @@ test("Ctrl+C stops the run and says so, and again leaves", async () => {
   await hostsOver(project);
 });
 
-test("a second screen is refused while the first holds the task", async () => {
+test("a second screen takes the task from the first, which says that it moved", async () => {
   const { project, run } = await opened("held");
   const second = await openFirst(project);
-  expect(await second.child.exited).toBe(1);
-  expect(second.display()).toContain("✗ Task 1 is open on another screen");
-  run.type(CTRL_B);
   await exited(run);
+  expect(run.display()).toContain("Moved to another tab");
+  await second.shows("Thinking");
+  second.type(CTRL_B);
+  await exited(second);
   await goesOnToTheEnd(project);
 });
 

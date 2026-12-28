@@ -24,6 +24,9 @@ export function createCursor<Item>(items: () => readonly Item[], idOf: (item: It
 
   return {
     selected,
+    start(id: string | number) {
+      at = { id, index: 0 };
+    },
     keep: () => select(selected().index),
     keepIfNoneChosen() {
       if (at.id === undefined && items().length > 0) select(selected().index);

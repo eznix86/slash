@@ -46,6 +46,7 @@ export async function stopOrRemove(listed: Listed, target: RowTarget) {
     case "command":
       return here?.conversation.stopJobs("user", target.job);
     case "saved":
+    case "session":
       return;
     default:
       return target satisfies never;
@@ -85,6 +86,7 @@ export async function carryOut(
     case "saved":
     case "agent":
     case "command":
+    case "session":
       return undefined;
     case "task": {
       const task = await findTask(listed.store, target.id);

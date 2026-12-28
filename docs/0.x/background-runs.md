@@ -11,7 +11,7 @@ Send a long job to the background and keep your shell:
 / tasks
 ```
 
-slash tells you when it ends, and `/ tasks` shows what it answered. Your current session stays as it is.
+slash tells you when it ends, and `/ tasks` shows what it answered. Your tab keeps its session.
 
 ## Ways to start one
 
@@ -45,15 +45,7 @@ changed  src/auth.ts +3 -1 · test/login.test.ts +8 -2 · in ~/code/app
 
 ## The list of tasks
 
-`/ tasks` lists the tasks of all folders, running ones first.
-
-| Key                           | Effect                                            |
-| ----------------------------- | ------------------------------------------------- |
-| ↑ ↓                           | move                                              |
-| Enter                         | open a task that runs or waits, or print it       |
-| `c`                           | go on with an ended task, as a chat in its folder |
-| `x`, Backspace, Delete, twice | stop a running task, or remove an ended one       |
-| Esc                           | close                                             |
+`/ tasks` opens [the list of sessions and tasks](./sessions#the-list) at the first task. Enter, `c` and `x` work on a task as described there.
 
 Removing a task keeps its session, and deletes its copy. If the copy holds changes that did not reach your folder, the list says so before the second press. The newest 50 ended tasks are kept, and every task with such a copy.
 
@@ -88,7 +80,7 @@ Task 3 works in the background: fix the login test
 · / tasks to look
 ```
 
-A running command goes on. Your next prompt starts a new session. To get this one back, open the task and leave it with Esc at `›`.
+A running command goes on, and your tab keeps the session. While the task runs, your next `/` there asks whether to [open it here or start a new one](./sessions#move-a-conversation-between-tabs).
 
 ## When a run ends
 

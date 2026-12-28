@@ -36,6 +36,7 @@ export type Visit =
       draft?: Draft;
       onArrival?: () => void;
       leftFinished?: () => void;
+      once?: boolean;
     }
   | { kind: "task"; record: TaskRecord }
   | { kind: "back"; stay: Stay };

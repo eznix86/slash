@@ -85,7 +85,7 @@ test("a chat shows the rows, ctrl+c leaves the task running, and tasks marks it"
   expect(store(project()).isAlive(1)).toBe(true);
 
   const list = startInTerminal(project(), ["tasks"]);
-  await shown(list, /1 +wait in a chat +running.* · agent/);
+  await shown(list, /1 +wait in a chat +working.* · agent/);
   list.type("\x1b");
   await list.child.exited;
   await release(project());

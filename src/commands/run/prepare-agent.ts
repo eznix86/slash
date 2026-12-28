@@ -148,7 +148,8 @@ async function thinkingAtStart(app: App, model: ModelChoice, loading?: (chosen?:
 
 function firstLine(place: Place, model: ModelChoice, session: SessionPick, thinking: string | undefined) {
   const name = place.kind === "global" ? `${COMMAND_NAME} global` : COMMAND_NAME;
-  const added = session.kind === "new" || session.kind === "aside" ? " · new session" : "";
+  const isNew = session.kind === "new" || session.kind === "aside" || (session.kind === "tab" && session.isNew);
+  const added = isNew ? " · new session" : "";
   const level = thinking ? ` · ${thinking}` : "";
   return `${name} in ${underHome(place.cwd)} · ${modelKey(model)}${level}${added}`;
 }

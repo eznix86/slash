@@ -1,4 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { folderName } from "~/sessions/folder.ts";
 import { press } from "~test/support/delete-sessions.ts";
 import { useBackground } from "~test/support/background.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
@@ -18,15 +21,13 @@ test("the list shows running tasks first, refreshes, and enter prints the exchan
   await start("report", "write the changelog");
   await ended(2);
   const run = await list();
-  expect(run.display()).toMatch(
-    /› 1  fix the login test   +running \d+s · \S+\n  2  write the changelog  finished \d\d:\d\d/,
-  );
-  expect(run.display()).toContain("↑↓ select · enter open · x stop · esc close");
+  expect(run.display()).toMatch(/› 1  fix the login test   +working \d+s\n  2  write the changelog  done \d\d:\d\d/);
+  expect(run.display()).toContain("↑↓ select · type to filter · enter open · x stop · esc close");
   await press(run, DOWN);
   expect(run.display()).toContain("x remove · esc close");
   await release();
   await ended(1);
-  await run.shows("finished", 3);
+  await run.shows("done", 3);
   await press(run, "\r");
   expect(await run.child.exited).toBe(0);
   expect(run.display()).toContain("› write the changelog\n\nsmall has seen 1: write the changelog");
@@ -46,7 +47,8 @@ test("x twice stops a running task, and again removes its record but not the ses
   await press(run, "x", DOWN);
   expect(run.display()).not.toContain("press x again");
   await press(run, "x", "x");
-  await run.shows("No tasks");
+  await run.shows("enter choose");
+  expect(run.display()).toContain("› stop me");
   expect(store().list()).toEqual([]);
   expect(await Bun.file(`${session}/main.jsonl`).exists()).toBe(true);
   await press(run, "\x1b");
@@ -64,8 +66,10 @@ test("text from a record is cleaned before it is drawn", async () => {
 });
 
 test("an ended task shows what it cost", async () => {
+  const session = join(project().home, folderName(project().folder), "2000-01-01T00-00-00-000Z");
+  await mkdir(session, { recursive: true });
   using task = store().create({
-    session: project().folder,
+    session,
     folder: "/work",
     title: "paid",
     startedAt: 0,
@@ -73,7 +77,8 @@ test("an ended task shows what it cost", async () => {
   });
   task.end({ kind: "finished", at: 0, figures: { cost: 0.12 } });
   const run = await list();
-  expect(run.display()).toContain("/work · $0.12");
+  expect(run.display()).toContain("done");
+  expect(run.display()).toContain("$0.12");
   await press(run, "\x1b");
   await run.child.exited;
 });

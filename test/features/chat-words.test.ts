@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { cp, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { folderName } from "~/sessions/folder.ts";
-import { createProject, readUntil } from "~test/support/project.ts";
+import { tryLock } from "~/support/lock.ts";
+import { createProject } from "~test/support/project.ts";
 import { startInTerminal } from "~test/support/terminal.ts";
 
 const ASKS = "Ask anything";
@@ -98,20 +99,16 @@ test("/global switches to the global conversation and releases the folder", asyn
 });
 
 test("/global stays in the folder while another run holds the global conversation", async () => {
-  const holder = project.start("hang", ["g", "wait"]);
-  try {
-    await readUntil(holder.stderr, "model called");
-    const run = await chat();
-    await run.send("/global");
-    expect(run.display()).toContain("✗ Another run is already working in the global conversation");
-    run.type("still here\r");
-    await run.shows("small has seen 1: still here");
-    expect((await project.run("report", ["me too"])).stderr).toContain("Another run is already working");
-    await run.end();
-  } finally {
-    holder.kill("SIGKILL");
-    await holder.exited;
-  }
+  await project.run("report", ["g", "about monads"]);
+  using old = tryLock(join(project.home, "_global", "run.lock"));
+  expect(old).toBeDefined();
+  const run = await chat();
+  await run.send("/global");
+  expect(run.display()).toContain("✗ Another run is already working in the global conversation");
+  run.type("still here\r");
+  await run.shows("small has seen 1: still here");
+  expect((await project.run("report", ["me too"])).stderr).toContain("Another run is already working");
+  await run.end();
 });
 
 test("/models changes the default model, and the chat goes on with it", async () => {

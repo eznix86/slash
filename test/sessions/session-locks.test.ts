@@ -22,13 +22,13 @@ afterEach(async () => {
   await rm(sessions, { recursive: true, force: true });
 });
 
-async function choose(kind: Exclude<SessionPick["kind"], "named">) {
+async function choose(kind: Exclude<SessionPick["kind"], "named" | "tab">) {
   const choice = await chooseSession({ kind: "folder", cwd: "/work", sessions, lockFile: "" }, { kind });
   if (choice.kind === "busy") throw new Error(`Busy: ${choice.path}`);
   return choice;
 }
 
-async function started(kind: Exclude<SessionPick["kind"], "named">) {
+async function started(kind: Exclude<SessionPick["kind"], "named" | "tab">) {
   using choice = await choose(kind);
   await mkdir(choice.path, { recursive: true });
   return { id: basename(choice.path), becomesCurrent: choice.becomesCurrent };

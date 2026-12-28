@@ -77,6 +77,20 @@ export async function agentHost(options: AppOptions, socket: string) {
     else lookAfter();
   }
 
+  async function move() {
+    if (!life.isEnding() && run.task() === undefined) {
+      const { jobs, schedules } = await run.work();
+      if (run.isBusy() || jobs.length + schedules.length > 0) {
+        screen.leaving();
+        await sendAway({ kind: "background", draft: "" });
+      } else life.end("left");
+    }
+    screen.dismiss();
+    if (!life.isEnding()) return { task: run.task() };
+    await finished.promise;
+    return {};
+  }
+
   async function answer(request: Request, update: (body: unknown) => Promise<void>, peer: Peer) {
     if (life.isEnding() && REFUSED_WHILE_ENDING.includes(request.kind)) {
       const task = run.task();
@@ -113,12 +127,17 @@ export async function agentHost(options: AppOptions, socket: string) {
         }
       }
       case "ping":
-        if (run.task() === undefined) return {};
+        if (run.task() === undefined) {
+          if (run.isAsking()) return { state: "waiting", asking: true };
+          return run.isRunning() ? { state: "running" } : {};
+        }
         return {
           state: run.isBusy() && !run.isAsking() ? "running" : "waiting",
           asking: run.isAsking(),
           ...(await run.work()),
         };
+      case "move":
+        return move();
       case "output":
         return { text: await run.conversation().jobOutput(request.job) };
       case "stopJob":

@@ -3,6 +3,7 @@ import { type App, type AppOptions, openApp } from "~/app.ts";
 import { agentHost } from "~/commands/host/agent-host.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
 import { chatCommand } from "~/commands/chat/chat.ts";
+import { choiceWhenBusy } from "~/commands/chat/busy-choice.ts";
 import { compactCommand } from "~/commands/compaction/compact.ts";
 import { staysOpen } from "~/commands/chat/chat-by-default.ts";
 import type { Action } from "~/commands/command-line/action.ts";
@@ -153,11 +154,11 @@ function readsKeys(action: Exclude<Action, { kind: "version" | "misused" }>) {
 function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version" | "misused" }>): Promise<void> {
   switch (action.kind) {
     case "prompt":
-      return promptOrChat(app, action);
+      return unlessBusy(app, action, (next) => promptOrChat(app, next));
     case "shell":
-      return promptCommand(app, action);
+      return unlessBusy(app, action, (next) => promptCommand(app, next));
     case "chat":
-      return chatCommand(app, action);
+      return unlessBusy(app, action, (next) => chatCommand(app, next));
     case "models":
       return modelsCommand(app);
     case "compact":
@@ -201,6 +202,15 @@ function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version"
     case "stopTask":
       return stopTaskCommand(app, action);
   }
+}
+
+async function unlessBusy<Asked extends Extract<Action, { kind: "prompt" | "chat" | "shell" }>>(
+  app: App,
+  action: Asked,
+  run: (chosen: Asked) => Promise<void>,
+) {
+  const chosen = await choiceWhenBusy(app, action);
+  if (chosen) await run(chosen);
 }
 
 async function promptOrChat(app: App, action: Extract<Action, { kind: "prompt" }>) {

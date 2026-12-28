@@ -1,35 +1,74 @@
 ---
-description: Start, choose, name and delete sessions, and read the history of a conversation.
+description: Each terminal tab keeps its conversation. Start, choose and delete sessions, and read the history.
 ---
 
 # Sessions
 
-A session is one conversation. Each folder keeps its own, and a run goes on with the current one.
+A session is one conversation. Each terminal tab keeps its own for each folder, so `/` goes on where you left off.
 
 ```bash
-/ new fix the login    # start a new session
-/ sessions             # choose a session
-/ history              # read the conversation
+/ fix the login        # in this tab's session
+/ and add a test       # the same one
+/ new write the docs   # a new session for this tab
+/ sessions             # choose another
 ```
+
+A new tab takes the last session of the folder that no other tab has, or starts a new one. When it takes one up, the first line says which:
+
+```text
+continues "fix the login"
+```
+
+Your choice in one tab stays in that tab. Scripts, cron and pipes go on with the session that was used last.
 
 ## The list
 
-`/ sessions` lists the sessions of the folder, the newest activity first. Each row shows the name or the first message, the age and the number of messages.
+`/ sessions` lists sessions and [background tasks](./background-runs) together. `/ tasks` is the same list, and starts at the first task.
 
-| Key                           | Effect                            |
-| ----------------------------- | --------------------------------- |
-| type                          | filter                            |
-| Enter                         | choose the session                |
-| `x`, Backspace, Delete, twice | delete, while the filter is empty |
-| Esc                           | close                             |
+```text
+Sessions
 
-A session that is open in another tab, or still working, cannot be deleted, and only one run at a time works in it.
+  1  write the changelog    done 14:02
+›    fix the login          just now · current
+     write docs             working · other tab
+  Other folders
+     port the parser        waiting for you · ~/code/parser
+```
 
-To use a session for one run only, add `--session <id>`. In a script:
+Your folder comes first. `Other folders` shows only what works or waits for you. A row says `working`, `waiting for you`, `done`, or when it was last used. `current` marks the session of this tab, and `other tab` one that another open tab has.
+
+| Key                           | Effect                                                         |
+| ----------------------------- | -------------------------------------------------------------- |
+| ↑ ↓                           | move                                                           |
+| type                          | filter                                                         |
+| Enter                         | choose a session, open a running task or print an ended one    |
+| `c`                           | go on with an ended task, as a chat in its folder              |
+| `x`, Backspace, Delete, twice | delete a session, stop a running task, or remove an ended one |
+| Esc                           | close                                                          |
+
+`x` and `c` work while the filter is empty. A session with a chat or a run in it cannot be deleted.
+
+## Move a conversation between tabs
+
+Press Enter on a session with `other tab` to take it. A chat or a run in the other tab moves here without stopping, and that tab says `Moved to another tab`.
+
+If your own tab's session works somewhere else, for example after [Ctrl+B](./background-runs#send-a-run-to-the-background), `/` asks:
+
+```text
+"fix the login" is working in another tab
+
+› Open it here
+  Start a new session
+```
+
+Esc starts nothing.
+
+## In a script
 
 ```bash
-/ sessions                # id, title, last activity, messages, current
+/ sessions                 # id, title, last activity, messages, current
 / sessions delete <id>
+/ --session <id> <prompt>  # use a session for this run only
 ```
 
 The columns are separated by tabs.
