@@ -22,6 +22,7 @@
     },
   },
   "patchedDependencies": {
+    "@anthropic-ai/sandbox-runtime@0.0.84": "patches/@anthropic-ai%2Fsandbox-runtime@0.0.84.patch",
     "@earendil-works/pi-ai@1.11.0": "patches/@earendil-works%2Fpi-ai@1.11.0.patch",
   },
   "packages": {

@@ -1,0 +1,26 @@
+diff --git a/dist/sandbox/macos-sandbox-utils.js b/dist/sandbox/macos-sandbox-utils.js
+index 81c8d7818998f62cdccc832db6ce264eb11eda45..1717e17bdc115e2b22bc0bd4d7a8bf6da1f2aba3 100644
+--- a/dist/sandbox/macos-sandbox-utils.js
++++ b/dist/sandbox/macos-sandbox-utils.js
+@@ -1309,7 +1309,10 @@ resolveCommandText) {
+     const sandboxExtractRegex = /Sandbox:\s+(.+)$/;
+     // Stream and filter kernel logs for all sandbox violations
+     // We can't filter by specific logTag since it's dynamic per command
+-    const logProcess = spawn('log', [
++    const logProcess = spawn('/bin/sh', [
++        '-c',
++        'log "$@" </dev/null & cat >/dev/null; kill $!',
++        'log',
+         'stream',
+         '--predicate',
+         `(eventMessage ENDSWITH "${sessionSuffix}")`,
+@@ -1372,7 +1375,7 @@ resolveCommandText) {
+     });
+     return () => {
+         logForDebugging('[Sandbox Monitor] Stopping log monitor');
+-        logProcess.kill('SIGTERM');
++        logProcess.stdin?.end();
+     };
+ }
+ //# sourceMappingURL=macos-sandbox-utils.js.map
+\ No newline at end of file
