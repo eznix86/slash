@@ -65,23 +65,26 @@ The fixed rules read the command, not the scripts and programs that it runs. Whe
 
 ## The judge model
 
+slash recommends jev, a model made for this check. With jev, your command is also sent to TypeSafe, whose model it is, directly or through OpenRouter. You do not have to take it.
+
 At the first start, slash asks who checks commands. With a chat model of OpenRouter, it looks like this:
 
 ```text
 Who checks commands before they run?
-› jev 1.16               tested · the provider of your chat
+› jev 1.16               recommended · made for this
   Claude Haiku 5.5       tested · through OpenRouter
   GPT-6 Luna             through OpenRouter
   Gemini 3.5 Flash Lite  through OpenRouter
   Qwen3.8 Flash          through OpenRouter
   Mistral 5 Flash        through OpenRouter
   Claude Haiku 5.5       tested · through Anthropic
-  jev 1.16               tested · through TypeSafe, needs a key
   Always ask me          no model checks
   Another model…
 ```
 
 Press Enter to take the first row, or type to filter. `tested` marks the models that were measured as a judge: jev 1.16 and Claude Haiku 5.5. Esc takes the first row too, and never starts a login.
+
+When TypeSafe or OpenRouter is connected, jev is the first row, also when your chat runs on another provider. When neither is, the judge of your chat provider stays first, and jev is the next row, marked `recommended · needs a TypeSafe key`. With a local model and neither connected, `Always ask me` is first and jev is second. A saved choice is never changed.
 
 The list holds:
 

@@ -45,12 +45,23 @@ Compacted while idle · 291K → 24K · $0.31
 - It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.
 - A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the computer slept past the hour, nothing happens, because the cache is gone already.
 
+## The summary model
+
+Your main model makes the summaries. To use another one, such as a cheaper one, set `summary-model` in [`/ setup`](./installation#first-start) or in [settings](./settings):
+
+```bash
+/ settings summary-model <model>
+```
+
+The main model makes the summary instead, with one short warning, when the conversation does not fit in the summary model, when that model is not connected, or when its request fails. The price counts the model that ran, and both when both ran.
+
 ## Settings
 
-| Setting        | Meaning                                                | Default   |
-| -------------- | ------------------------------------------------------ | --------- |
-| `compact-at`   | tokens of context at which compaction starts           | `default` |
-| `compact-idle` | compaction while idle above this many tokens, or `off` | `150K`    |
+| Setting         | Meaning                                                | Default        |
+| --------------- | ------------------------------------------------------ | -------------- |
+| `summary-model` | the model that makes the summaries                     | `conversation` |
+| `compact-at`    | tokens of context at which compaction starts           | `default`      |
+| `compact-idle`  | compaction while idle above this many tokens, or `off` | `150K`         |
 
 An amount in `compact-at` that the instructions and tools nearly fill is not used, and a warning says so.
 

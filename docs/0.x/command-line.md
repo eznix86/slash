@@ -57,6 +57,7 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `memory`, `memories`                       | alone | the [memory](./memory)                          |
 | `machines`, `machine`                      | alone | the [machines](./machines) reached over SSH     |
 | `providers`, `provider`, `p`               | alone | [connect or disconnect a provider](./providers) |
+| `setup`                                    | alone | [the first-start guide again](./installation#first-start) |
 | `settings`, `setting`, `config`, `configs` | alone | the [settings](./settings)                      |
 | `compact`                                  | alone | [summarize](./compaction) a long conversation   |
 | `update`                                   | alone | [update slash](./installation#update) now       |

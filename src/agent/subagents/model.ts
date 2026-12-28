@@ -1,5 +1,6 @@
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
 import { findModel } from "~/agent/model-for-run.ts";
+import type { Kind } from "~/agent/subagents/kinds.ts";
 import { closeModels } from "~/agent/model-search.ts";
 import { COMMAND_NAME, spelled } from "~/config/name.ts";
 import { type ModelChoice, modelKey, type Settings } from "~/config/settings.ts";
@@ -43,23 +44,29 @@ export function requestedModels({ catalog, settings }: { catalog: Catalog; setti
   };
 }
 
-export type SubagentDefault = () => Promise<RequestedModel | undefined>;
+export type SubagentDefault = (kind: Kind) => Promise<RequestedModel | undefined>;
 
-export function subagentDefault({
-  settings,
-  requested,
-}: {
-  settings: Settings;
-  requested: ModelRequest;
-}): SubagentDefault {
-  return async () => {
-    const saved = await settings.savedModelOf("subagent-model");
+type Saved = { settings: Settings; requested: ModelRequest };
+
+export function subagentDefault({ settings, requested }: Saved): SubagentDefault {
+  return async (kind) => {
+    const saved = await settings.savedModelOf(`${kind}-model`);
     if (!saved) return undefined;
     try {
       return await requested(modelKey(saved));
     } catch (error) {
       const reason = messageOf(error);
-      throw new Error(`The subagent model of ${COMMAND_NAME} settings cannot be used: ${reason}`, { cause: error });
+      throw new Error(`The ${kind} model of ${COMMAND_NAME} settings cannot be used: ${reason}`, { cause: error });
     }
+  };
+}
+
+export type SummaryDefault = (main: ModelChoice) => Promise<RequestedModel | undefined>;
+
+export function summaryDefault({ settings, requested }: Saved): SummaryDefault {
+  return async (main) => {
+    const saved = await settings.savedModelOf("summary-model");
+    if (!saved || modelKey(saved) === modelKey(main)) return undefined;
+    return requested(modelKey(saved));
   };
 }

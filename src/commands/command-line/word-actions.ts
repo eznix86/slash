@@ -105,6 +105,7 @@ function wordAlone(word: AloneWord, place: PlaceKind): Action {
     case "machines":
     case "models":
     case "providers":
+    case "setup":
     case "update":
     case "settings":
     case "help":

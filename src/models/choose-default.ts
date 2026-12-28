@@ -8,18 +8,24 @@ export const NONE_CONNECTED = `No model is connected yet. Run ${spelled("provide
 
 export type ModelChooser = { catalog: Catalog; settings: Settings; terminal: Terminal; defaultModel: ModelChoice };
 
-export async function chooseDefaultModel(chooser: ModelChooser) {
+type Asked = { title?: string; isKept?: boolean };
+
+export async function chooseDefaultModel(chooser: ModelChooser, asked: Asked = {}) {
+  const { title = "Choose the default model", isKept = false } = asked;
   const { settings, terminal } = chooser;
   const models = await listModels(chooser);
   if (models.length === 0) {
     const reason = await noModels(chooser.catalog);
     return reason ? terminal.note(reason) : undefined;
   }
-  const chosen = await terminal.choose(
-    "Choose the default model",
-    models.map(({ key, label, current }) => ({ value: key, label, hint: key, tag: current ? "current" : undefined })),
-    models.find((model) => model.current)?.key,
-  );
+  const options = models.map(({ key, label, current }) => {
+    return { value: key, label, hint: key, tag: current ? "current" : undefined };
+  });
+  const current = models.find((model) => model.current)?.key;
+  const chosen =
+    isKept && current !== undefined
+      ? await terminal.chooseOrFirst(title, options, { keeps: current })
+      : await terminal.choose(title, options, current);
   const { choice } = models.find((model) => model.key === chosen)!;
   await settings.saveModel(choice);
   terminal.note(`Default model: ${chosen}`);

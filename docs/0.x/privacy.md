@@ -27,7 +27,7 @@ The agent also runs commands for you, and a command can send data. See [when sla
 
 ## The judge
 
-The [judge model](./questions#the-judge-model) helps decide if slash asks you first. `/ settings judge-model` chooses it. Without a choice, it is a small model of the provider of your chat.
+The [judge model](./questions#the-judge-model) helps decide if slash asks you first. `/ settings judge-model` chooses it. Without a choice, it is a small model of the provider of your chat. With jev, which slash recommends, each judged command is also sent to TypeSafe, directly or through OpenRouter.
 
 It gets:
 

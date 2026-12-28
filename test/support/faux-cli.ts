@@ -411,7 +411,8 @@ process.exitCode = await runCli({
   clock: patientForCard(hintingAfter(process.env.HINT_AFTER)),
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma, anthropicProvider(), ollamaProvider()],
-  judgeTable,
+  judgeTable: judgeTable.map((row) => ({ ...row, recommended: row.provider === process.env.RECOMMENDED_JUDGE })),
   offeredJudges,
+  mainTable: JSON.parse(process.env.MAIN_TABLE ?? "[]"),
   defaultModel: { provider: "alpha", modelId: "small" },
 });

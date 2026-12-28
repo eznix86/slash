@@ -1,5 +1,5 @@
-import type { Context } from "@earendil-works/chord/context";
-import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
+import { BACKGROUND_CONTEXT, type Context } from "@earendil-works/chord/context";
+import type { AssistantMessage, ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { Models } from "@earendil-works/pi-ai/models";
 import {
   createRegistry,
@@ -10,6 +10,7 @@ import {
   LiveDoc,
   ProviderDoc,
   section,
+  recordUsage,
 } from "@earendil-works/pi-durable";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { openNodeJsonlStorage } from "@earendil-works/pi-durable/storage/jsonl/node";
@@ -32,9 +33,10 @@ import { memoryTools } from "~/agent/memory-tool.ts";
 import { type ModelList, modelTools } from "~/agent/model-tool.ts";
 import { nameTools, type SessionName } from "~/agent/name-tool.ts";
 import { watchRequests } from "~/agent/model-requests.ts";
+import { summaryRequests } from "~/agent/summary-requests.ts";
 import { createAsking, type Guard } from "~/agent/questions/asking.ts";
 import { subagents } from "~/agent/subagents/extensions.ts";
-import type { ModelRequest, SubagentDefault } from "~/agent/subagents/model.ts";
+import type { ModelRequest, SubagentDefault, SummaryDefault } from "~/agent/subagents/model.ts";
 import { COMMAND_NAME, spelled } from "~/config/name.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { type TaskControls, taskTools } from "~/agent/tasks/tool.ts";
@@ -112,6 +114,7 @@ export type AgentOptions = {
   requestedModel?: ModelRequest;
   modelList?: ModelList;
   subagentModel?: SubagentDefault;
+  summaryModel?: SummaryDefault;
   scheduleRan?: (run: ScheduleRun) => void;
   clock: Clock;
   tasks?: TaskControls;
@@ -286,6 +289,12 @@ export async function openAgent(options: AgentOptions, context: Context) {
   }
   await readCompactAt();
 
+  async function spentOnFailed({ provider, model, usage }: AssistantMessage, sessionId: string | undefined) {
+    const key = `${provider}/${model}`;
+    await harness.commit((tx) => recordUsage(tx, root.id, "models", key, usage), BACKGROUND_CONTEXT);
+    if (sessionId === usersSession) await compactor.summarized(usage.cost.total);
+  }
+
   const harness: Harness = await Harness.open(
     await openNodeJsonlStorage(session, context),
     {
@@ -293,6 +302,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
         sessionId: () => usersSession,
         longCache: options.longCache ?? true,
         summarized: compactor.summarized,
+        complete: summaryRequests(models, { chosen: options.summaryModel, warn, spent: spentOnFailed }),
       }),
       registry,
       settings: {

@@ -31,6 +31,7 @@ The limit is per answer, in dollars. No new model request starts over it until y
 | [tasks the agent starts](./background-runs)       | each costs on its own                             |
 | [schedules](./schedules)                          | each scheduled run costs                          |
 | [compaction](./compaction)                        | the summary request does not use the prompt cache |
+| [the summary model](./compaction#the-summary-model) | a failed try and the main model both count       |
 | the one hour prompt cache of your conversations   | writing it costs more than the short one          |
 | a command that is not an obvious read             | the [judge model](./questions#the-judge-model)    |
 | [auto](./production#auto) on a production machine | the small model counts toward the limit           |
@@ -38,7 +39,7 @@ The limit is per answer, in dollars. No new model request starts over it until y
 ## Spend less
 
 - Use a smaller model for simple work: `/ --model haiku ...`.
-- Set `subagent-model` to a cheaper model.
+- Set `explore-model`, `worker-model` or `summary-model` to a cheaper model.
 - Lower the [thinking level](./models#thinking).
 - Start a `new` session for a new subject.
 - Look at the [usage report](./usage) to see what fills the context.

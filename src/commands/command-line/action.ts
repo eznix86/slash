@@ -9,6 +9,7 @@ export type Action =
   | { kind: "help" }
   | { kind: "version" }
   | { kind: "providers" }
+  | { kind: "setup" }
   | { kind: "models" }
   | { kind: "update" }
   | { kind: "compact"; place: PlaceKind }

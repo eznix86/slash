@@ -398,11 +398,31 @@ test.each([
     },
   });
   await settings.saveThinking(otherForSubagents, "high");
-  await settings.saveModelOf("subagent-model", otherForSubagents);
+  await settings.saveModelOf("explore-model", otherForSubagents);
 
   await ask();
 
   expect(used).toEqual(expected);
+});
+
+test.each([
+  ["explore", ["other", "model"]],
+  ["worker", ["model", "other"]],
+] as const)("only the %s kind uses its model when that alone is set", async (set, expected) => {
+  const used: string[] = [];
+  for (const kind of ["explore", "worker"] as const) {
+    const { ask, settings } = await agentPlaying({
+      parent: handingOver({ kind, task: "think" }),
+      child: (_request, _options, _state, ran) => {
+        used.push(ran.id);
+        return fauxAssistantMessage("done");
+      },
+    });
+    await settings.saveModelOf(`${set}-model`, otherForSubagents);
+    await ask();
+  }
+
+  expect(used).toEqual([...expected]);
 });
 
 test("a subagent on the subagent model of the settings compacts for the context of that model", async () => {
@@ -418,7 +438,7 @@ test("a subagent on the subagent model of the settings compacts for the context 
     return steps > 12 ? fauxAssistantMessage("read it all") : calling(["read", { path: "big.txt" }]);
   };
   const { ask, project, settings } = await agentPlaying(respond, { otherWindow: 32_768 });
-  await settings.saveModelOf("subagent-model", otherForSubagents);
+  await settings.saveModelOf("explore-model", otherForSubagents);
   await writeFile(join(project, "big.txt"), "word ".repeat(4000));
 
   expect((await ask()).answer).toBe("read it all");
@@ -430,7 +450,7 @@ test("a subagent model of the settings that is not connected is named with its s
     parent: handingOver({ task: "think" }),
     child: () => fauxAssistantMessage("done"),
   });
-  await settings.saveModelOf("subagent-model", { provider: "gone", modelId: "model" });
+  await settings.saveModelOf("explore-model", { provider: "gone", modelId: "model" });
 
-  expect((await ask()).answer).toContain("The subagent model of / settings cannot be used: Unknown model: gone/model");
+  expect((await ask()).answer).toContain("The explore model of / settings cannot be used: Unknown model: gone/model");
 });

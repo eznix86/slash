@@ -7,18 +7,19 @@ export type JudgingModel =
 
 export type JudgeChoice = JudgingModel | { kind: "unusable"; name: string } | { kind: "none" } | { kind: "ask" };
 
-export type ListedJudge = ModelChoice & { shortName: string; tested: boolean } & (
+export type ListedJudge = ModelChoice & { shortName: string; tested: boolean; recommended?: boolean } & (
     { kind: "classifier"; listedAs: string } | { kind: "chat" }
   );
 
 export type OfferedJudge = { provider: string; needs: "key" | "login" };
 
-const jev = { kind: "classifier", shortName: "jev 1.16", tested: true } as const;
+const jev = { kind: "classifier", shortName: "jev 1.16", tested: true, recommended: true } as const;
 const haiku = { kind: "chat", shortName: "Claude Haiku 5.5", tested: true } as const;
 const luna = { kind: "chat", shortName: "GPT-6 Luna", tested: false } as const;
 const flashLite = { kind: "chat", shortName: "Gemini 3.5 Flash Lite", tested: false } as const;
 
 export const JUDGE_TABLE: readonly ListedJudge[] = [
+  { provider: "typesafe", modelId: "jev-1.16.0", listedAs: "jev-latest", ...jev },
   { provider: "anthropic", modelId: "claude-haiku-5-5", ...haiku },
   { provider: "openai", modelId: "gpt-6-luna", ...luna },
   { provider: "openai", modelId: "gpt-5.4-nano", kind: "chat", shortName: "GPT-5.4 nano", tested: false },
@@ -38,7 +39,6 @@ export const JUDGE_TABLE: readonly ListedJudge[] = [
     shortName: "Mistral 5 Flash",
     tested: false,
   },
-  { provider: "typesafe", modelId: "jev-1.16.0", listedAs: "jev-latest", ...jev },
 ];
 
 export const OFFERED_JUDGES: readonly OfferedJudge[] = [

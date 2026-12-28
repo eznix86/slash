@@ -1,11 +1,21 @@
 import { modelForRun } from "~/agent/model-for-run.ts";
 import type { App } from "~/app.ts";
 import { TRY_NEXT } from "~/auth/connect.ts";
-import { askJudge } from "~/auth/choose-judge.ts";
+import { runGuide } from "~/auth/guide.ts";
+import { isForeground } from "~/support/foreground.ts";
 
 export async function startedFirst(app: App) {
-  if (!app.terminal.opensScreens || (await app.catalog.connectedIds()).size > 0) return false;
-  await askJudge(app, await modelForRun(app, undefined));
-  app.terminal.note(TRY_NEXT);
+  const { catalog, settings, terminal } = app;
+  if (!terminal.opensScreens) return false;
+  const isUnconnected = (await catalog.connectedIds()).size === 0;
+  if (!isUnconnected && (await settings.setupState()) !== "started") return false;
+  if (isForeground() !== false) {
+    await runGuide(app, "first");
+    terminal.note(TRY_NEXT);
+    return true;
+  }
+  if (!isUnconnected) return false;
+  await modelForRun(app, undefined);
+  terminal.note(TRY_NEXT);
   return true;
 }

@@ -5,6 +5,7 @@ import type { Home } from "~/config/home.ts";
 import { type ModelChoice, openSettings } from "~/config/settings.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { JUDGE_TABLE, type ListedJudge, OFFERED_JUDGES, type OfferedJudge } from "~/models/judge-models.ts";
+import { MAIN_TABLE } from "~/models/main-models.ts";
 import type { Alert, Notifier } from "~/support/alert.ts";
 import type { Clock } from "~/support/clock.ts";
 import { messageOf } from "~/support/message-of.ts";
@@ -16,6 +17,7 @@ export type AppOptions = {
   providers: readonly Provider[];
   defaultModel: ModelChoice;
   judgeTable?: readonly ListedJudge[];
+  mainTable?: readonly ModelChoice[];
   offeredJudges?: readonly OfferedJudge[];
   terminal: Terminal;
   clock: Clock;
@@ -25,12 +27,13 @@ export type AppOptions = {
 
 export function openApp(options: AppOptions) {
   const { home, providers, defaultModel, terminal, clock, notifier, release } = options;
-  const { judgeTable = JUDGE_TABLE, offeredJudges = OFFERED_JUDGES } = options;
+  const { judgeTable = JUDGE_TABLE, offeredJudges = OFFERED_JUDGES, mainTable = MAIN_TABLE } = options;
   const settings = openSettings(home.settingsFile, home.settingsLockFile);
   return {
     home,
     defaultModel,
     judgeTable,
+    mainTable,
     offeredJudges,
     terminal,
     clock,

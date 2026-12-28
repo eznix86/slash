@@ -35,14 +35,17 @@ const judgeTable: ListedJudge[] = [
   { ...chat("remote", "tiny"), shortName: "Tiny" },
 ];
 
-async function rows(connected: string[], from: string) {
+const recommending = (...ids: string[]): ListedJudge[] =>
+  judgeTable.map((row) => (ids.includes(row.provider) ? { ...row, recommended: true } : row));
+
+async function rows(connected: string[], from: string, table = judgeTable) {
   const credentials = new InMemoryCredentialStore();
   for (const id of connected) await credentials.modify(id, async () => ({ type: "api_key", key: "made-up" }));
   const offeredJudges = [
     { provider: "absent", needs: "key" },
     { provider: "remote", needs: "login" },
   ] as const;
-  const source = { catalog: openCatalog(providers, credentials), judgeTable, offeredJudges };
+  const source = { catalog: openCatalog(providers, credentials), judgeTable: table, offeredJudges };
   const found = await judgeRows(source, from);
   return found.map(({ label, hint }) => (hint ? `${label}: ${hint}` : label));
 }
@@ -73,5 +76,33 @@ test("without a judge of the chat provider, to always ask is the first row", asy
     "Absent judge: tested · through Absent, needs a key",
     "Tiny: through Remote, needs a login",
     "Another model…",
+  ]);
+});
+
+test("a recommended judge that can be used is first, once, the first listed one winning", async () => {
+  const table = recommending("sorter", "own");
+  const found = await rows(["own", "sorter"], "own", table);
+  expect(found[0]).toBe("Own judge: recommended · made for this");
+  expect(found.join()).not.toContain("Sorter judge");
+
+  const [first] = await rows(["unlisted", "sorter"], "unlisted", table);
+  expect(first).toBe("Sorter judge: recommended · made for this · through Sorter");
+});
+
+test("a recommended judge to connect comes directly below the judge of the chat's provider", async () => {
+  expect((await rows(["own"], "own", recommending("absent"))).slice(0, 3)).toEqual([
+    "Own judge: tested · the provider of your chat",
+    "Absent judge: recommended · needs a Absent key",
+    "Quick: through Own",
+  ]);
+});
+
+test("with a local chat, a recommended judge is first when connected, and second when it needs a key", async () => {
+  const table = recommending("absent");
+  const [first] = await rows(["local", "absent"], "local", table);
+  expect(first).toBe("Absent judge: recommended · made for this · through Absent");
+  expect((await rows(["local"], "local", table)).slice(0, 2)).toEqual([
+    "Always ask me: no model checks",
+    "Absent judge: recommended · needs a Absent key",
   ]);
 });

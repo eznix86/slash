@@ -32,10 +32,14 @@ import { thinkingFor } from "~/models/thinking.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 import { messageOf } from "~/support/message-of.ts";
 
-const UNSET = {
-  "subagent-model": { value: "", label: "The model of the conversation" },
-  model: { value: "", label: "" },
-} satisfies Record<ModelName, { value: string; label: string }>;
+const SAME = { value: "", label: "The model of the conversation" };
+
+const MODEL_TITLES = {
+  model: "Choose the default model",
+  "explore-model": "Choose the model for explore",
+  "worker-model": "Choose the model for worker",
+  "summary-model": "Choose the model for summaries",
+} satisfies Record<ModelName, string>;
 
 const REMOVE_TITLE = "Always allowed in every project. Enter removes one";
 
@@ -214,9 +218,9 @@ async function chooseModel(app: App, name: ModelName, chatModel: ModelChoice | u
   }
   const models = await listModels(app);
   const saved = await app.settings.savedModelOf(name);
-  const current = saved ? modelKey(saved) : UNSET[name].value;
-  const options = [UNSET[name], ...models.map(({ key, label }) => ({ value: key, label, hint: key }))];
-  const chosen = await app.terminal.choose("Choose the model for subagents", options, current);
+  const current = saved ? modelKey(saved) : SAME.value;
+  const options = [SAME, ...models.map(({ key, label }) => ({ value: key, label, hint: key }))];
+  const chosen = await app.terminal.choose(MODEL_TITLES[name], options, current);
   await app.settings.saveModelOf(name, models.find(({ key }) => key === chosen)?.choice ?? null);
 }
 

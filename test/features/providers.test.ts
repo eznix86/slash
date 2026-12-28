@@ -159,19 +159,27 @@ test("a connected provider can be disconnected", async () => {
   expect(await project.read("auth.json")).toEqual({});
 }, 30_000);
 
+async function passes(run: ReturnType<typeof startInTerminal>) {
+  for (const step of [3, 4, 5]) {
+    await run.shows(`${step} of 5`);
+    run.type("\r");
+  }
+}
+
 test("on a terminal, a run for a provider that is not connected goes to its sign-in", async () => {
   project = await createProject({ connected: [] });
+  await project.save({ asksBeforeRisky: false });
   const run = startInTerminal(project, ["hello"]);
-  await run.shows("No model is connected yet. Choose a provider.");
-  await run.shows("Choose a provider", 2);
-  expect(run.display()).toMatch(/▀{11}\n\nNo model is connected yet/);
+  await run.shows("1 of 5  Connect a provider");
+  expect(run.display()).toMatch(/▀{11}\n\n1 of 5  Connect a provider/);
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("Choose the default model");
+  await run.shows("2 of 5  Your main model");
   run.type("\r");
+  await passes(run);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("small has seen 1: hello");
   const next = startInTerminal(project, ["again"]);
@@ -181,15 +189,17 @@ test("on a terminal, a run for a provider that is not connected goes to its sign
 
 test("on a terminal with nothing connected, / alone leads to a provider and a model", async () => {
   project = await createProject({ connected: [] });
+  await project.save({ asksBeforeRisky: false });
   const run = startInTerminal(project, []);
-  await run.shows("Choose a provider", 2);
+  await run.shows("1 of 5  Connect a provider");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("Choose the default model");
+  await run.shows("2 of 5  Your main model");
   run.type("\r");
+  await passes(run);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("Try: / what does this folder do?");
   expect(run.screen()).not.toContain("Words. A first word");
@@ -197,18 +207,20 @@ test("on a terminal with nothing connected, / alone leads to a provider and a mo
 
 test("with nothing connected, --model says so, and on a terminal connects before it reads the name", async () => {
   project = await createProject({ connected: [] });
+  await project.save({ asksBeforeRisky: false });
   const piped = await project.run("report", ["--model", "big", "hello"]);
   expect(piped.stderr).toEndWith("/: No model is connected yet. Run / providers to connect one.\n");
 
   const run = startInTerminal(project, ["--model", "big", "hello"]);
-  await run.shows("Choose a provider", 2);
+  await run.shows("1 of 5  Connect a provider");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("Choose the default model");
+  await run.shows("2 of 5  Your main model");
   run.type("\r");
+  await passes(run);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("big has seen 1: hello");
 }, 30_000);

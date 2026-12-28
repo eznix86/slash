@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\nsubagent-model\tconversation\nask-first\ton\njudge-model\tautomatic\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -57,14 +57,14 @@ test("a script sets each setting by name and value", async () => {
   const set = async (name: string, value: string) => (await project.run("report", ["settings", name, value])).stderr;
   expect(await set("chat", "on")).toBe("chat: on\n");
   expect(await set("model", "big")).toBe("model: alpha/big\n");
-  expect(await set("subagent-model", "alpha/shared")).toBe("subagent-model: alpha/shared\n");
+  expect(await set("worker-model", "alpha/shared")).toBe("worker-model: alpha/shared\n");
   expect(await saved()).toEqual({
     chatByDefault: true,
     model: { provider: "alpha", modelId: "big" },
-    subagentModel: { provider: "alpha", modelId: "shared" },
+    workerModel: { provider: "alpha", modelId: "shared" },
   });
-  await set("subagent-model", "conversation");
-  expect((await saved()).subagentModel).toBeNull();
+  await set("worker-model", "conversation");
+  expect((await saved()).workerModel).toBeNull();
 });
 
 test("the old name risky-actions sets ask-first, and the judge model can be chosen and unset", async () => {
@@ -94,11 +94,11 @@ test("the screen lists what is always allowed, and enter removes it", async () =
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, subagent-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, subagent-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, sandbox, cost-limit, compact-at, compact-idle, updates.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -107,6 +107,13 @@ test.each([
   const { stderr, exitCode } = await project.run("report", ["settings", ...args]);
   expect(stderr).toBe(`/: ${reason}\n`);
   expect(exitCode).toBe(1);
+  expect(await project.saved()).toEqual({});
+});
+
+test("subagent-model says what replaces it, and saves nothing", async () => {
+  const { stderr, exitCode } = await project.run("report", ["settings", "subagent-model", "alpha/big"]);
+  expect(stderr).toBe("explore-model and worker-model replace subagent-model\n");
+  expect(exitCode).toBe(0);
   expect(await project.saved()).toEqual({});
 });
 
@@ -120,7 +127,9 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "    / <prompt> stays open as a chat. --once runs once",
       "  Default model          alpha/small",
       "  Thinking               off",
-      "  Subagent model         conversation",
+      "  Explore model          conversation",
+      "  Worker model           conversation",
+      "  Summary model          conversation",
       "  Ask first              on",
       "  Judge model            automatic",
       "  Sandbox                off",
@@ -133,7 +142,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
   );
   run.type(" ");
   await run.shows("› Chat by default        on");
-  run.type(DOWN + DOWN + DOWN + DOWN);
+  run.type(DOWN.repeat(6));
   run.type("\r");
   await run.shows("› Ask first              off");
   run.type("\x1b");
@@ -155,15 +164,15 @@ test("enter on the models opens their lists, and on the thinking the levels of t
   run.type("\x1b");
   await run.shows("› Thinking");
   run.type(DOWN + "\r");
-  await run.shows("Choose the model for subagents");
+  await run.shows("Choose the model for explore");
   run.type(DOWN + "\r");
-  await run.shows("› Subagent model         alpha/small");
+  await run.shows("› Explore model          alpha/small");
   run.type("\x1b");
   expect(await run.child.exited).toBe(0);
   expect(await saved()).toEqual({
     model: { provider: "alpha", modelId: "big" },
     thinking: { "alpha/big": "minimal" },
-    subagentModel: { provider: "alpha", modelId: "small" },
+    exploreModel: { provider: "alpha", modelId: "small" },
   });
 });
 
@@ -176,7 +185,7 @@ test("in a chat, /settings says what counts at once, and the chat goes on", asyn
   await run.shows("Choose the default model");
   run.type(DOWN + "\r");
   await run.shows("› Default model          alpha/big");
-  run.type(DOWN + DOWN + DOWN + " ");
+  run.type(DOWN.repeat(5) + " ");
   await run.shows("› Ask first              off");
   run.type("\x1b");
   await run.shows("Counts now: Ask first · From the next run: Default model");

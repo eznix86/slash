@@ -16,6 +16,7 @@ import { settingsCommand } from "~/commands/settings/settings.ts";
 import { readPipedText } from "~/commands/command-line/piped-text.ts";
 import { promptCommand } from "~/commands/run/prompt.ts";
 import { providersCommand } from "~/commands/providers.ts";
+import { setupCommand } from "~/commands/setup.ts";
 import { historyCommand } from "~/commands/sessions/history.ts";
 import { cronCommand, removeScheduleCommand } from "~/commands/schedules/cron.ts";
 import { deleteSessionCommand, sessionsCommand } from "~/commands/sessions/sessions.ts";
@@ -41,6 +42,7 @@ export type CliOptions = {
   providers: readonly Provider[];
   defaultModel: ModelChoice;
   judgeTable?: AppOptions["judgeTable"];
+  mainTable?: AppOptions["mainTable"];
   offeredJudges?: AppOptions["offeredJudges"];
   clock?: Clock;
   notifier?: Notifier;
@@ -49,7 +51,7 @@ export type CliOptions = {
 
 export async function runCli(options: CliOptions): Promise<number> {
   const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
-  const { judgeTable, offeredJudges } = options;
+  const { judgeTable, offeredJudges, mainTable } = options;
   const terminal = createTerminal();
   try {
     const [flag, socket] = argv;
@@ -73,7 +75,7 @@ export async function runCli(options: CliOptions): Promise<number> {
     }
     const home = await openHome();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
-    const judging = { judgeTable, offeredJudges };
+    const judging = { judgeTable, offeredJudges, mainTable };
     const app = () => openApp({ home, providers, defaultModel, ...judging, terminal, clock, notifier, release });
     if (action.kind === "help") {
       if (argv.length === 0 && (await startedFirst(app()))) return 0;
@@ -126,6 +128,8 @@ function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version"
       return deleteSessionCommand(app, action);
     case "providers":
       return providersCommand(app);
+    case "setup":
+      return setupCommand(app);
     case "update":
       return updateCommand(app);
     case "background":

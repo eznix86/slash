@@ -97,7 +97,7 @@ async function agentWith() {
       ...fauxAgentOptions(directory, models),
       model: { provider: "anthropic", modelId: "claude-haiku-4-5" },
       requestedModel: requestedModels({ catalog, settings }),
-      modelList: { catalog, subagentModel: () => settings.savedModelOf("subagent-model") },
+      modelList: { catalog, subagentModel: (kind) => settings.savedModelOf(`${kind}-model`) },
     },
     context,
   );
@@ -186,14 +186,15 @@ test("a long result is cut at 25 lines and says how many are left", async () => 
 
 test("without a search there are counts, the current model and the default for subagents, and no list", async () => {
   const { looking, settings } = await agentWith();
-  await settings.saveModelOf("subagent-model", { provider: "openrouter", modelId: "mystery/haikuish" });
+  await settings.saveModelOf("worker-model", { provider: "openrouter", modelId: "mystery/haikuish" });
 
   expect(linesOf(await looking({}))).toEqual([
     "openrouter: 33 models",
     "anthropic: 2 models",
     "ollama: 1 model",
     "Current model: anthropic/claude-haiku-4-5",
-    "Subagents use by default: openrouter/mystery/haikuish",
+    "explore subagents use by default: the model of this conversation",
+    "worker subagents use by default: openrouter/mystery/haikuish",
     "Give search words to list models.",
   ]);
 });

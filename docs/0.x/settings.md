@@ -8,7 +8,7 @@ description: Turn features on or off and set the model, cost limit, compaction a
 / settings
 ```
 
-There is one set of settings for every folder and the global conversation.
+There is one set of settings for every folder and the global conversation. [`/ setup`](./installation#first-start) asks the main choices again, one at a time.
 
 | Key          | Effect                                  |
 | ------------ | --------------------------------------- |
@@ -16,20 +16,22 @@ There is one set of settings for every folder and the global conversation.
 | Enter, Space | turn a switch on or off, or open a list |
 | Esc          | close                                   |
 
-| Name             | What it sets                                                            | Without a choice |
-| ---------------- | ----------------------------------------------------------------------- | ---------------- |
-| `chat`           | a `/ <prompt>` answers and then stays open as a chat                    | off              |
-| `model`          | the default model, as in `/ models`                                     | the built-in one |
-| `thinking`       | the thinking level of the default model                                 | the model's own  |
-| `notifications`  | a system notification about background work and long runs               | on               |
-| `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
-| `ask-first`      | [ask first](./questions) before a step that is hard to take back        | on               |
-| `judge-model`    | the model that [judges commands](./questions#the-judge-model)           | `automatic`      |
-| `sandbox`        | experimental: run commands in a [sandbox](#sandbox)                     | `off`            |
-| `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
-| `compact-at`     | the tokens of context at which [compaction](./compaction) starts        | `default`        |
-| `compact-idle`   | compaction while idle above this many tokens                            | `150K`           |
-| `updates`        | how slash [updates itself](./installation#update)                       | `automatic`      |
+| Name            | What it sets                                                                 | Without a choice |
+| --------------- | ---------------------------------------------------------------------------- | ---------------- |
+| `chat`          | a `/ <prompt>` answers and then stays open as a chat                         | off              |
+| `model`         | the default model, as in `/ models`                                          | the built-in one |
+| `thinking`      | the thinking level of the default model                                      | the model's own  |
+| `notifications` | a system notification about background work and long runs                    | on               |
+| `explore-model` | the model of [explore subagents](./subagents#which-model)                    | `conversation`   |
+| `worker-model`  | the model of [worker subagents](./subagents#which-model)                     | `conversation`   |
+| `summary-model` | the model that [shortens long conversations](./compaction#the-summary-model) | `conversation`   |
+| `ask-first`     | [ask first](./questions) before a step that is hard to take back             | on               |
+| `judge-model`   | the model that [judges commands](./questions#the-judge-model)                | `automatic`      |
+| `sandbox`       | experimental: run commands in a [sandbox](#sandbox)                          | `off`            |
+| `cost-limit`    | cost limit per answer in dollars. A model without prices never has one       | off              |
+| `compact-at`    | the tokens of context at which [compaction](./compaction) starts             | `default`        |
+| `compact-idle`  | compaction while idle above this many tokens                                 | `150K`           |
+| `updates`       | how slash [updates itself](./installation#update)                            | `automatic`      |
 
 ## From the command line
 
@@ -41,17 +43,17 @@ There is one set of settings for every folder and the global conversation.
 / settings compact-at 300K
 ```
 
-| Setting                   | Values                                                        |
-| ------------------------- | ------------------------------------------------------------- |
-| switches                  | `on`, `off`                                                   |
-| `model`, `subagent-model` | a connected model. `subagent-model` also takes `conversation` |
-| `judge-model`             | a connected chat or classifier model, `ask` or `automatic`    |
-| `thinking`                | a thinking level of the model                                 |
-| `cost-limit`              | an amount, or `off`                                           |
-| `compact-at`              | tokens such as `300K`, or `default`                           |
-| `compact-idle`            | tokens, `default` or `off`                                    |
-| `updates`                 | `automatic`, `tell` or `off`                                  |
-| `sandbox`                 | `off`, `background` or `on`                                   |
+| Setting            | Values                                                      |
+| ------------------ | ----------------------------------------------------------- |
+| switches           | `on`, `off`                                                 |
+| the model settings | a connected model. All but `model` also take `conversation` |
+| `judge-model`      | a connected chat or classifier model, `ask` or `automatic`  |
+| `thinking`         | a thinking level of the model                               |
+| `cost-limit`       | an amount, or `off`                                         |
+| `compact-at`       | tokens such as `300K`, or `default`                         |
+| `compact-idle`     | tokens, `default` or `off`                                  |
+| `updates`          | `automatic`, `tell` or `off`                                |
+| `sandbox`          | `off`, `background` or `on`                                 |
 
 The list of the `Judge model` row in `/ settings` also offers [providers to connect](./questions#the-judge-model). A typed model of a provider that is not connected is refused: run `/ providers` first.
 
@@ -59,7 +61,7 @@ Tokens are 20K or more. An amount over what the model allows changes nothing.
 
 Exactly two words after `settings` are read as a name and a value, and one setting name alone as a question. In a chat, `/settings <name>` and `/settings <name> <value>` do the same. Quote a prompt of this shape that starts with `settings` or `config`.
 
-The old name `risky-actions` still works for `ask-first`.
+The old name `risky-actions` still works for `ask-first`. `explore-model` and `worker-model` replace `subagent-model`. A saved `subagent-model` still counts for each of them until you set that one.
 
 Once you answered [`g`](./questions#your-answer) to a question, `/ settings` has one more row, `Always allowed`. Choose it and press Enter on an entry to take it back.
 
@@ -84,7 +86,7 @@ On macOS, a command reaches servers on your own computer without a question. On 
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `sandbox`, `subagent-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `notifications`, `sandbox`, `explore-model`, `worker-model`, `summary-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 

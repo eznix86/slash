@@ -13,6 +13,10 @@ import { clean } from "~/console/rendering/clean.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import type { Screen } from "~/console/rendering/screen.ts";
 
+const BACK = "\0back";
+
+type Kept<T> = { note?: string; keeps?: T };
+
 export type QuestionsOptions = {
   screen: Screen;
   keyboard: Keyboard;
@@ -69,8 +73,15 @@ export function createQuestions({
     choose<T extends string>(title: string, options: Option<T>[], initialValue?: string, signal?: AbortSignal) {
       return ask(listPrompt({ title, options, initialValue, rows }, palette), signal);
     },
-    chooseOrFirst<T extends string>(title: string, options: Option<T>[]) {
-      return ask(listPrompt({ title, options, rows, escapeTakesFirst: true }, palette));
+    chooseOrFirst<T extends string>(title: string, options: Option<T>[], { note, keeps }: Kept<T> = {}) {
+      const words = keeps === undefined ? "esc takes the first" : "esc keeps it";
+      const escape = { answer: keeps ?? options[0]!.value, words };
+      return ask(listPrompt({ title, options, initialValue: keeps, rows, note, escape }, palette));
+    },
+    async chooseOrBack<T extends string>(title: string, options: Option<T>[], initialValue?: string) {
+      const escape = { answer: BACK, words: "esc goes back" };
+      const answer = await ask(listPrompt<string>({ title, options, initialValue, rows, escape }, palette));
+      return answer === BACK ? undefined : (answer as T);
     },
     chooseOrDelete<T extends string>(
       title: string,

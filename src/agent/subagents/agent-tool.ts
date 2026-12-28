@@ -51,7 +51,7 @@ const parameters = obj({
         "A connected model as provider/id, found with available_models. Name one when the user asks for it. " +
         "On your own, name a cheaper one for a simple search or a stronger one for hard work, and only when that " +
         "is clearly useful. Otherwise omit it: the subagent then runs on the model that the user set for " +
-        "subagents, or else on the model of this conversation",
+        "its kind, or else on the model of this conversation",
     }),
   ),
   background: opt(bool({ description: "Run in the background and return at once" })),
@@ -71,8 +71,8 @@ export type AgentToolOptions = {
 export function agentTool(options: AgentToolOptions) {
   const { child, extensionsFor, requested, preferred, takeSlot, startInBackground } = options;
 
-  async function chosenModel(name: string | undefined) {
-    if (name === undefined) return preferred?.();
+  async function chosenModel(kind: Kind, name: string | undefined) {
+    if (name === undefined) return preferred?.(kind);
     if (!requested) throw new Error("Only the model of this conversation is available here");
     return requested(name);
   }
@@ -112,7 +112,7 @@ export function agentTool(options: AgentToolOptions) {
     async execute({ kind, title, task, model, background }, api: ToolExecutionApi<AgentProgress>, context) {
       const machine = await pinnedMachine(api, context);
       if (background) {
-        const configureChild = childConfigurer({ kind, title, chosen: await chosenModel(model), machine }, api);
+        const configureChild = childConfigurer({ kind, title, chosen: await chosenModel(kind, model), machine }, api);
         const job = await startInBackground({ title, task }, configureChild, api, context);
         const text = `Started in the background as subagent ${job}. You get its report when it ends.`;
         return { output: [{ type: "text", text }], details: { kind: "background" } };
@@ -147,7 +147,7 @@ export function agentTool(options: AgentToolOptions) {
         await api.commit((tx) => holdSlot(tx, api.conversationId, api.taskId), context);
         startedAt = Date.now();
         await api.details({ kind: "running", steps: 0, startedAt }, context);
-        const id = await childId({ kind, title, chosen: await chosenModel(model), machine }, api, context);
+        const id = await childId({ kind, title, chosen: await chosenModel(kind, model), machine }, api, context);
         conversation = await child(id, context);
         const progress = await followSteps(
           conversation,

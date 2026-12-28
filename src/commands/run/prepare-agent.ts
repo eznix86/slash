@@ -5,7 +5,7 @@ import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
 import { closeAfter } from "~/agent/close-after.ts";
 import { localConversation } from "~/agent/local-conversation.ts";
 import { openAgent } from "~/agent/open-agent.ts";
-import { requestedModels, subagentDefault } from "~/agent/subagents/model.ts";
+import { requestedModels, subagentDefault, summaryDefault } from "~/agent/subagents/model.ts";
 import type { App } from "~/app.ts";
 import { openMachines } from "~/agent/machines/open-machines.ts";
 import { openMachineStore } from "~/machines/store.ts";
@@ -64,8 +64,9 @@ export async function openLocal(
       homeInstructions: app.home.instructionsFile,
       warn: terminal.warn,
       requestedModel: requestedModels(app),
-      modelList: { catalog: app.catalog, subagentModel: () => app.settings.savedModelOf("subagent-model") },
+      modelList: { catalog: app.catalog, subagentModel: (kind) => app.settings.savedModelOf(`${kind}-model`) },
       subagentModel: subagentDefault({ settings: app.settings, requested: requestedModels(app) }),
+      summaryModel: summaryDefault({ settings: app.settings, requested: requestedModels(app) }),
       scheduleRan(run) {
         if (!isToldByTheEnd?.(run)) void app.alert(scheduleAlert(run));
       },

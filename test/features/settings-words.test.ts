@@ -94,7 +94,7 @@ test.each([
   ["notifications", "yes", ["notifications", "on"], "/ settings notifications on"],
   ["chatByDefault", "on", ["chat", "off"], "/ settings chat off"],
   ["model", "opus", ["model", "big"], "/ settings model <model>"],
-  ["subagentModel", 3, ["subagent-model", "conversation"], "/ settings subagent-model conversation"],
+  ["workerModel", 3, ["worker-model", "conversation"], "/ settings worker-model conversation"],
 ])("a wrong value of %s is repaired by the command that the error names", async (key, value, args, named) => {
   await save({ showDetails: true, [key]: value });
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };

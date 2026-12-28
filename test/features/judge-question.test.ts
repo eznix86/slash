@@ -36,14 +36,19 @@ async function answering(keys: string, args = ["hello"], env = {}) {
 test("the first start asks who checks commands after the provider and the model", async () => {
   await unasked([]);
   const run = startInTerminal(project, []);
-  await run.shows("Choose a provider", 2);
+  await run.shows("1 of 6  Connect a provider");
   run.type("alpha\r");
   await run.shows("Enter Alpha API key");
   run.type("k\r");
-  await run.shows("Choose the default model");
+  await run.shows("2 of 6  Your main model");
   expect(run.screen()).not.toContain(QUESTION);
   run.type("\r");
-  await run.shows("Another model");
+  for (const step of [3, 4, 5]) {
+    await run.shows(`${step} of 6`);
+    expect(run.screen()).not.toContain(QUESTION);
+    run.type("\r");
+  }
+  await run.shows(`6 of 6  ${QUESTION}`);
   run.type("\r");
 
   expect(await run.child.exited).toBe(0);
@@ -187,7 +192,7 @@ async function judgeRowOfSettings() {
   await project.save({ model: { provider: "beta", modelId: "shared" } });
   const run = startInTerminal(project, ["settings"]);
   await run.shows("esc close");
-  run.type("\x1b[B".repeat(5) + " ");
+  run.type("\x1b[B".repeat(7) + " ");
   await run.shows("Choose the model that judges commands");
   run.type("Alpha, needs");
   await run.shows("Filter: Alpha, needs");

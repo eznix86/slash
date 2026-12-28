@@ -2,12 +2,16 @@ import type { Catalog } from "~/models/catalog.ts";
 import { spelled } from "~/config/name.ts";
 import { chooseProvider } from "~/auth/choose-provider.ts";
 import { connect, type SignIn } from "~/auth/connect.ts";
+import { type Guided, runGuide } from "~/auth/guide.ts";
+import { isForeground } from "~/support/foreground.ts";
 import { chooseDefaultModel, type ModelChooser, NONE_CONNECTED } from "~/models/choose-default.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { newestOfFamily } from "~/models/family.ts";
 
-export async function modelForRun(app: SignIn, requested: string | undefined): Promise<ModelChoice> {
+export async function modelForRun(app: Guided, requested: string | undefined): Promise<ModelChoice> {
   const { catalog, settings, terminal, defaultModel } = app;
+  const isFullTerminal = terminal.opensScreens && isForeground() !== false;
+  if (isFullTerminal && (await settings.setupState()) === "started") await runGuide(app, "first");
   const connected = await catalog.connectedIds();
   if (connected.size === 0) {
     if (!terminal.isInteractive) throw new Error(NONE_CONNECTED);
@@ -25,13 +29,18 @@ export async function modelForRun(app: SignIn, requested: string | undefined): P
   return requested ? model : ((await settings.savedModel()) ?? model);
 }
 
-async function connectFirst(app: SignIn, requested: string | undefined): Promise<ModelChoice> {
+async function connectFirst(app: Guided, requested: string | undefined): Promise<ModelChoice> {
   using _keyboard = app.terminal.holdKeyboard();
+  if (app.terminal.opensScreens && isForeground() !== false) await runGuide(app, "first");
+  else await connectOne(app);
+  return modelForRun(app, requested);
+}
+
+async function connectOne(app: SignIn) {
   app.terminal.showLogo();
   app.terminal.note("No model is connected yet. Choose a provider.");
   const { provider } = await chooseProvider(app);
   await connect(app, provider);
-  return modelForRun(app, requested);
 }
 
 async function chooseAmongConnected(app: ModelChooser, missing: string) {

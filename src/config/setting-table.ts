@@ -37,12 +37,26 @@ export const SETTINGS = {
     needsNotifier: true,
     note: "When a background task or a scheduled run ends or waits",
   },
-  "subagent-model": {
+  "explore-model": {
     kind: "model",
-    key: "subagentModel",
-    text: "Subagent model",
+    key: "exploreModel",
+    text: "Explore model",
     default: "conversation",
-    note: "Subagents run on it, at its price",
+    note: "Subagents that read and search run on it, at its price",
+  },
+  "worker-model": {
+    kind: "model",
+    key: "workerModel",
+    text: "Worker model",
+    default: "conversation",
+    note: "Subagents that change code run on it, at its price",
+  },
+  "summary-model": {
+    kind: "model",
+    key: "summaryModel",
+    text: "Summary model",
+    default: "conversation",
+    note: "Shortens long conversations, at its price",
   },
   "ask-first": {
     kind: "switch",
@@ -98,7 +112,10 @@ export const SETTINGS = {
   },
 } as const satisfies Record<string, Setting>;
 
-const RETIRED = new Map([["details", "Ctrl+O shows the details"]]);
+const RETIRED = new Map([
+  ["details", "Ctrl+O shows the details"],
+  ["subagent-model", "explore-model and worker-model replace subagent-model"],
+]);
 
 export const retiredNote = (name: string) => RETIRED.get(name.toLowerCase());
 

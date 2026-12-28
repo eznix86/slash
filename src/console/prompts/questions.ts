@@ -9,22 +9,23 @@ export type ListQuestion<T extends string> = {
   options: Option<T>[];
   initialValue?: string;
   rows: () => number;
-  escapeTakesFirst?: boolean;
+  note?: string;
+  escape?: { answer: T; words: string };
 };
 
 export function listPrompt<T extends string>(
-  { title, options, initialValue, rows, escapeTakesFirst = false }: ListQuestion<T>,
+  { title, options, initialValue, rows, note, escape }: ListQuestion<T>,
   palette: Palette,
 ): Prompt<T> {
   const heading = clean(title);
   const shown = options.map(cleanOption);
   let list = createList(shown, initialValue);
-  const footer = escapeTakesFirst ? { escape: "esc takes the first" } : {};
+  const footer = { note: note && clean(note), ...(escape ? { escape: escape.words } : {}) };
   return {
-    takesEscape: escapeTakesFirst,
+    takesEscape: escape !== undefined,
     lines: (columns) => renderList(heading, shown, list, columns, palette, rows(), footer),
     press(key) {
-      if (key.name === "escape") return shown[0] && { answer: shown[0].value };
+      if (key.name === "escape") return escape && { answer: escape.answer };
       list = editList(shown, list, key);
       const chosen = matching(shown, list)[list.selected];
       return key.name === "enter" && chosen ? { answer: chosen.value } : undefined;

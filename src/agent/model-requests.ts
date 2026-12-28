@@ -4,9 +4,10 @@ export type UsersRequests = {
   sessionId: () => string | undefined;
   longCache: boolean;
   summarized: (dollars: number) => Promise<void>;
+  complete: Models["completeSimple"];
 };
 
-export function watchRequests(models: Models, { sessionId, longCache, summarized }: UsersRequests): Models {
+export function watchRequests(models: Models, { sessionId, longCache, summarized, complete }: UsersRequests): Models {
   const isUsers = (asked: string | undefined) => asked !== undefined && asked === sessionId();
 
   const streamSimple: Models["streamSimple"] = (model, context, options) => {
@@ -15,7 +16,7 @@ export function watchRequests(models: Models, { sessionId, longCache, summarized
   };
 
   const completeSimple: Models["completeSimple"] = async (model, context, options) => {
-    const message = await models.completeSimple(model, context, options);
+    const message = await complete(model, context, options);
     if (isUsers(options?.sessionId)) await summarized(message.usage.cost.total);
     return message;
   };

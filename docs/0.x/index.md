@@ -23,7 +23,7 @@ Open a new terminal. slash runs on macOS and Linux, and is open source under the
 / providers
 ```
 
-Sign in with a subscription, paste an API key, or choose Ollama. Then choose a model. See [Providers and login](./providers).
+Sign in with a subscription, paste an API key, or choose Ollama. Then choose a model. See [Providers and login](./providers). On the first start, `/` alone [guides you through it](./installation#first-start).
 
 At the first start slash also asks [who checks commands](./questions#the-judge-model). Press Enter to take the first row.
 

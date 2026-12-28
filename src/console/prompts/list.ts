@@ -80,13 +80,15 @@ export function renderList(
   { keys, note, escape = "esc cancel" }: ListFooter = {},
 ) {
   const found = matching(options, list);
-  const most = Math.max(1, Math.min(MOST_ROWS, rows - ROWS_AROUND_OPTIONS - (note ? 1 : 0)));
+  const heading = Bun.wrapAnsi(Bun.stripANSI(title).replace(/\p{Cc}+/gu, " "), columns, { hard: true }).split("\n");
+  const taken = ROWS_AROUND_OPTIONS + heading.length - 1 + (note ? 1 : 0);
+  const most = Math.max(1, Math.min(MOST_ROWS, rows - taken));
   const first = windowAt(list.selected, found.length, most);
   const window = found.slice(first, first + most);
   const hidden = found.length - window.length;
   const shown = window.map((option, index) => renderOption(option, first + index === list.selected, columns, palette));
   return [
-    palette.text(cut(title, columns)),
+    ...heading.map((line) => palette.text(line)),
     `${palette.dim("Filter:")} ${cut(list.filter.before + list.filter.after, columns - 8)}`,
     ...(found.length > 0 ? shown : [palette.dim("  no match")]),
     ...(hidden > 0 ? [palette.dim(`  … ${hidden} more`)] : []),

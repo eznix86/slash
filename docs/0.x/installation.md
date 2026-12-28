@@ -152,4 +152,23 @@ export PATH="$HOME/.local/bin:$PATH"
 slash help
 ```
 
-Then [connect a provider](./providers).
+## First start
+
+```bash
+/
+```
+
+The first start is a short guide, with one question on each screen:
+
+| Step | Question                                                         |
+| ---- | ---------------------------------------------------------------- |
+| 1    | [connect a provider](./providers)                                |
+| 2    | your main model                                                  |
+| 3    | the model for [explore](./subagents), which reads and searches   |
+| 4    | the model for [worker](./subagents), which changes code          |
+| 5    | the model for [summaries](./compaction#the-summary-model)        |
+| 6    | [who checks commands](./questions#the-judge-model) before they run |
+
+Step 2 starts with a short list of recommended models, and `Another model…` opens all of them. In steps 2 to 6, Enter or Esc takes the first row. With `ask-first` off there are five steps.
+
+Each answer is saved at once, so if you stop with Ctrl+C, the next `/`, prompt or chat goes on where you were. A first prompt such as `/ hello` runs the same guide and then answers. To see it again, run `/ setup`: Enter or Esc keeps what you have. Everything else is in [`/ settings`](./settings).

@@ -82,15 +82,15 @@ test("a switch that was never set has the default of the table, and a removed mo
       false,
       true,
     ]);
-    await settings.saveModelOf("subagent-model", { provider: "a", modelId: "one" });
-    await settings.saveModelOf("subagent-model", null);
-    expect(await settings.savedModelOf("subagent-model")).toBeUndefined();
+    await settings.saveModelOf("worker-model", { provider: "a", modelId: "one" });
+    await settings.saveModelOf("worker-model", null);
+    expect(await settings.savedModelOf("worker-model")).toBeUndefined();
   }));
 
 test.each([
   ["chatByDefault", "on", "chat off"],
   ["notifications", 1, "notifications on"],
-  ["subagentModel", "opus", "subagent-model conversation"],
+  ["workerModel", "opus", "worker-model conversation"],
   ["answerCostLimit", "five", "cost-limit off"],
 ])("a wrong value of %s is named with its repair, and no key is lost", (key, value, repair) =>
   withSettings(async (path, lockPath) => {
@@ -103,3 +103,16 @@ test.each([
     expect(await Bun.file(path).text()).toBe(text);
   }),
 );
+
+test("a stored subagent model serves each kind until that kind has its own", () =>
+  withSettings(async (path, lockPath) => {
+    const old = { provider: "a", modelId: "old" };
+    await Bun.write(path, JSON.stringify({ subagentModel: old }));
+    const settings = openSettings(path, lockPath);
+    const kinds = () =>
+      Promise.all((["explore-model", "worker-model", "summary-model"] as const).map(settings.savedModelOf));
+
+    expect(await kinds()).toEqual([old, old, undefined]);
+    await settings.saveModelOf("explore-model", null);
+    expect(await kinds()).toEqual([undefined, old, undefined]);
+  }));

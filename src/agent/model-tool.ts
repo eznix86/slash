@@ -2,6 +2,7 @@ import { defineExtension, defineTool } from "@earendil-works/pi-durable";
 import { obj, opt, str } from "@earendil-works/pi-schema";
 import { closeModels, matchingModels, priceOf } from "~/agent/model-search.ts";
 import { said } from "~/agent/said.ts";
+import { type Kind, KINDS } from "~/agent/subagents/kinds.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import { MODELS_TOOL } from "~/console/components/tool-words.ts";
 import { compactCount } from "~/console/measurements.ts";
@@ -10,7 +11,7 @@ import { flatten } from "~/console/rendering/one-line.ts";
 import type { Catalog } from "~/models/catalog.ts";
 import { counted } from "~/support/counted.ts";
 
-export type ModelList = { catalog: Catalog; subagentModel: () => Promise<ModelChoice | undefined> };
+export type ModelList = { catalog: Catalog; subagentModel: (kind: Kind) => Promise<ModelChoice | undefined> };
 
 const MOST_LINES = 25;
 const MOST_CLOSE = 5;
@@ -19,7 +20,7 @@ const DESCRIPTION =
   "Looks up the models that the user has connected. Look a model up here before you name one in another tool or " +
   "write one down. Never name a model from memory. search takes words that must all be in the provider, id or name, " +
   'such as "haiku", "anthropic haiku" or "openrouter flash". Without search you get the count for each provider, ' +
-  "the current model and the default for subagents. When the user gives a loose name such as haiku and the results " +
+  "the current model and the default for each kind of subagent. When the user gives a loose name such as haiku and the results " +
   "differ in a way that matters (another provider, another version), ask with ask_user which one is meant, with " +
   "provider, version and price in the choices, the most likely first. Do not ask when only one fits or the user " +
   "named it exactly. Afterwards use and write the full provider/id.";
@@ -57,11 +58,17 @@ export function modelTools({ catalog, subagentModel }: ModelList) {
     const perProvider = [...Map.groupBy(models, (model) => model.provider)]
       .toSorted(([, left], [, right]) => right.length - left.length)
       .map(([provider, offered]) => `${provider}: ${counted(offered.length, "model")}`);
-    const preferred = await subagentModel();
+    const defaults = await Promise.all(
+      KINDS.map(async (kind) => {
+        const preferred = await subagentModel(kind);
+        const words = preferred ? modelKey(preferred) : "the model of this conversation";
+        return `${kind} subagents use by default: ${words}`;
+      }),
+    );
     return [
       ...perProvider,
       `Current model: ${current ? modelKey(current) : "none"}`,
-      `Subagents use by default: ${preferred ? modelKey(preferred) : "the model of this conversation"}`,
+      ...defaults,
       "Give search words to list models.",
     ];
   }

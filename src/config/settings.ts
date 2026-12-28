@@ -36,7 +36,12 @@ type ValueOf = {
 
 type Entry = (typeof SETTINGS)[keyof typeof SETTINGS];
 
-type Stored = { [One in Entry as One["key"]]?: ValueOf[One["kind"]] | null };
+export type SetupState = "started" | "done";
+
+type Stored = { [One in Entry as One["key"]]?: ValueOf[One["kind"]] | null } & {
+  subagentModel?: unknown;
+  setup?: unknown;
+};
 
 const IS_VALID = {
   switch: (value) => typeof value === "boolean",
@@ -84,8 +89,17 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
   async function isOn(name: SwitchName) {
     return (await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default;
   }
-  async function savedModelOf(name: ModelName) {
-    return (await load())?.[SETTINGS[name].key] ?? undefined;
+  async function savedChoiceOf(name: ModelName) {
+    const stored = await load();
+    if (!stored) return undefined;
+    const isShared = name === "explore-model" || name === "worker-model";
+    const own = stored[SETTINGS[name].key];
+    return own === undefined && isShared && isModelChoice(stored.subagentModel) ? stored.subagentModel : own;
+  }
+  const savedModelOf = async (name: ModelName) => (await savedChoiceOf(name)) ?? undefined;
+  async function setupState(): Promise<SetupState | undefined> {
+    const state = (await load())?.setup;
+    return state === "started" || state === "done" ? state : undefined;
   }
   const setOn = (name: SwitchName, on: boolean) => save(() => ({ [SETTINGS[name].key]: on }));
   const saveModelOf = (name: ModelName, model: ModelChoice | null) => save(() => ({ [SETTINGS[name].key]: model }));
@@ -105,8 +119,11 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     optionOf,
     updates: () => optionOf("updates"),
     saveOption: (name: OptionName, value: OptionValue) => save(() => ({ [SETTINGS[name].key]: value })),
+    savedChoiceOf,
     savedModelOf,
     saveModelOf,
+    setupState,
+    saveSetup: (setup: SetupState) => save(() => ({ setup })),
     savedJudge,
     saveJudge,
     savedModel: () => savedModelOf("model"),
@@ -181,6 +198,6 @@ function isLevels(value: unknown) {
   return isRecord(value) && Object.values(value).every((level) => typeof level === "string");
 }
 
-function isModelChoice(value: unknown) {
+function isModelChoice(value: unknown): value is ModelChoice {
   return isRecord(value) && typeof value.provider === "string" && typeof value.modelId === "string";
 }

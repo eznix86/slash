@@ -43,6 +43,7 @@ export const WORDS = {
     does: "choose the default model",
   },
   providers: { aliases: ["provider", "p"], position: "alone", inChat: false, does: "connect or disconnect a provider" },
+  setup: { aliases: [], position: "alone", inChat: false, does: "choose the provider and models again, step by step" },
   history: {
     aliases: [],
     position: "alone",
