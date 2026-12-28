@@ -51,6 +51,7 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `sessions`, `session`, `s`                 | alone | [choose a session](./sessions)                  |
 | `history`                                  | alone | print the whole conversation                    |
 | `todos`, `todo`, `t`                       | alone | the [todo list](./todos)                        |
+| `usage`, `insight`                         | alone | the [usage report](./usage)                     |
 | `undo`                                     | alone | [undo](./undo) the files of the last run        |
 | `models`, `model`, `m`                     | alone | [choose the default model](./models)            |
 | `memory`, `memories`                       | alone | the [memory](./memory)                          |
@@ -61,7 +62,7 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `update`                                   | alone | [update slash](./installation#update) now       |
 | `help`, `h`                                | alone | show the help                                   |
 
-First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `todos`, `undo`, `memory`, `settings` and `compact`. Before another one, the text is a prompt. Case does not matter.
+First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `usage`, `todos`, `undo`, `memory`, `settings` and `compact`. Before another one, the text is a prompt. Case does not matter.
 
 Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so put quotes around a prompt that has `'` in it.
 

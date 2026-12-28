@@ -42,6 +42,7 @@ When the whole message has one of these forms, the chat runs it. A space after t
 | `/new`, `/n`                                   | start a new session                         |
 | `/sessions`, `/session`, `/s`                  | switch to another [session](./sessions)     |
 | `/history`                                     | print the whole conversation                |
+| `/usage`, `/insight`                           | show the [usage report](./usage)            |
 | `/global`, `/g`                                | switch to the global conversation, or back  |
 | `/todos`, `/todo`, `/t`                        | show and edit the [todos](./todos)          |
 | `/memory`, `/memories`                         | show and edit the [memory](./memory)        |

@@ -50,6 +50,13 @@ export const WORDS = {
     takesGlobal: true,
     does: "print the whole conversation",
   },
+  usage: {
+    aliases: ["insight"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show what fills the context, cache misses and cost",
+  },
   todos: {
     aliases: ["todo", "t"],
     position: "alone",

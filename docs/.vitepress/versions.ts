@@ -66,6 +66,7 @@ const PAGES_0X = [
     items: [
       page("Troubleshooting", "troubleshooting"),
       page("Usage and costs", "costs"),
+      page("Usage report", "usage"),
       page("Data and privacy", "privacy"),
       page("Develop", "develop"),
     ],

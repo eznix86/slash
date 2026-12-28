@@ -14,6 +14,7 @@ import { showMemory } from "~/commands/stored/memory.ts";
 import { showTodos } from "~/commands/stored/todos.ts";
 import { showUndo } from "~/commands/undo.ts";
 import { showHistory } from "~/commands/sessions/history.ts";
+import { showUsage } from "~/commands/sessions/usage.ts";
 import { updateCommand } from "~/commands/updates/update.ts";
 import { sayFailure } from "~/commands/say-failure.ts";
 import type { RunOptions } from "~/commands/command-line/action.ts";
@@ -38,6 +39,7 @@ const SLASH_COMMANDS = {
   memory: ({ app, stay }) => showMemory(app, stay.present.place),
   settings: async ({ app, stay }) => noteWhatCounts(app, stay.model, await showSettings(app, stay.model)),
   history: ({ app, stay }) => showHistory(app.terminal, stay),
+  usage: ({ app, stay }) => showUsage(app, stay),
   update: ({ app }) => updateCommand(app),
   new: startNew,
   sessions: chooseSession,

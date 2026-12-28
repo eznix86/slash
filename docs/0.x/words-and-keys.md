@@ -6,6 +6,10 @@ description: Find the keys for runs, line editing, lists, questions and terminal
 
 Words you can type after `/` are on [Command line](./command-line#words). Words for a chat are on [Chat](./chat#words-of-the-chat), and `/exit` or `/quit` leaves one. `/ update` [updates slash](./installation#update).
 
+| Word                   | Effect                                                    |
+| ---------------------- | --------------------------------------------------------- |
+| `/ usage`, `/ insight` | show the [usage report](./usage): context, cache and cost |
+
 ## During a run
 
 | Key             | Effect                                                                     |

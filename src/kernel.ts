@@ -23,6 +23,7 @@ import { readTaskCommand, stopTaskCommand, tasksCommand } from "~/commands/tasks
 import { todosCommand } from "~/commands/stored/todos.ts";
 import { undoCommand } from "~/commands/undo.ts";
 import { updateCommand } from "~/commands/updates/update.ts";
+import { usageCommand } from "~/commands/sessions/usage.ts";
 import { openHome } from "~/config/home.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
@@ -111,6 +112,8 @@ function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version"
       return sessionsCommand(app, action);
     case "history":
       return historyCommand(app, action);
+    case "usage":
+      return usageCommand(app, action);
     case "todos":
       return todosCommand(app, action);
     case "undo":

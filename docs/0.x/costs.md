@@ -12,6 +12,8 @@ slash uses your own provider account. The last line of a run shows the cost of t
 
 See [the last line](./working#the-last-line) for each part.
 
+For the cost of each model and the cache misses, run [`/ usage`](./usage).
+
 ## Set a limit
 
 ```bash
@@ -39,3 +41,4 @@ The limit is per answer, in dollars. No new model request starts over it until y
 - Set `subagent-model` to a cheaper model.
 - Lower the [thinking level](./models#thinking).
 - Start a `new` session for a new subject.
+- Look at the [usage report](./usage) to see what fills the context.

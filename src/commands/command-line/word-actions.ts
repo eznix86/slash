@@ -92,6 +92,8 @@ function wordAlone(word: AloneWord, place: PlaceKind): Action {
       return { kind: "history", place };
     case "todos":
       return { kind: "todos", place };
+    case "usage":
+      return { kind: "usage", place };
     case "undo":
       return { kind: "undo", place, direction: "undo", isConfirmed: false, past: 0 };
     case "memory":

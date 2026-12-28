@@ -17,6 +17,7 @@ export type Action =
   | { kind: "history"; place: PlaceKind }
   | { kind: "todos"; place: PlaceKind; change?: Change }
   | { kind: "memory"; place: PlaceKind }
+  | { kind: "usage"; place: PlaceKind }
   | { kind: "deleteSession"; place: PlaceKind; id: string }
   | { kind: "tasks" }
   | { kind: "cron" }
