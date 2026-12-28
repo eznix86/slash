@@ -17,6 +17,7 @@ export type CompactorOptions = Live & {
   desk: QuestionDesk;
   models: Models;
   model: ModelChoice;
+  longCache: boolean;
   clock: Clock;
   idleAbove: () => Promise<number | "off">;
 };
@@ -28,7 +29,7 @@ type Halt = "stopped" | "replaced";
 type Running = { kind: CompactionRequest["kind"]; task?: Task; halted?: Halt };
 
 export function createCompactor(options: CompactorOptions) {
-  const { harness, root, jobs, desk, models, model, clock, idleAbove } = options;
+  const { harness, root, jobs, desk, models, model, longCache, clock, idleAbove } = options;
   let spentOnSummaries = 0;
   let running: Running | undefined;
   let handled: EntryId | undefined;
@@ -54,7 +55,7 @@ export function createCompactor(options: CompactorOptions) {
     const request = isOfThisModel ? latest : undefined;
     const plan = planIdle({
       threshold,
-      cacheLifeMs: found && getPromptCacheTtlMs(found, { cacheRetention: "long" }),
+      cacheLifeMs: found && getPromptCacheTtlMs(found, { cacheRetention: longCache ? "long" : "short" }),
       request: request?.entry === handled ? undefined : request,
       isBusy: await isBusy(context),
       now: clock.now(),

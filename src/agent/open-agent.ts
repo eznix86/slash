@@ -200,12 +200,14 @@ export async function openAgent(options: AgentOptions, context: Context) {
   const chosen = options.compaction ?? NO_COMPACTION_SETTINGS;
   let compactAt: number | undefined;
   let usersSession: string | undefined;
+  const longCache = options.longCache ?? true;
   const compactor = createCompactor({
     ...opened,
     jobs: () => jobs,
     desk: asking.desk,
     models,
     model,
+    longCache,
     clock,
     idleAbove: chosen.idleAbove,
   });
@@ -302,7 +304,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
     {
       models: watchRequests(models, {
         sessionId: () => usersSession,
-        longCache: options.longCache ?? true,
+        longCache,
         summarized: compactor.summarized,
         complete: summaryRequests(models, { chosen: options.summaryModel, warn, spent: spentOnFailed }),
       }),

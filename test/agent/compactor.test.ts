@@ -299,6 +299,15 @@ test("a session of one run asks for the short cache", async () => {
   expect(run.asked[0]!.retention).toBeUndefined();
 });
 
+test("a session with the short cache is summarized before that cache expires, not an hour later", async () => {
+  await using run = await setUp({ longCache: false });
+  await run.long();
+  run.clock.pass(4 * MINUTE);
+  expect(await run.conversation.compact(idle)).toEqual({ kind: "notDue" });
+  run.clock.pass(0.7 * MINUTE);
+  expect(await run.conversation.compact(idle)).toMatchObject({ kind: "compacted" });
+});
+
 test("a message during an idle summary does not start a second summary", async () => {
   let at: number | undefined;
   await using run = await setUp({ compactAt: () => at });

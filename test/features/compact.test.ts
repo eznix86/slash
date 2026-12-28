@@ -23,6 +23,7 @@ async function talk(turns = 3) {
 }
 
 const summaries = () => Bun.file(join(project.folder, "summaries"));
+const BEFORE_THE_SHORT_CACHE_EXPIRES_MS = 4.7 * 60_000;
 
 async function until(holds: () => boolean | Promise<boolean>) {
   while (!(await holds())) await Bun.sleep(20);
@@ -101,7 +102,7 @@ test("a task that waits compacts shortly before its cache expires, with nobody w
   expect(await run.child.exited).toBe(0);
   await until(async () => (await project.run("chat", ["tasks"])).stdout.includes("waiting"));
   expect(await summaries().exists()).toBe(false);
-  await Bun.write(clock, String(58 * 60_000));
+  await Bun.write(clock, String(BEFORE_THE_SHORT_CACHE_EXPIRES_MS));
   await until(() => summaries().exists());
   expect((await project.run("chat", ["tasks", "stop", "1"])).exitCode).toBe(0);
 });
@@ -195,7 +196,7 @@ test("opening a task that compacted with nobody watching says so once", async ()
   const env = { CLOCK_FILE: clock };
   expect(await startInTerminal(project, ["b", "watch"], env).child.exited).toBe(0);
   await until(async () => (await project.run("chat", ["tasks"])).stdout.includes("waiting"));
-  await Bun.write(clock, String(58 * 60_000));
+  await Bun.write(clock, String(BEFORE_THE_SHORT_CACHE_EXPIRES_MS));
   await until(() => summaries().exists());
   const open = async () => {
     const run = startInTerminal(project, ["tasks"], env);
@@ -269,7 +270,7 @@ test("a compaction that nobody watched has one line, which says that it was whil
   await project.save({ compactWhenIdle: 20_000 });
   const clock = join(project.root, "clock");
   await waitingTask({ CLOCK_FILE: clock });
-  await Bun.write(clock, String(58 * 60_000));
+  await Bun.write(clock, String(BEFORE_THE_SHORT_CACHE_EXPIRES_MS));
   await until(() => summaries().exists());
   const run = await opened({ CLOCK_FILE: clock });
   expect(lines(run.display())).toEqual([expect.stringMatching(/^Compacted while idle · \d+K → \d+K/)]);

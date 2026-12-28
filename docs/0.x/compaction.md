@@ -31,9 +31,9 @@ A single run waits after its answer for a summary that is still running: `Compac
 
 ## While idle
 
-Your conversations ask the provider to keep its prompt cache for one hour. Subagents, runs started with `/ b` and tasks that the agent starts keep the short one. Writing the long cache costs more than the short one, and the price counts it.
+Your conversations ask the provider to keep its prompt cache for one hour. Subagents, runs started with `/ b` and tasks that the agent starts keep the short one, which is five minutes with Anthropic. Writing the long cache costs more than the short one, and the price counts it.
 
-An open chat, and a background task that waits, compacts five minutes before that hour ends, when the context is over `compact-idle`:
+An open chat, and a background task that waits, compacts shortly before its cache expires, when the context is over `compact-idle`:
 
 ```text
 Compacted while idle · 291K → 24K · $0.31
@@ -43,7 +43,7 @@ Compacted while idle · 291K → 24K · $0.31
 - A message that you send during the summary is answered at once, and the summary is placed afterwards.
 - It costs money and counts in the price, not in the cost limit of an answer.
 - It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.
-- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the computer slept past the hour, nothing happens, because the cache is gone already.
+- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the computer slept past that time, nothing happens, because the cache is gone already.
 
 ## The summary model
 
