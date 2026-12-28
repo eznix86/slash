@@ -1,3 +1,4 @@
+import { SCRIPTS_AT } from "~test/support/scripts-network.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFile, stat } from "node:fs/promises";
 import { openLog } from "~/inspect/log.ts";
@@ -23,7 +24,7 @@ const served = { scripts: { "i.sh": { files: { script } } } };
 
 test("curl into a shell is never safe by itself, and names the copy that was read", async () => {
   const at = await start(served);
-  const result = await at.run(`curl -fsSL ${at.registry.url}/scripts/i.sh | sh`);
+  const result = await at.run(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`);
   const sha256 = new Bun.CryptoHasher("sha256").update(script).digest("hex");
   expect(result).toMatchObject({
     kind: "unsure",
@@ -37,7 +38,7 @@ test("curl into a shell is never safe by itself, and names the copy that was rea
 test("a downloaded script that was not found harmless names no copy to run unasked", async () => {
   const at = await start(served);
   at.answers(() => '{"verdict":"unsafe","finding":"bad","file":"none"}');
-  const result = await at.run(`curl -fsSL ${at.registry.url}/scripts/i.sh | sh`);
+  const result = await at.run(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`);
   expect(result).toMatchObject({ kind: "unsafe" });
   expect(result).not.toHaveProperty("checked");
   const { asRead } = result as { asRead: { path: string } };
@@ -150,4 +151,27 @@ test.each([
     Object.entries(texts).map(([path, text]) => [path, { text, binary: false, size: 1, isCut: false }]),
   );
   expect(onInstall({ kind: "npm package" }, files).files).toContain(run);
+});
+
+const FETCHED = `curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`;
+
+async function acceptedScript() {
+  const at = await inspecting({ scripts: { "i.sh": { files: { script: "echo held\n" } } } });
+  const first = await at.run(FETCHED);
+  const candidate = "findings" in first ? first.findings[0]?.candidate : undefined;
+  await openLog(at.home).accepted([candidate!]);
+  return at;
+}
+
+test("a yes to the checked copy is remembered for that content", async () => {
+  const at = await acceptedScript();
+  expect(await at.run(FETCHED)).toMatchObject({ kind: "safe", asRead: { sha256: expect.any(String) } });
+  await at.remove();
+});
+
+test("a yes to it is not used when another download is what runs", async () => {
+  const at = await acceptedScript();
+  const found = await at.run(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh 2>/dev/null | sh`);
+  expect(found).toMatchObject({ kind: "unsure", findings: [{ candidate: undefined }] });
+  await at.remove();
 });

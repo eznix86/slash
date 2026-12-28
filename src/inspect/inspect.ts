@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { withCopy } from "~/agent/questions/checked-copy.ts";
 import { systemNetwork } from "~/agent/web/network.ts";
 import { askModel, printable, promptOf } from "~/inspect/ask.ts";
 import { broughtIn } from "~/inspect/brought-in.ts";
@@ -30,7 +31,12 @@ import type { InspectorChoice } from "~/models/inspect-models.ts";
 import { mapAtMost } from "~/support/map-at-most.ts";
 
 const AT_ONCE = 8;
-const UNLIMITED: Limits = { isBare: true, hiddenBy: () => undefined, siteBar: async () => undefined };
+const UNLIMITED: Limits = {
+  isBare: true,
+  hiddenBy: () => undefined,
+  siteBar: async () => undefined,
+  deniedBy: () => undefined,
+};
 export const MOST_CHARACTERS = 500_000 * 4;
 const YOUNG_MS = 90 * 86_400_000;
 
@@ -71,10 +77,13 @@ async function gathered(install: Install, registry: Registry, run: Gathering): P
   });
   try {
     switch (install.kind) {
-      case "npm":
+      case "npm": {
         if (isKnownSafe(install, run.answers)) return { candidates: [], refused: [] };
+        const denied = services.limits.deniedBy(new URL(services.registry).hostname);
+        if (denied !== undefined) throw new Refusal(denied);
         const isKnown = (known: Known) => run.answers(known) !== undefined;
         return await npmSource(install, { registry, services, scratch, isKnown });
+      }
       case "script":
         return await scriptSource(install, services, run.context.home);
       case "refused":
@@ -225,13 +234,23 @@ async function copiesOf(judged: Judged[]) {
   return only.verdict === "safe" ? { checked: copy, asRead: copy } : { asRead: copy };
 }
 
-type Summing = { isReportMissing: boolean; tools: string[]; now: Now };
+type Summing = { isReportMissing: boolean; tools: string[]; now: Now; isRunAsRead: boolean };
 
-async function summed(judged: Judged[], { isReportMissing, tools, now }: Summing): Promise<Inspection> {
-  const copies = judged.filter((one) => one.copy && one.verdict === "safe");
-  const final = judged.map((one) =>
-    copies.includes(one) ? { ...one, verdict: "unsure" as const, finding: ONLY_THE_COPY } : one,
+function runsTheCopy(installs: Install[], command: string) {
+  const [url, ...others] = installs.flatMap((one) =>
+    one.kind === "script" && one.from.kind === "address" ? [one.from.url] : [],
   );
+  return url !== undefined && others.length === 0 && withCopy(command, url, "") !== undefined;
+}
+
+async function summed(judged: Judged[], { isReportMissing, tools, now, isRunAsRead }: Summing): Promise<Inspection> {
+  const final = judged.map((one) => {
+    if (!one.copy) return one;
+    const known = isRunAsRead ? one : { ...one, candidate: undefined };
+    const isAccepted = isRunAsRead && one.read === "person";
+    if (one.verdict !== "safe" || isAccepted) return known;
+    return { ...known, verdict: "unsure" as const, finding: ONLY_THE_COPY };
+  });
   const of = (verdict: Verdict): Finding[] =>
     final
       .filter((one) => one.verdict === verdict)
@@ -255,7 +274,9 @@ const isWanted = (key: string, { only }: InspectContext) => !only || only.has(ke
 
 const refusedKey = (name: string) => `npm:${name.replace(/(?<=.)@(?=[^@]*$)/, ":")}`;
 
-async function inspected(installs: Install[], context: InspectContext, services: Services, scratch: string) {
+type Inspected = { context: InspectContext; services: Services; scratch: string; isRunAsRead: boolean };
+
+async function inspected(installs: Install[], { context, services, scratch, isRunAsRead }: Inspected) {
   const registry = openRegistry(services);
   const log = openLog(context.home);
   const answers = await log.answers(services.now);
@@ -337,7 +358,7 @@ async function inspected(installs: Install[], context: InspectContext, services:
     },
   };
   await check(fresh, run);
-  return summed(judged, { isReportMissing: asked.isMissing, tools, now });
+  return summed(judged, { isReportMissing: asked.isMissing, tools, now, isRunAsRead });
 }
 
 function installsIn(command: string, folder: string): Install[] {
@@ -363,7 +384,8 @@ export async function inspect(command: string, folder: string, context: InspectC
   services.signal.throwIfAborted();
   const scratch = await mkdtemp(join(tmpdir(), "slash-inspect-"));
   try {
-    return await inspected(installs, context, services, scratch);
+    const isRunAsRead = runsTheCopy(installs, command);
+    return await inspected(installs, { context, services, scratch, isRunAsRead });
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

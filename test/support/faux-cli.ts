@@ -1,3 +1,4 @@
+import { scriptsNetwork } from "~test/support/scripts-network.ts";
 import { judgeTable, offeredJudges } from "~test/support/judge.ts";
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { FauxResponseFactory, FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
@@ -451,6 +452,7 @@ process.exitCode = await runCli({
   inspectFrom: {
     registry: process.env.INSPECT_FROM ?? "http://127.0.0.1:1",
     reports: process.env.INSPECT_FROM ?? "http://127.0.0.1:1",
+    network: scriptsNetwork(process.env.INSPECT_FROM ?? "http://127.0.0.1:1"),
   },
   judgeTable: judgeTable.map((row) => ({ ...row, recommended: row.provider === process.env.RECOMMENDED_JUDGE })),
   offeredJudges,

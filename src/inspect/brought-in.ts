@@ -1,15 +1,15 @@
-import { basename } from "node:path";
+import { statSync } from "node:fs";
 import { type Invocation, readInvocations } from "~/agent/risk/invocations.ts";
 import type { Word } from "~/agent/risk/shell.ts";
 import type { Install } from "~/inspect/install.ts";
 import { bareName, isManager, managerNamed, npmInstalls } from "~/inspect/npm-command.ts";
 import { projectScripts } from "~/inspect/own-scripts.ts";
-import { file, scriptInstalls } from "~/inspect/script-command.ts";
+import { file, pathOf, scriptInstalls } from "~/inspect/script-command.ts";
 
 const OTHER_TOOLS = [
-  /^(pip|pip3|pipx) (.* )?(install|run)\b/,
-  /^(python|python3) -m pip (.* )?install\b/,
-  /^uv (add|sync|pip install|tool (install|run))\b/,
+  /^(pip|pipx) (.* )?(install|run)\b/,
+  /^python -m pip (.* )?install\b/,
+  /^uv (.* )?(add|sync|pip install|tool (install|run))\b/,
   /^uvx\b/,
   /^(poetry|pipenv) (.* )?(add|install)\b/,
   /^go (install|get)\b/,
@@ -30,9 +30,10 @@ const OTHER_TOOLS = [
 
 const INSTALLING = /\b(npm|npx|pnpm|bun|bunx|yarn|corepack|install|add)\b/;
 
-function otherTool({ line }: Invocation): Install[] {
-  const words = line.map((word) => word.text);
-  const text = [basename(words[0] ?? ""), ...words.slice(1)].join(" ").replace(/^sudo (-\S+ )*/, "");
+const VERSIONED = /^(python|pip)\d[\d.]*$/;
+
+function otherTool({ program, args }: Invocation): Install[] {
+  const text = [program.replace(VERSIONED, "$1"), ...args.map((word) => word.text)].join(" ");
   const matched = OTHER_TOOLS.find((pattern) => pattern.test(text));
   if (!matched) return [];
   const [tool = "", second] = text.split(" ");
@@ -108,16 +109,23 @@ function ranFiles(invocation: Invocation, folder: string): Install[] {
   const words = wordsIn(invocation);
   const tool = words.findIndex((word, at) => at > 0 && RUNS_A_FILE.test(bareName(word.text)));
   if (tool < 0) return [];
-  const ran = words.slice(tool + 1).find((word) => !word.text.startsWith("-") && CODE_FILE.test(word.text));
-  return file(ran, invocation, folder);
+  const given = words.slice(tool + 1).flatMap((word) => {
+    if (!word.text.startsWith("-")) return [word];
+    const [, value] = /=(.+)$/.exec(word.text) ?? [];
+    return value === undefined ? [] : [{ ...word, text: value }];
+  });
+  const local = given.filter((word) => CODE_FILE.test(word.text) || isFile(pathOf(word.text, folder)));
+  return local.flatMap((word) => file(word, invocation, folder));
 }
+
+const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() === true;
 
 const isRun = (install: Install) => install.kind === "npm" && install.action === "run";
 
 function installsOf(invocation: Invocation, folder: string, around: Around): Install[] {
   if (invocation.isRemote) return [];
   const packages = withAssigned(packagesIn(invocation, invocation.cwd ?? folder), invocation);
-  if (invocation.cwd === undefined && packages.length > 0) {
+  if ((invocation.cwd === undefined || invocation.alsoIn.length > 0) && packages.length > 0) {
     return [refused(invocation.program, "the folder it installs into cannot be read")];
   }
   if (packages.length > 0) {
@@ -149,7 +157,7 @@ const HARMLESS_FLAGS = new Set(
   --ignore-scripts --prefer-offline -y --yes -w --workspace --workspace-root -F --filter --omit --include
   -C --dir --prefix --cwd --legacy-peer-deps --no-save --production`.split(/\s+/),
 );
-const ASSIGNS = /(^|[;&|\n({]\s*)[A-Za-z_]\w*\+?=/;
+const ASSIGNS = /(^\s*|[;&|\n({]\s*)[A-Za-z_]\w*\+?=/;
 const LOADS_CODE =
   /\b(NODE_OPTIONS|BASH_ENV|ENV|LD_PRELOAD|DYLD_\w+|npm_config_\w+)\+?=|--(script-shell|node-options)\b/i;
 
@@ -159,24 +167,21 @@ function isPlain(invocation: Invocation) {
   return line.length === args.length + 1 && !args.some(isFlag);
 }
 
-function isStep(invocation: Invocation, folder: string, installs: Install[], around: Around) {
+function isStep(invocation: Invocation, folder: string, around: Around) {
   const { program, overwritten } = invocation;
   if (overwritten.length > 0) return false;
   if (program === "cd") return true;
   const brought = installsOf(invocation, folder, around);
   if (brought.some(isRun)) return false;
-  if (brought.some((install) => install.kind === "npm")) return isPlain(invocation);
-  if (brought.length > 0) return true;
-  if (!installs.some((install) => install.kind === "script" && install.from.kind === "address")) return false;
-  return DOWNLOADS.has(program) && !invocation.args.some((word) => /^(-o.+|-o|-O|--output.*)$/.test(word.text));
+  return brought.some((install) => install.kind === "npm") ? isPlain(invocation) : brought.length > 0;
 }
 
 export function onlyInstalls(command: string, folder: string): boolean {
   const { invocations, unreadable } = readInvocations(command, folder);
   if (unreadable !== undefined || ASSIGNS.test(command) || LOADS_CODE.test(command)) return false;
+  if (broughtIn(command, folder).some((install) => install.kind === "script")) return false;
   const around = aroundOf(invocations);
-  const installs = broughtIn(command, folder);
-  return invocations.every((invocation) => isStep(invocation, folder, installs, around));
+  return invocations.every((invocation) => isStep(invocation, folder, around));
 }
 
 export function broughtIn(command: string, folder: string): Install[] {

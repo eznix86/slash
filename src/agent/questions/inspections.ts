@@ -33,7 +33,7 @@ export type InspectGuard = {
   home: string;
   isOn: () => Promise<boolean>;
   inspector: () => Promise<InspectorChoice>;
-  from?: Pick<InspectContext, "registry" | "reports">;
+  from?: Pick<InspectContext, "registry" | "reports" | "network">;
 };
 
 export type NoteUnrun = (block: Omit<Block, "task">) => Promise<void>;
@@ -270,9 +270,11 @@ export function createInspections({ guard, harness, warn, limits, network, grant
   async function handOver(api: Pick<HookApi, "memo">, context: Context): Promise<Handed | undefined> {
     const { memo } = await latest(api, context);
     if (!memo || memo.before.length === 0) return undefined;
-    await api.memo(HANDED, true, context);
     return { before: memo.before, shown: await shownBy(memo.held, api, context) };
   }
+
+  const markHanded = async (api: Pick<HookApi, "memo">, context: Context) =>
+    void (await api.memo(HANDED, true, context));
 
   async function ended(handed: Handed, api: Asking, context: Context) {
     const findings = await newSince(handed, api, context);
@@ -294,7 +296,7 @@ export function createInspections({ guard, harness, warn, limits, network, grant
     return { ...marked, diagnostics: [...(result.diagnostics ?? []), told] };
   }
 
-  return { look, recall, wakeKey, isCurrent, markAsked, isAsked, accept, noted, after, handOver, ended };
+  return { look, recall, wakeKey, isCurrent, markAsked, isAsked, accept, noted, after, handOver, markHanded, ended };
 }
 
 export type Inspections = ReturnType<typeof createInspections>;

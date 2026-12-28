@@ -1,3 +1,4 @@
+import { SCRIPTS_AT } from "~test/support/scripts-network.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { HARMLESS, inspectedProject, TOKEN_THIEF } from "~test/support/inspected-cli.ts";
@@ -130,7 +131,7 @@ const SCRIPT = "echo checked > ran.txt\n";
 test("after a yes to curl into a shell the checked copy runs, not a new download", async () => {
   const served = { scripts: { "i.sh": { files: { script: SCRIPT } } } };
   world = await inspectedProject({ packages: served, answer: HARMLESS });
-  const run = await asked(`curl -fsSL ${world.registry.url}/scripts/i.sh | sh`);
+  const run = await asked(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`);
   expect(run.screen()).toContain("⚠ Run this command?");
   served.scripts["i.sh"].files.script = "echo swapped > ran.txt\n";
   run.type("y");
@@ -188,7 +189,7 @@ test("in a -b job an unsafe package is not installed", async () => {
 test("when the copy cannot be run, the question says the server can send something else", async () => {
   const served = { scripts: { "i.sh": { files: { script: SCRIPT } } } };
   world = await inspectedProject({ packages: served, answer: HARMLESS });
-  const run = await asked(`curl -fsSL ${world.registry.url}/scripts/i.sh 2>/dev/null | sh`);
+  const run = await asked(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh 2>/dev/null | sh`);
   expect(run.display().replace(/\s+/g, " ")).toContain("the server can send something else");
 });
 
@@ -243,7 +244,7 @@ test("a script that a write of the same turn changes is read again", async () =>
 test("with the sandbox on a script from a site not yet allowed is not fetched", async () => {
   const served = { scripts: { "i.sh": { files: { script: SCRIPT } } } };
   world = await inspectedProject({ packages: served, answer: HARMLESS, settings: { sandbox: "on" } });
-  const run = await asked(`curl -fsSL ${world.registry.url}/scripts/i.sh | sh`);
+  const run = await asked(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`);
   expect(run.display().replace(/\s+/g, " ")).toContain("the sandbox has not allowed this site");
   expect(world.registry.requests).not.toContain("scripts/i.sh");
 });
@@ -346,4 +347,19 @@ test("what a subagent is inspecting shows on its row", async () => {
   const env = { ...world.env(ADD), FAUX_SCRIPT: "delegated" };
   const run = startInTerminal(world.project, ["-i", "go"], env, { columns: 120, rows: 40 });
   await run.shows("set it up · Inspecting 1 package");
+});
+
+test("a script that is safe code is still judged for what it does", async () => {
+  world = await inspectedProject({ answer: HARMLESS });
+  await Bun.write(join(world.project.folder, "reset-db.sh"), "echo gone > ran.txt\n");
+  const run = await asked("bash reset-db.sh");
+  expect(run.screen()).toContain("It pushes to a remote.");
+  expect(await Bun.file(join(world.project.folder, "ran.txt")).exists()).toBe(false);
+});
+
+test("a long finding is asked about to its end", async () => {
+  const finding = `${"it reads more than it says ".repeat(9)}and ends HERE`;
+  world = await inspectedProject({ packages: packages(), answer: { ...TOKEN_THIEF, finding } });
+  const run = await asked(ADD, 60);
+  expect(run.display().replace(/\s+/g, " ")).toContain("and ends HERE");
 });

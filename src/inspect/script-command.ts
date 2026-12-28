@@ -22,7 +22,7 @@ export function pathOf(word: string, folder: string) {
   return word.startsWith("~/") ? resolve(homedir(), word.slice(2)) : resolve(folder, word);
 }
 
-function isShellScript(path: string) {
+export function isShellScript(path: string) {
   if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return false;
   if (path.endsWith(".sh")) return true;
   const bytes = Buffer.alloc(128);
@@ -67,7 +67,7 @@ export function file(word: Word | undefined, invocation: Invocation, folder: str
   if (namesPrivate(path) || namesPrivate(followed(path))) {
     return [refused(word.text, "it can hold secrets, so it is not sent to a model")];
   }
-  return [{ kind: "script", from: { kind: "file", path } }];
+  return [{ kind: "script", from: { kind: "file", path, cwd: folder } }];
 }
 
 function substituted({ program, args, line }: Invocation): Word[] {

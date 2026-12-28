@@ -6,6 +6,7 @@ import { inspect } from "~/inspect/inspect.ts";
 import type { InspectContext, Progress } from "~/inspect/types.ts";
 import { fauxModels } from "~test/support/faux-agent.ts";
 import { fakeRegistry, type Packages } from "~test/support/registry.ts";
+import { scriptsNetwork } from "~test/support/scripts-network.ts";
 import { textOf } from "~test/support/subagents.ts";
 
 export const saysSafe = () => '{"verdict":"safe","finding":"nothing harmful","file":"none"}';
@@ -34,6 +35,7 @@ export async function inspecting(packages: Packages = {}) {
     home,
     registry: registry.url,
     reports: registry.url,
+    network: scriptsNetwork(registry.url),
     models,
     inspector: async () => ({ kind: "model", model: faux.getModel() }),
     spent: async (model) => void spent.push(model),

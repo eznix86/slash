@@ -18,7 +18,8 @@ export type NpmInstall = {
 
 export type ScriptInstall = {
   kind: "script";
-  from: { kind: "file"; path: string } | { kind: "project"; path: string } | { kind: "address"; url: string };
+  from:
+    { kind: "file"; path: string; cwd: string } | { kind: "project"; path: string } | { kind: "address"; url: string };
 };
 
 export type Install =

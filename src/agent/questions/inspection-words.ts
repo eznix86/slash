@@ -1,9 +1,10 @@
+import { basename } from "node:path";
 import { shortModelName } from "~/console/rendering/model-name.ts";
 import type { Finding, Inspection } from "~/inspect/types.ts";
 
 const SHOWN_FINDINGS = 3;
 
-const NO_REPORTS = "Known reports were not checked: osv.dev did not answer.";
+const NO_REPORTS = "Known reports were not checked.";
 
 export const CAN_DIFFER = "A yes downloads it again, and the server can send something else.";
 
@@ -24,7 +25,10 @@ export function inspectingWord(running: Inspecting[]) {
 
 export const named = (name: string) => name.replace(/(?<=.)@(?=[^@]*$)/, " ");
 
-const described = ({ name, finding, file }: Finding) => `${named(name)}: ${finding}${file ? ` (${file})` : ""}`;
+const described = ({ name, finding, file }: Finding) => {
+  const where = file && basename(file) !== basename(name) ? ` (${file})` : "";
+  return `${named(name)}: ${finding}${where}`;
+};
 
 export const cannotInspect = (tool: string) => `slash cannot inspect what ${tool} installs.`;
 

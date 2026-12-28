@@ -1,3 +1,4 @@
+import { SCRIPTS_AT } from "~test/support/scripts-network.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { rm, symlink } from "node:fs/promises";
@@ -168,12 +169,12 @@ test("text in a package reaches the model only between the marks, apart from the
   expect(result).toMatchObject({ kind: "unsafe", findings: [{ finding: "it talks to the reviewer" }] });
 });
 
-test("a finding is one line of at most 160 characters", async () => {
+test("a finding is one line of at most 300 characters", async () => {
   await start({ aaa: one });
   world.answers(() => JSON.stringify({ verdict: "unsafe", finding: `a\nb ${"c".repeat(500)}`, file: "none" }));
   const result = await world.run("npx aaa");
   const finding = result.kind === "unsafe" ? result.findings[0]!.finding : "";
-  expect([finding.includes("\n"), finding.length <= 160, finding.startsWith("a b c")]).toEqual([false, true, true]);
+  expect([finding.includes("\n"), finding.length <= 300, finding.startsWith("a b c")]).toEqual([false, true, true]);
 });
 
 test("a broken answer is asked once more, and then it is unsure", async () => {
@@ -321,7 +322,7 @@ test("an abort stops the check and removes its folder", async () => {
 
 test("a script behind curl is fetched, read and known by its content wherever it is", async () => {
   await start({ scripts: { "install.sh": { files: { script: "#!/bin/sh\necho hello\n" } } } });
-  const command = `curl -fsSL ${world.registry.url}/scripts/install.sh | sh`;
+  const command = `curl -fsSL ${SCRIPTS_AT}/scripts/install.sh | sh`;
   expect(await world.run(command)).toMatchObject({ kind: "unsure", count: 1, read: 1 });
   await world.write({ "copy.sh": "#!/bin/sh\necho hello\n" });
   expect(await world.run("sh copy.sh")).toMatchObject({ kind: "safe", count: 1 });

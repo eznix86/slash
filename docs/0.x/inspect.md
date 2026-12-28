@@ -4,7 +4,7 @@ description: slash reads outside packages and scripts before they are installed 
 
 # Packages and scripts
 
-When the agent installs a package or runs a script, slash reads it first. A safe one runs as usual. For the others, slash asks:
+When the agent installs a package or runs a script, slash reads the code first. When it is not found safe, slash asks:
 
 ```text
 ⚠ Install this?  unsafe
@@ -17,7 +17,7 @@ When the agent installs a package or runs a script, slash reads it first. A safe
 y once · n no
 ```
 
-Nothing is installed or run to read it.
+Nothing is installed or run to read it. A safe package install runs as usual. A safe script is still [judged](./questions) for what it does, like any command.
 
 ## Your answer
 
@@ -26,7 +26,7 @@ Nothing is installed or run to read it.
 | `y` | yes. An `unsafe` yes counts this time only                          |
 | `n` | no. The agent is told what was found, and not to get it another way |
 
-A question without the word `unsafe` means that slash could not tell, and it says what was not read. Your yes is then remembered for these versions.
+A question without the word `unsafe` means that slash could not tell, and it says what was not read. Your yes is then remembered for these versions, or for this content of a script.
 
 The question shows three findings. Press `ctrl+o` to see them all. A command that is risky on its own, such as a push, is asked about once, with the findings below its reasons.
 
@@ -40,7 +40,7 @@ In a script, a pipe or a [`-b` job](./background-runs) that nobody watches, code
 1 not run · / blocked
 ```
 
-There, `y` allows a version that slash could not judge. For an `unsafe` one, run the command where you can answer.
+There, `y` allows a version or a script that slash could not judge, so the next run of the same content goes on. For an `unsafe` one, run the command where you can answer.
 
 ## What you see
 
@@ -60,10 +60,10 @@ There is no row when every package was checked before. After an install, slash a
 
 - packages that `npm`, `bun`, `pnpm` and `yarn` install or run, with everything they depend on
 - the install scripts of your project and its workspaces, and the files they call, when you install its packages
-- shell scripts that a command runs, also the ones in your project, and the files that `npx` or `bunx` run with a tool such as `tsx`
+- shell scripts that a command runs, with the scripts that they call directly, and the files that `npx` or `bunx` run with a tool such as `tsx`
 - scripts that go from `curl` or `wget` into a shell. After your yes, the copy that was read runs. A command with more to it, such as `2>/dev/null` before the pipe, downloads again, and the question says so
 
-A script that changed since it was read is read again before it runs. With the [sandbox](./sandbox) on, slash fetches only from sites that you allowed and reads no hidden file.
+A script that changed since it was read is read again before it runs. slash downloads scripts from public sites. With the [sandbox](./sandbox) on, it downloads them only from sites that you allowed, asks no denied site, and reads no hidden file.
 
 Each package gets a quick check of its files, and a model reads the ones that matter. The list of known harmful packages on [osv.dev](https://osv.dev) is asked too. An answer is kept in `~/.slash/inspected.jsonl`, so the same version is read once.
 

@@ -163,6 +163,9 @@ export function quickCheck(subject: Subject, files: Files, before: Files, now: n
     `files: ${files.size}`,
     `binary or compressed files: ${listed(binaries)}`,
     `minified files: ${listed(minified)}`,
+    ...(subject.notRead?.length
+      ? [`calls what was not read, say so in the finding only when you find nothing else: ${listed(subject.notRead)}`]
+      : []),
   ].join("\n");
   return { reasons, places, install, unread, changes, binaries, facts };
 }

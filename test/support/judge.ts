@@ -13,7 +13,7 @@ export const offeredJudges = [
   { provider: "anthropic", needs: "login" },
 ] as const;
 
-const verdictOn = (command: string): string => (/git push/.test(command) ? "push" : "safe");
+const verdictOn = (command: string): string => (/git push|reset-db/.test(command) ? "push" : "safe");
 
 export function withClassifier(provider: Provider, verdict = verdictOn): Provider {
   const judge: ClassifierModel<"typesafe-system-one"> = {

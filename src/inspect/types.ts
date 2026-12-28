@@ -36,6 +36,7 @@ export type Limits = {
   isBare: boolean;
   hiddenBy: (path: string) => string | undefined;
   siteBar: (host: string) => Promise<string | undefined>;
+  deniedBy: (host: string) => string | undefined;
 };
 
 export type InspectContext = {
@@ -73,6 +74,7 @@ export type Subject = {
   name: string;
   folder: string;
   isOwn?: boolean;
+  notRead?: string[];
   before?: string;
   published?: number;
   created?: number;

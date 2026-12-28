@@ -1,29 +1,21 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { calledScripts, MOST_CALLED } from "~/inspect/called.ts";
 import type { ScriptInstall } from "~/inspect/install.ts";
-import { bareHost } from "~/agent/web/destination.ts";
-import { USER_AGENT } from "~/agent/web/network.ts";
 import { visit } from "~/agent/web/visit.ts";
 import { ownSource } from "~/inspect/own-scripts.ts";
 import { bytesFrom, MOST_PACKED } from "~/inspect/registry.ts";
 import { type Gathered, Refusal, type Services } from "~/inspect/types.ts";
 import { messageOf } from "~/support/message-of.ts";
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const LONGEST_QUERY = 200;
 const FETCHED_WITHIN_MS = 60_000;
 const CARRIES_A_VARIABLE = /[$`]|%24|%60/;
 
-async function answered(url: URL, { network, limits, signal }: Services) {
+async function visited(url: URL, { network, limits, signal }: Services) {
   const within = AbortSignal.any([signal, AbortSignal.timeout(FETCHED_WITHIN_MS)]);
-  const init = { headers: { "user-agent": USER_AGENT }, redirect: "manual", signal: within } as const;
-  const response = await network.fetch(url.href, init);
-  const location = response.headers.get("location");
-  if (response.status < 300 || response.status >= 400 || location === null) return response;
-  await response.body?.cancel();
   try {
-    const next = new URL(location, url).href;
-    return (await visit(next, { network, refusal: limits.siteBar }, within)).response;
+    return (await visit(url.href, { network, refusal: limits.siteBar }, within)).response;
   } catch (error) {
     signal.throwIfAborted();
     throw new Refusal(messageOf(error));
@@ -32,15 +24,11 @@ async function answered(url: URL, { network, limits, signal }: Services) {
 
 async function downloaded(written: string, services: Services) {
   const url = URL.parse(written);
-  if (!url || (url.protocol !== "https:" && !LOOPBACK.has(url.hostname))) {
-    throw new Refusal("it does not come over HTTPS");
-  }
+  if (url?.protocol !== "https:") throw new Refusal("it does not come over HTTPS");
   if (services.limits.isBare && (CARRIES_A_VARIABLE.test(written) || url.search.length > LONGEST_QUERY + 1)) {
     throw new Refusal("its address can carry data, so it is not fetched before your yes");
   }
-  const bar = await services.limits.siteBar(bareHost(url));
-  if (bar !== undefined) throw new Refusal(bar);
-  return bytesFrom(await answered(url, services), MOST_PACKED);
+  return bytesFrom(await visited(url, services), MOST_PACKED);
 }
 
 async function local(path: string, { limits }: Services) {
@@ -58,26 +46,48 @@ async function kept(bytes: Uint8Array, sha256: string, home: string) {
   return { path, sha256 };
 }
 
+const hashOf = (...parts: (string | Uint8Array)[]) => {
+  const hasher = new Bun.CryptoHasher("sha256");
+  for (const part of parts) hasher.update(part);
+  return hasher.digest("hex");
+};
+
+async function calledBy(from: ScriptInstall["from"], services: Services) {
+  if (from.kind !== "file") return { others: [], unread: [] };
+  const { files, unread } = calledScripts(from.path, from.cwd);
+  if (files.length > MOST_CALLED) {
+    throw new Refusal(`it calls more than ${MOST_CALLED} scripts, which are not all read`);
+  }
+  const others = await Promise.all(files.map(async (path) => ({ path, bytes: await local(path, services) })));
+  return { others, unread };
+}
+
 export async function scriptSource({ from }: ScriptInstall, services: Services, home: string): Promise<Gathered> {
   if (from.kind === "project") return ownSource(from.path, services.limits);
   const at = from.kind === "file" ? from.path : from.url;
   const name = basename(from.kind === "file" ? from.path : new URL(from.url).pathname) || "script";
   const bytes = from.kind === "file" ? await local(from.path, services) : await downloaded(from.url, services);
-  const sha256 = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+  const { others, unread } = await calledBy(from, services);
+  const sha256 = hashOf(bytes);
+  const print = others.length === 0 ? sha256 : hashOf(sha256, ...others.map((one) => hashOf(one.bytes)));
   return {
     refused: [],
     candidates: [
       {
         name,
         key: `script:${at}`,
-        print: sha256,
+        print,
         copy: from.kind === "address" ? () => kept(bytes, sha256, home) : undefined,
         isAsked: true,
         wasHere: false,
         fetch: async (into) => {
-          await Bun.write(join(into, "now", name), bytes, { mode: 0o600 });
+          const folder = join(into, "now");
+          await Bun.write(join(folder, name), bytes, { mode: 0o600 });
+          for (const [index, other] of others.entries()) {
+            await Bun.write(join(folder, "called", String(index), basename(other.path)), other.bytes, { mode: 0o600 });
+          }
           const isOwn = from.kind === "file";
-          return { kind: "install script or recipe", name, folder: join(into, "now"), isOwn };
+          return { kind: "install script or recipe", name, folder, isOwn, notRead: unread };
         },
       },
     ],

@@ -137,7 +137,7 @@ export function commandStarts(command: ReturnType<typeof commandJob>, inspection
   ) {
     const entry = machine === undefined ? undefined : await api.memo<Machine>(ASKED_FOR, context);
     const inspected = machine === undefined ? await inspections.handOver(api, context) : undefined;
-    return api.commit(async (tx) => {
+    const listed = await api.commit(async (tx) => {
       const doc = await jobsOf(tx, api.conversationId);
       const busy = doc.jobs.filter((job) => job.kind === "command" && job.state.kind === "running");
       if (busy.length >= MOST_COMMANDS) return undefined;
@@ -164,6 +164,8 @@ export function commandStarts(command: ReturnType<typeof commandJob>, inspection
       doc.jobs.push({ ...listed, startedAt: how.startedAt ?? api.now(), state, ...ran });
       return id;
     }, context);
+    if (listed !== undefined && inspected) await inspections.markHanded(api, context);
+    return listed;
   }
 
   return {

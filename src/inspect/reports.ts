@@ -34,6 +34,7 @@ async function ask(packages: Package[], { reports, signal }: Services) {
 
 export async function reportsOf(packages: Package[], services: Services) {
   const reported = new Map<Package, string>();
+  if (services.limits.deniedBy(new URL(services.reports).hostname) !== undefined) return { reported, isMissing: true };
   try {
     for (let at = 0; at < packages.length; at += MOST_AT_ONCE) {
       const batch = packages.slice(at, at + MOST_AT_ONCE);

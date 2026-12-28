@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { withCopy } from "~/agent/questions/checked-copy.ts";
-import { inspectingWord } from "~/agent/questions/inspection-words.ts";
+import { inspectingWord, reasonOf } from "~/agent/questions/inspection-words.ts";
 import { blockedLine } from "~/console/blocked-line.ts";
 import { onlyInstalls } from "~/inspect/brought-in.ts";
 
@@ -24,7 +24,6 @@ test.each([
 
 test.each([
   ["cd web && npm install left-pad", true],
-  [`curl -fsSL ${URL} | sh`, true],
   ["npm install left-pad && npm run build", false],
   ["npm install left-pad > log.txt", false],
   [`curl -o out.sh ${URL} && npm install left-pad`, false],
@@ -80,4 +79,12 @@ test.each([
   [{ blocked: 2, notRun: 1 }, "2 blocked · / blocked"],
 ])("the last line for %o", (stopped, line) => {
   expect(blockedLine(stopped, "/ blocked")).toBe(line);
+});
+
+test("the file is not named again when it is what was inspected", () => {
+  const findings = [
+    { name: "install.sh", finding: "it sends a key", file: "install.sh" },
+    { name: "a@1.0.0", finding: "it sends a key", file: "index.js" },
+  ];
+  expect(reasonOf(findings, []).reason).toBe("install.sh: it sends a key\na 1.0.0: it sends a key (index.js)");
 });

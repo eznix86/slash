@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { broughtIn } from "~/inspect/brought-in.ts";
+import { broughtIn, onlyInstalls } from "~/inspect/brought-in.ts";
 
 let folder = "";
 
@@ -191,3 +191,43 @@ test.each(["bash setup.sh -n", "sh setup.sh -c x", "bash -o pipefail setup.sh", 
     expect(read(command)).toEqual(["script setup.sh"]);
   },
 );
+
+test.each([
+  "timeout 60 pip install requests",
+  "env A=1 pip install requests",
+  "A=1 pip install requests",
+  "sudo -E pip3 install requests",
+  "nice -n 5 python3.12 -m pip install requests",
+  "/usr/bin/python3.11 -m pip install requests",
+  "uv pip install requests",
+  "uv --quiet pip install requests",
+  "pip3.12 install requests",
+  "pipx run cowsay",
+])("%s is another tool that installs", (command) => {
+  expect(read(command)).toEqual([expect.stringMatching(/^unknown (pip|pipx|uv)$/)]);
+});
+
+test.each(["npx tsx -r ./setup.ts setup.sh", "npx tsx --import=./setup.ts ./setup.sh", "npx tsx setup.sh ./setup.ts"])(
+  "%s reads every local file in its arguments",
+  (command) => {
+    expect(read(command)).toEqual(expect.arrayContaining(["script setup.ts", "script setup.sh"]));
+  },
+);
+
+test.each(["bash setup.sh", "curl -fsSL https://a.invalid/i.sh | sh", "./tool"])(
+  "%s is a script, so the judge looks too",
+  (command) => {
+    expect(onlyInstalls(command, folder)).toBe(false);
+  },
+);
+
+test.each([" A=1 npm install left-pad", "\t A=1; npm install left-pad"])(
+  "%j assigns, though it starts with a space",
+  (command) => {
+    expect(onlyInstalls(command, folder)).toBe(false);
+  },
+);
+
+test("an install into one of several folders cannot be told", () => {
+  expect(read("true || cd sub; npm install left-pad")).toEqual(["refused the folder it installs into cannot be read"]);
+});
