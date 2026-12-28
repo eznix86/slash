@@ -1,92 +1,111 @@
 <script setup lang="ts">
-const PROMPT = "/ why does the login accept everybody";
+import { ref, useTemplateRef } from "vue";
+import { withBase } from "vitepress";
+import { docsLink } from "~root/docs/.vitepress/theme/docs-link.ts";
+import ScreenLines from "~root/docs/.vitepress/theme/ScreenLines.vue";
+import { SCREENS } from "~root/docs/.vitepress/theme/screens.ts";
+
+const shown = ref(0);
+const tabs = useTemplateRef<HTMLButtonElement[]>("tabs");
+
+function step(by: number) {
+  shown.value = (shown.value + by + SCREENS.length) % SCREENS.length;
+  tabs.value?.[shown.value]?.focus();
+}
 </script>
 
 <template>
-  <figure class="demo">
-    <div class="screen">
-      <p class="typed-line">
-        <span class="dim">$ </span><span class="typed" :style="{ '--steps': PROMPT.length }">{{ PROMPT }}</span>
-      </p>
-      <p class="row dim" style="--at: 0">/ in ~/code/app · anthropic/claude-opus-5-6 · new session</p>
-      <div class="row gap" style="--at: 1">
-        <p>● Ran a command, read a file <span class="dim">✓</span></p>
-        <p><span class="dim">├ </span>Ran <span class="muted">grep -rn checkPassword src</span></p>
-        <p><span class="dim">└ </span>Read <span class="muted">src/auth.ts</span></p>
-      </div>
-      <p class="row gap" style="--at: 2">
-        Because the password check is never awaited. In src/auth.ts, checkPassword returns a promise, and a promise
-        always counts as true. Put await before the call.
-      </p>
-      <p class="row gap dim" style="--at: 3">4.2s · 18 MB · 1% CPU · opus-5-6 · 21K/1M · $0.05</p>
+  <section class="demo" aria-label="Examples">
+    <div role="tablist" aria-label="Examples" @keydown.right.prevent="step(1)" @keydown.left.prevent="step(-1)">
+      <button
+        v-for="(screen, index) in SCREENS"
+        :id="`tab-${screen.id}`"
+        :key="screen.id"
+        ref="tabs"
+        type="button"
+        role="tab"
+        :aria-selected="shown === index"
+        :aria-controls="`screen-${screen.id}`"
+        :tabindex="shown === index ? 0 : -1"
+        @click="shown = index"
+      >
+        {{ screen.name }}
+      </button>
     </div>
-    <figcaption>An example run.</figcaption>
-  </figure>
+    <div class="screens">
+      <div
+        v-for="(screen, index) in SCREENS"
+        :id="`screen-${screen.id}`"
+        :key="screen.id"
+        role="tabpanel"
+        :aria-labelledby="`tab-${screen.id}`"
+        :class="{ shown: shown === index }"
+      >
+        <ScreenLines class="screen" :lines="screen.lines" waits />
+        <p class="about">{{ screen.about }} <a :href="withBase(docsLink(screen.page))">more</a></p>
+      </div>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.demo {
-  margin: 40px 0 0;
+[role="tablist"] {
+  display: flex;
+  gap: 4px;
+}
+
+button {
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+
+button:hover {
+  color: var(--vp-c-text-1);
+}
+
+button[aria-selected="true"] {
+  border-color: #2b3140;
+  background: #161a23;
+  color: #35d491;
+}
+
+.screens {
+  display: grid;
+}
+
+[role="tabpanel"] {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  visibility: hidden;
+}
+
+[role="tabpanel"].shown {
+  visibility: visible;
 }
 
 .screen {
-  --typing: 1.4s;
-  padding: 18px 16px;
+  flex: 1;
+  padding: 20px 18px;
   border: 1px solid #2b3140;
-  border-radius: 8px;
-  background: #10131a;
-  color: #d0d0d0;
-  font-size: 13px;
-  line-height: 1.65;
-  overflow-wrap: break-word;
-}
-
-.dark .screen {
+  border-radius: 0 8px 8px 8px;
   background: #161a23;
 }
 
-p {
-  margin: 0;
+.shown .screen :deep(p) {
+  animation: appear 0.01s linear calc(var(--row) * 0.09s) both;
 }
 
-.typed-line {
-  color: #eeeeee;
-}
-
-.gap {
-  margin-top: 1.65em;
-}
-
-.dim {
-  color: #8a8a8a;
-}
-
-.muted {
-  color: #bcbcbc;
-}
-
-.typed {
-  display: inline-block;
-  animation: type var(--typing) steps(var(--steps)) 0.4s both;
-}
-
-.row {
-  animation: appear 0.01s linear calc(var(--typing) + 0.7s + var(--at) * 0.35s) both;
-}
-
-figcaption {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--vp-c-text-3);
-}
-
-@keyframes type {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0 0 0 0);
-  }
+.about {
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--vp-c-text-2);
 }
 
 @keyframes appear {
@@ -99,16 +118,19 @@ figcaption {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .typed,
-  .row {
+  .shown .screen :deep(p) {
     animation: none;
   }
 }
 
 @media (max-width: 480px) {
+  button {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+
   .screen {
     padding: 14px 12px;
-    font-size: 12px;
   }
 }
 </style>

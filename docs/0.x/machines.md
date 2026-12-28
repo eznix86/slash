@@ -1,3 +1,7 @@
+---
+description: Add SSH machines, change or remove them, and let the agent work on them.
+---
+
 # Machines
 
 The agent can work on other machines over SSH. It chooses the machine for each tool call.
@@ -16,7 +20,7 @@ In a script:
 
 ```bash
 / machines add ada@web1.example.com
-/ machines remove ada@web1.example.com
+/ machines remove ada@web1.example.com  # takes the short name, if it has one
 / machines                              # name, host, folder, mark
 ```
 
@@ -28,7 +32,9 @@ You can also ask the agent:
 
 It shows a form with the host, the name and the start folder. You choose to add it, to add it as production, with or without auto, or not. After a yes it tests the connection and saves the machine. A run without a terminal cannot add one.
 
-Adding tests the connection once. If it fails, nothing is saved, and the message says which `ssh` command to run.
+Adding tests the connection, not the start folder. If it fails, nothing is saved, and the message says which `ssh` command to run.
+
+When you had no machine before, the agent can use the one it adds from your next message, once no background work runs. A background task sees it when it starts again.
 
 ## What is stored
 
@@ -36,7 +42,7 @@ slash saves only the host, name, folder and marks, in `~/.slash/machines.json`. 
 
 ## What the agent does there
 
-`bash`, `read`, `write` and `edit`, and the `find` and `grep` of explore subagents, take a `machine`. Without it they work on the [current machine](./current-machine). The agent can use only saved machines. The other machine needs only `sh` and the usual POSIX tools. Calls to one machine share one connection, which closes when slash ends.
+`bash`, `read`, `write` and `edit`, and the `find` and `grep` of explore subagents, take a `machine`. Without it they work on the [current machine](./current-machine). The agent can use only saved machines. The other machine needs only `sh` and the usual POSIX tools. Calls to one machine share connections, which close when idle and when slash ends.
 
 - A stopped command also stops on the machine, with its children. When the machine does not answer, or one of those programs is still there, slash says that the command may still run there. A program that detaches itself completely, such as a daemon, is not seen.
 - A machine that does not answer within 30 seconds, for example when its login shell hangs, is given up. Nothing is run there.
@@ -47,7 +53,7 @@ slash saves only the host, name, folder and marks, in `~/.slash/machines.json`. 
 
 ## Change or remove a machine
 
-The agent can change the host, name or start folder of a machine, or remove it. A form shows what changes, and you say yes, no, or write a correction. A new host or folder is tested before it is saved.
+In `/ machines` you can mark, test and remove a machine. To change its host, name or start folder, ask the agent. The agent can also remove it. A form shows what changes, and you say yes, no, or write a correction. With a new host or folder, the connection is tested before the change is saved.
 
 - The agent cannot change the production marks. Use `/ machines`.
 - A new host on an auto machine is saved as production without auto.
@@ -55,15 +61,18 @@ The agent can change the host, name or start folder of a machine, or remove it. 
 - When the window is too small to show a form, you cannot say yes until it is taller.
 - A run without a terminal can do none of this.
 
-When a saved machine is changed or removed while a question about it is open, nothing runs.
+When a saved machine is changed or removed while a question about it is open, or while a small model [judges](./production#auto) a command, nothing runs.
 
 ## The start folder
 
-This applies to a machine that is not marked as production, whose start folder is not the home folder and not `/`. There, the start folder counts as the folder of the conversation:
+On a machine that is not marked as production, the start folder counts as the folder of the conversation, unless it is the home folder or `/`:
 
 - `write`, `edit` and commands that change files inside it are free, also without a terminal.
-- A change outside it is asked. For `write` and `edit`, `a` then allows that folder for the session.
-- Deletes, `sudo`, work thrown away in git and stopped programs are asked as usual. So is a write over an existing file, with `>`, `tee`, `cp` or `mv`.
+- A change outside it is asked. For `write` and `edit`, `a` then allows that tool in that folder for the session.
+- The [other steps](./questions#what-is-asked) are asked as usual, such as deletes, `sudo`, work thrown away in git and stopped programs. So is a write over an existing file with `>`, `tee`, `cp` or `mv`.
+
+Some cases are less obvious:
+
 - Links are followed on the machine, so a link that leads outside is outside. After `ln` in a command, the later writes of that command are asked.
 - Nothing counts as the start folder inside an `ssh` or a container that the command starts there.
 - A command that saves into its folder, such as `curl -O`, `wget`, `tar x` or `unzip`, changes that folder.

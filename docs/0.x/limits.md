@@ -1,23 +1,30 @@
-# Known limits
+---
+description: See what slash needs on your computer, what is good to have, and how much it does at once.
+---
 
-## Platform
+# Requirements
 
-slash is made on macOS. It is tested on macOS with Apple chips, and on Linux with glibc (Debian) and musl (Alpine). Windows is not supported: use WSL, which is not tested.
+## You need
 
-- On Linux, a notification needs `notify-send` and a desktop session. Without them nothing is shown.
-- On Linux with `systemd-coredump`, Ctrl+\ can take half a minute to end slash, because the system writes a crash dump. Ctrl+C has no such delay.
-- On Alpine, slash needs `bash` and `libstdc++`.
+| What                              | Details                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------- |
+| macOS or Linux                    | Apple and Intel chips on macOS, arm64 and x64 on Linux. On Windows, use WSL (not tested yet) |
+| `curl` or `wget`, and `tar`       | for the [install script](./installation#install-script)                                      |
+| a [model provider](./providers)   | a subscription, an API key, or your own Ollama                                               |
+| on Alpine: `bash` and `libstdc++` | `apk add bash libstdc++`                                                                     |
 
-The build uses `--aot`, which Bun still marks as experimental.
+slash is one program. It needs no Node, Bun or Docker.
 
-## Safety
+## Good to have
 
-- [Questions](./questions) guard against mistakes, not against an attack. slash does not read the scripts and programs that a command runs.
-- A small model in [auto](./production#auto) can be wrong.
-- A secret prompt with unusual words, in a [terminal](./terminals#secrets), is not recognised.
-- [Undo](./undo#what-is-covered) does not cover ignored files, nested repositories, files over 5 MB, files outside the folder, other machines or effects such as a push.
+| What                                       | What it gives you                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `git`                                      | [undo](./undo), and [background jobs](./background-runs#its-own-copy) that work in their own copy |
+| `ssh` with a key                           | work on your [other computers](./machines)                                                        |
+| on Linux: `notify-send` and a desktop      | a notification when a background task is done                                                     |
+| on Linux: `bubblewrap`, `socat`, `ripgrep` | the experimental [sandbox](./questions#sandbox)                                                   |
 
-## Numbers
+## How much at once
 
 | Thing                                       | Limit            |
 | ------------------------------------------- | ---------------- |
@@ -28,15 +35,21 @@ The build uses `--aot`, which Bun still marks as experimental.
 | schedules per conversation                  | 20               |
 | shortest schedule interval                  | 1 minute         |
 | your `!` commands beside a run              | 5                |
-| ended tasks kept                            | 50               |
+| ended tasks kept                            | 50, see below    |
 | runs in the undo store                      | 20               |
+| files in a folder that undo covers in full  | 20,000           |
 | size of one memory file                     | 8,000 characters |
 | size of `AGENTS.md` that is used            | 100 KB           |
 | output kept of a background command         | last 32 to 64 KB |
 
-## Other
+A task whose copy holds changes that were not delivered is kept, also past 50.
 
-- Schedules run only while their chat is open or in the background.
-- A session takes one run at a time.
-- `CLAUDE.md` is not read.
-- `web_read` does not read PDF files or images.
+## Good to know
+
+- A session takes one run at a time. Use `/ new` for a second one.
+- Schedules run while their chat is open or in the background.
+- Project instructions come from [`AGENTS.md`](./agents-md). `CLAUDE.md` is not read.
+- [Undo](./undo#what-is-covered) covers the files of your project. What leaves it, such as a push or a change on another computer, stays.
+- slash runs with your rights and [asks first](./questions) before a step that is hard to take back. An [experimental sandbox](./questions#sandbox) is there for `bash` commands.
+- `web_read` reads web pages, not PDF files or images.
+- On Linux with `systemd-coredump`, use Ctrl+C to stop. Ctrl+\ can take half a minute, because the system writes a crash dump.

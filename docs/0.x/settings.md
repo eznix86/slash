@@ -1,3 +1,7 @@
+---
+description: Turn features on or off and set the model, cost limit, compaction and updates.
+---
+
 # Settings
 
 ```bash
@@ -19,7 +23,7 @@ There is one set of settings for every folder and the global conversation.
 | `thinking`       | the thinking level of the default model                                 | the model's own  |
 | `notifications`  | a system notification about background work                             | on               |
 | `subagent-model` | the model of [subagents](./subagents), when the agent does not name one | `conversation`   |
-| `ask-first`      | ask before [risky actions](./questions)                                 | on               |
+| `ask-first`      | [ask first](./questions) before a step that is hard to take back        | on               |
 | `judge-model`    | the model that [judges commands](./questions#the-judge-model)           | `automatic`      |
 | `sandbox`        | experimental: run commands in a [sandbox](#sandbox)                     | `off`            |
 | `cost-limit`     | cost limit per answer in dollars. A model without prices never has one  | off              |
@@ -31,7 +35,7 @@ There is one set of settings for every folder and the global conversation.
 
 ```bash
 / settings                        # one name<TAB>value line each, without a terminal
-/ settings cost-limit             # one setting
+/ settings cost-limit             # one name<TAB>value line, also on a terminal
 / settings chat on
 / settings cost-limit 2
 / settings compact-at 300K
@@ -45,7 +49,7 @@ There is one set of settings for every folder and the global conversation.
 | `thinking`                | a thinking level of the model                                 |
 | `cost-limit`              | an amount, or `off`                                           |
 | `compact-at`              | tokens such as `300K`, or `default`                           |
-| `compact-idle`            | tokens, or `off`                                              |
+| `compact-idle`            | tokens, `default` or `off`                                    |
 | `updates`                 | `automatic`, `tell` or `off`                                  |
 | `sandbox`                 | `off`, `background` or `on`                                   |
 
@@ -57,35 +61,35 @@ Exactly two words after `settings` are read as a name and a value, and one setti
 
 The old name `risky-actions` still works for `ask-first`.
 
-Once you answered `g`, the screen has one more row, `Always allowed`: what you answered [`g`](./questions#your-answer) to. Enter removes one.
+Once you answered [`g`](./questions#your-answer) to a question, `/ settings` has one more row, `Always allowed`. Choose it and press Enter on an entry to take it back.
 
 The details are not a setting: Ctrl+O [shows them](./working#details).
 
 ## Sandbox
 
-The `sandbox` setting is experimental. It runs the commands of the agent with limits, as [the sandbox](./questions#sandbox) describes. These things do not work inside it:
+`sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./questions#sandbox), and `background` only those of `/ -b` jobs.
 
-- `docker`
-- `git clone` into the project
-- `git config` and `git remote add`
-- `ps`, on macOS
-- `git add -A` and `git add .`, on Linux. Name the files
-- reaching a server that an earlier command started, on Linux
-- `sed -i` outside the project, and `git add` in a subfolder of a repository: a yes covers one file, and these tools make new files beside it
+These work outside the sandbox only:
 
-Two things to know:
+| Where    | What                                                                   |
+| -------- | ---------------------------------------------------------------------- |
+| anywhere | `docker`                                                               |
+| anywhere | `git clone` into the project, `git config`, `git remote add`           |
+| anywhere | `sed -i` outside the project, `git add` in a subfolder of a repository |
+| macOS    | `ps`                                                                   |
+| Linux    | `git add -A` and `git add .`. Name the files                           |
+| Linux    | reaching a server that an earlier command started                      |
 
-- On macOS, a command reaches servers on your own computer without a question.
-- On Linux, a hidden secret looks like a missing file. What a command writes into a hidden folder is lost.
+On macOS, a command reaches servers on your own computer without a question. On Linux, a hidden secret looks like a missing file, and what a command writes into a hidden folder is lost.
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `sandbox`, `subagent-model`, `ask-first`, `judge-model`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `notifications`, `sandbox`, `subagent-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 
 ## Notifications
 
-With `notifications` on, you are told when a background task or a scheduled run finishes or fails, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, is not told.
+With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A notification holds the title, not the answer. A task that you stop, or that is open on a screen, is not told.
 
 On macOS it is a system notification. On Linux it is sent with `notify-send`, and nothing is shown when that program is missing.

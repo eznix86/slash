@@ -1,3 +1,7 @@
+---
+description: Have the agent do something later or at set times, and list or remove schedules.
+---
+
 # Schedules
 
 Ask in a chat for something to happen at certain times:
@@ -7,7 +11,7 @@ Ask in a chat for something to happen at certain times:
 › remind me in 20 minutes
 ```
 
-The agent has a `schedule` tool for it: a cron expression with five fields in local time, or one local time that happens once. Each scheduled run costs money. The shortest interval is one minute, and the agent asks first before it goes below 10 minutes. A conversation holds at most 20.
+The agent has a `schedule` tool for it: a cron expression with five fields in local time, or one local time that happens once. Each scheduled run costs money. The shortest interval is one minute. The agent is told to ask you before it repeats more often than every 10 minutes. A conversation holds at most 20. A schedule remembers the [machine](./machines) that was current when it was made, and works there.
 
 Times are local to where the computer is now. After a change of time zone, an open chat takes the new one within a minute. A `TZ` set when slash starts wins.
 

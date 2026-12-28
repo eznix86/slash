@@ -1,3 +1,7 @@
+---
+description: Start, choose, name and delete sessions, and read the history of a conversation.
+---
+
 # Sessions
 
 Each folder keeps its own sessions. A run goes on with the current one.
@@ -9,7 +13,7 @@ Each folder keeps its own sessions. A run goes on with the current one.
 
 ## The list
 
-`/ sessions` lists the sessions of the folder, newest activity first: the name or else the first line of the first message, the age, and the number of messages and answers. The chosen session, or the one that the last run used, is current. Without a stored choice, the newest is current.
+`/ sessions` lists the sessions of the folder, newest activity first: the name or else the first line of the first message, the age, and the number of messages, yours and the agent's together. The chosen session, or the one that the last run used, is current. Without a stored choice, the newest is current.
 
 | Key                           | Effect                            |
 | ----------------------------- | --------------------------------- |

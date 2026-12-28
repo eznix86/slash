@@ -1,3 +1,7 @@
+---
+description: Have the agent hand parts of a job to other agents that search or code and report back.
+---
+
 # Subagents
 
 The agent can hand work to another agent and get a short report back.
@@ -18,11 +22,11 @@ The agent can hand work to another agent and get a short report back.
 └ › fix the parser · Running bun test · 18s
 ```
 
-- Up to three run at once. They cannot start more.
+- Up to three run at once, background ones included. They cannot start more.
 - Each one starts with its task, the folder and `AGENTS.md`, not with your conversation.
-- The [details](./working#details) page shows each report.
+- The [details](./working#details) page shows each report. A report longer than about 2,000 tokens is cut.
 - Esc or Ctrl+C stops the ones the agent waits for, and the agent goes on. A second press [stops the run](./working#stop-or-leave-a-run). Background ones go on.
-- They are saved in the session, go on when an unfinished run resumes, and count against the limit of three.
+- They are saved in the session and go on when an unfinished run resumes.
 - What you write while they work goes to the main agent only.
 
 ## Which model

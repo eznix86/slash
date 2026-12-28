@@ -1,3 +1,7 @@
+---
+description: Look up what each tool in an answer row does, and which tools subagents have.
+---
+
 # Tools of the agent
 
 You do not call these. The agent does, and each call shows as a row in the answer.
@@ -11,18 +15,18 @@ You do not call these. The agent does, and each call shows as a row in the answe
 | `write` | write a file                          |
 | `edit`  | change part of a file                 |
 
-These four can work on a [machine](./machines). `bash`, `write` and `edit` can be [asked about](./questions).
+These four can work on a [machine](./machines). `bash`, `write`, `edit` and `terminal` can be [asked about](./questions).
 
 ## Work
 
-| Tool         | What it does                                                                 |
-| ------------ | ---------------------------------------------------------------------------- |
-| `agent`      | hand a task to a [subagent](./subagents)                                     |
-| `background` | list, read and stop [background work](./background-work)                     |
-| `terminal`   | use a [terminal](./terminals)                                                |
-| `schedule`   | create, list and remove [schedules](./schedules)                             |
-| `task`       | start, list, read and stop [tasks](./background-runs#tasks-the-agent-starts) |
-| `ask_user`   | ask you to choose between 2 to 4 answers                                     |
+| Tool         | What it does                                                                          |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `agent`      | hand a task to a [subagent](./subagents)                                              |
+| `background` | list, read and stop [work](./background-work) of this conversation                    |
+| `terminal`   | use a [terminal](./terminals)                                                         |
+| `schedule`   | create, list and remove [schedules](./schedules)                                      |
+| `task`       | start, list, read and stop [separate tasks](./background-runs#tasks-the-agent-starts) |
+| `ask_user`   | ask you to choose between 2 to 4 answers                                              |
 
 ## Memory and lists
 
@@ -47,15 +51,15 @@ These four can work on a [machine](./machines). `bash`, `write` and `edit` can b
 
 ## Machines
 
-| Tool             | What it does                                         |
-| ---------------- | ---------------------------------------------------- |
-| `add_machine`    | save a machine, after you confirm                    |
-| `edit_machine`   | change host, name or start folder, after you confirm |
-| `remove_machine` | remove a saved machine, after you confirm            |
-| `change_machine` | switch the [current machine](./current-machine)      |
+| Tool             | What it does                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------- |
+| `add_machine`    | save a machine, after you confirm                                                   |
+| `edit_machine`   | change host, name or start folder, after you confirm                                |
+| `remove_machine` | remove a saved machine, after you confirm                                           |
+| `change_machine` | switch the [current machine](./current-machine); a saved one only after you confirm |
 
-## Explore subagents
+## Subagents
 
-An `explore` subagent reads and searches: `read`, `find` and `grep`. It can also search and read the web. It cannot change anything.
+An `explore` [subagent](./subagents) has `read`, `find`, `grep` and the web tools. It cannot change anything. A `worker` has `bash`, `read`, `write`, `edit`, `available_models` and the web tools.
 
-Which tools the agent has depends on the run. For example, a subagent cannot start tasks, background work or more subagents.
+No subagent has `ask_user`, a terminal, todos, memory, schedules, tasks, background work or subagents of its own.

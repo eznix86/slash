@@ -1,10 +1,14 @@
+---
+description: Look up the options, words and exit codes of the slash command, also for scripts.
+---
+
 # Command line
 
 ```bash
 / [options] <prompt>
 ```
 
-The prompt can also come from stdin. `/` alone shows the help. The examples use the [alias](./installation#what-is-in-each-shell) `/`. The program is `slash`.
+The prompt can also come from stdin. `/` alone shows the help. In a terminal with no provider connected, it asks for one first. The examples use the [alias](./installation#what-is-in-each-shell) `/`. The program is `slash`.
 
 ```bash
 / explain this project
@@ -57,13 +61,15 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `update`                                   | alone | [update slash](./installation#update) now       |
 | `help`, `h`                                | alone | show the help                                   |
 
-First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Case does not matter.
+First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `todos`, `undo`, `memory`, `settings` and `compact`. Before another one, the text is a prompt. Case does not matter.
 
 Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so put quotes around a prompt that has `'` in it.
 
+`/ ! <command>` [runs a command yourself](./your-commands).
+
 ## For scripts
 
-`settings`, `sessions`, `todos`, `memory`, `cron` and `tasks` print plain text when stdin, stdout or stderr is not a terminal.
+`settings`, `sessions`, `todos`, `memory`, `cron`, `tasks`, `providers`, `models`, `machines` and `undo` print plain text when stdin, stdout or stderr is not a terminal.
 
 | Command                     | Effect                  |
 | --------------------------- | ----------------------- |
@@ -71,7 +77,8 @@ Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so 
 | `/ tasks read <n>`          | read one background run |
 | `/ tasks stop <n>`          | stop one background run |
 | `/ undo --yes`              | undo the last run       |
-| `/ undo back`               | take the last undo back |
+| `/ undo --yes --older`      | undo the run before it  |
+| `/ undo back --yes`         | take the last undo back |
 | `/ cron remove <id>`        | remove one schedule     |
 | `/ machines add <host>`     | add a machine           |
 | `/ machines remove <name>`  | remove a machine        |
@@ -86,7 +93,7 @@ Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so 
 | ---- | --------------------------------------------------------- |
 | 0    | success                                                   |
 | 1    | the run failed                                            |
-| 130  | stopped with Ctrl+C                                       |
+| 130  | stopped with Esc or Ctrl+C                                |
 | 141  | the reader closed the pipe, as in `/ sessions \| head -1` |
 
 When the reader closes the pipe, a command ends without an error. A run stops as if you pressed Ctrl+C, and its session stays.

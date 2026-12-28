@@ -1,3 +1,7 @@
+---
+description: Summarize a long conversation so that each request stays smaller, by hand or by itself.
+---
+
 # Compaction
 
 A long conversation is summarized so that each request stays smaller. Older messages stay in the session. The model gets the summary and the latest messages.
@@ -6,7 +10,7 @@ A long conversation is summarized so that each request stays smaller. Older mess
 Compacted · 291K → 24K · $0.31
 ```
 
-It happens by itself near the end of the context, or from the amount in `compact-at`. The price is shown when it is known. The size after is an estimate until the next request.
+It happens by itself near the end of the context, or from the amount in `compact-at`. A model with less than 8,192 tokens of context cannot summarize. The price is shown when it is known. The size after is an estimate until the next request.
 
 ## Do it now
 
@@ -27,7 +31,7 @@ A single run waits after its answer for a summary that is still running: `Compac
 
 ## While idle
 
-Your conversations ask the provider to keep its prompt cache for one hour. Subagents and runs started with `/ b` keep the short one. Writing the long cache costs more than the short one, and the price counts it.
+Your conversations ask the provider to keep its prompt cache for one hour. Subagents, runs started with `/ b` and tasks that the agent starts keep the short one. Writing the long cache costs more than the short one, and the price counts it.
 
 An open chat, and a background task that waits, compacts five minutes before that hour ends, when the context is over `compact-idle`:
 
@@ -35,7 +39,7 @@ An open chat, and a background task that waits, compacts five minutes before tha
 Compacted while idle · 291K → 24K · $0.31
 ```
 
-- It does this once per pause, and not during a run, a question, a background command or subagent, or while you type. A draft stays.
+- It does this once per pause, and not during a run, a question, a background command or subagent, with a terminal open, or while you type. A draft stays.
 - A message that you send during the summary is answered at once, and the summary is placed afterwards.
 - It costs money and counts in the price, not in the cost limit of an answer.
 - It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.

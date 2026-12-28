@@ -1,3 +1,7 @@
+---
+description: Install, update, build or remove slash on macOS and Linux.
+---
+
 # Installation
 
 slash is one executable named `slash`. There is a program for each of these:
@@ -7,6 +11,8 @@ slash is one executable named `slash`. There is a program for each of these:
 | macOS                           | Apple, Intel |
 | Linux with glibc (Debian, etc.) | arm64, x64   |
 | Linux with musl (Alpine)        | arm64, x64   |
+
+The script needs `curl` or `wget`, and `tar`. On Windows, run it inside WSL, which is not tested.
 
 On Alpine, the program needs two packages that are not there by default. Without them the script stops and installs nothing:
 
@@ -26,11 +32,11 @@ The script picks the program for your computer, in the newest finished version. 
 2. Puts `slash` in `~/.local/bin`.
 3. Adds that folder to your `PATH`, when it is not there.
 4. Sets up `/` for your shell.
-5. Writes a short `~/.slash/AGENTS.md`, only when there is none.
+5. Writes a starter `~/.slash/AGENTS.md`, only when there is none.
 
 Then open a new terminal.
 
-The [AGENTS.md](./agents-md#the-starter-file) file goes with every request, so edit it to fit you.
+The [AGENTS.md](./agents-md#the-starter-file) file goes with every request, so read it and edit it to fit you.
 
 ### What `/` is in each shell
 
@@ -77,6 +83,7 @@ The install script also updates: run it again.
 | `PRERELEASE=true`   | take the newest version, release candidates included |
 | `SLASH_VERSION`     | install this release tag instead of the latest one   |
 | `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin`   |
+| `SLASH_HOME`        | write the starter `AGENTS.md` to this directory      |
 
 To stay on a version that you installed with `SLASH_VERSION`, run `/ settings updates off`.
 
@@ -106,10 +113,12 @@ The build is compiled ahead of time with `--aot`, which Bun still marks as exper
 
 ### Add the alias
 
-Add this line to `~/.zshrc`, then open a new terminal:
+Add one line for your shell, then open a new terminal:
 
 ```bash
-alias /='noglob slash'
+alias /='noglob slash'        # zsh, in ~/.zshrc
+function / { slash "$@"; }    # bash, in ~/.bashrc
+abbr -a -- / slash            # fish, in ~/.config/fish/conf.d/slash.fish
 ```
 
 `noglob` stops zsh from reading `*`, `?` and `[ ]` in your words as file patterns. Without it, `/ why does this fail?` can stop with `no matches found`.

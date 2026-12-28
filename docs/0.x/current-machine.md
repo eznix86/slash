@@ -1,3 +1,7 @@
+---
+description: Switch the agent to work on another machine, and back to this computer.
+---
+
 # Current machine
 
 The current machine is where a tool call works when it names no machine. It is this computer until you agree to another.
@@ -6,9 +10,9 @@ The current machine is where a tool call works when it names no machine. It is t
 › work on web1 from now
 ```
 
-The agent asks first. Then `bash`, `read`, `write` and `edit` work there, and the prompt shows `on web1`. Going back to this computer does not ask.
+The agent asks first. Then `bash`, `read`, `write`, `edit`, `find` and `grep` work there, and the prompt shows `on web1`. Going back to this computer does not ask.
 
-The yes only switches. A [production machine](./production) still asks before each command and change.
+The yes only switches. A [production machine](./production) still asks, as its mark says.
 
 ## Rules
 

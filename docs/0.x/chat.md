@@ -1,3 +1,7 @@
+---
+description: Keep a conversation open, with the keys and the slash words that a chat understands.
+---
+
 # Chat
 
 A chat asks at a `›` prompt, answers, and asks again.
@@ -31,34 +35,35 @@ A failed answer prints its error and the chat goes on. Each answer ends with its
 
 ## Words of the chat
 
-When one of these is the whole message, the chat runs it. A space after the slash is allowed. Every other message goes to the agent.
+When the whole message has one of these forms, the chat runs it. A space after the slash is allowed. Every other message goes to the agent.
 
-| Message                       | Effect                                      |
-| ----------------------------- | ------------------------------------------- |
-| `/new`, `/n`                  | start a new session                         |
-| `/sessions`, `/session`, `/s` | switch to another [session](./sessions)     |
-| `/history`                    | print the whole conversation                |
-| `/global`, `/g`               | switch to the global conversation, or back  |
-| `/todos`, `/todo`, `/t`       | show and edit the [todos](./todos)          |
-| `/memory`, `/memories`        | show and edit the [memory](./memory)        |
-| `/machines`, `/machine`       | add and remove [machines](./machines)       |
-| `/models`, `/model`, `/m`     | change the default model, and go on with it |
-| `/tasks`, `/task`, `/b`       | the list of work and background runs        |
-| `/cron`                       | list the schedules, or open one             |
-| `/undo`                       | [undo](./undo) the files of the last run    |
-| `/settings`, `/config`        | show and change the [settings](./settings)  |
-| `/update`                     | [update slash](./installation#update) now   |
-| `/b <prompt>`                 | start a background run in this folder       |
-| `/compact`                    | [summarize](./compaction) the conversation  |
-| `/compact <instructions>`     | summarize, and say what to keep             |
-| `/help`, `/h`                 | list these                                  |
-| `/exit`, `/quit`              | end the chat, as Esc does                   |
-| `!<command>`                  | [run a command yourself](./your-commands)   |
+| Message                                        | Effect                                      |
+| ---------------------------------------------- | ------------------------------------------- |
+| `/new`, `/n`                                   | start a new session                         |
+| `/sessions`, `/session`, `/s`                  | switch to another [session](./sessions)     |
+| `/history`                                     | print the whole conversation                |
+| `/global`, `/g`                                | switch to the global conversation, or back  |
+| `/todos`, `/todo`, `/t`                        | show and edit the [todos](./todos)          |
+| `/memory`, `/memories`                         | show and edit the [memory](./memory)        |
+| `/machines`, `/machine`                        | add and remove [machines](./machines)       |
+| `/models`, `/model`, `/m`                      | change the default model, and go on with it |
+| `/tasks`, `/task`, `/b`                        | the list of work and background runs        |
+| `/cron`                                        | list the schedules, or open one             |
+| `/undo`                                        | [undo](./undo) the files of the last run    |
+| `/settings`, `/setting`, `/config`, `/configs` | show and change the [settings](./settings)  |
+| `/settings <name> [value]`                     | show or change one setting                  |
+| `/update`                                      | [update slash](./installation#update) now   |
+| `/b <prompt>`                                  | start a background run in this folder       |
+| `/compact`                                     | [summarize](./compaction) the conversation  |
+| `/compact <instructions>`                      | summarize, and say what to keep             |
+| `/help`, `/h`                                  | list these                                  |
+| `/exit`, `/quit`                               | end the chat, as Esc does                   |
+| `!<command>`                                   | [run a command yourself](./your-commands)   |
 
 `exit` and `quit` alone on the line also end the chat. During a run, `/exit` is not sent to the model. Ctrl+C stops the run.
 
 A mistyped word such as `/modles` is not sent. The chat names the command that is near it, and keeps the line so that you can edit it. A second Enter sends it as it is.
 
-A command that works only outside a chat, such as `/providers`, is not sent. The same goes for a line of a script, such as `/tasks stop 1`: type `/tasks` alone instead.
+A command that works only outside a chat, such as `/providers`, is not sent. The same goes for `/tasks read`, `/tasks stop` and `/cron remove`: type `/tasks` or `/cron` alone instead. Other script forms, such as `/todos add milk`, go to the agent as a message.
 
 After a switch, the chat shows the first line and the conversation. It does not switch to a session that another run holds or that cannot be opened.

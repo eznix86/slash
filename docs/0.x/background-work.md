@@ -1,4 +1,10 @@
-# Background work
+---
+description: Let the agent run commands and subagents beside its answer, watch them, and stop them.
+---
+
+# Parallel work in a chat
+
+For runs that work in their own process and give your shell back, see [Background tasks](./background-runs).
 
 The agent can start a long command, such as a dev server or a test run, or a [subagent](./subagents), in the background.
 
@@ -48,9 +54,9 @@ The last line of the screen counts what works beside you:
 2 agents · 1 command · 1 terminal · 3 tasks · 1 waits for you     ↓ open
 ```
 
-It counts the subagents that run, the background commands and the open [terminals](./terminals) of this conversation, and the [background runs](./background-runs) of this folder that run or wait (of all folders in the global conversation). `waits for you` counts those with an open question. A background subagent that waits for one of the three places counts too, and the list says so. A part that is zero is left out. In a narrow terminal `↓ open` goes first.
+It counts the subagents that run, the background commands and the open [terminals](./terminals) of this conversation, and the [background runs](./background-runs) of this folder that run or wait (of all folders in the global conversation). `waits for you` counts those with an open question. A background subagent that waits for one of the three places counts too, and the list says so. A part that is zero is left out.
 
-After an [update](./installation#update), the line can also say `v0.1.1 ready · next launch`, or `v0.1.1 is out · / update`. In a narrow terminal this goes before all else.
+After an [update](./installation#update), the line can also say `v0.1.1 ready · next launch`, or `v0.1.1 is out · / update`. In a narrow terminal this note goes first, then `↓ open`.
 
 Press ↓ on an empty `›` line, or during a run when no steering line is open. `/tasks` in a chat opens the same list:
 
@@ -68,7 +74,7 @@ enter opens · x twice stops · esc back
 
 Enter on a subagent shows its transcript and follows it, and on a command its log. The run goes on, and what it printed meanwhile is shown when you are back.
 
-Schedules of this chat are listed too, and tasks of all folders. Ended tasks come last, the five newest, and a line counts the others.
+Schedules of this chat are listed too, and tasks of all folders. Ended tasks come last, the five newest, and a line counts the others. The keys are [those of `/ tasks`](./background-runs#the-list-of-tasks), except that Esc goes back.
 
 | Key                     | In a subagent transcript or a command log |
 | ----------------------- | ----------------------------------------- |
@@ -78,7 +84,7 @@ Schedules of this chat are listed too, and tasks of all folders. Ended tasks com
 | `x` twice               | stop                                      |
 | Esc                     | go back                                   |
 
-While you are scrolled up, new output does not move the page, and the last line counts it: `↓ 12 new lines`. You can only read in these views. A line above the keys says when the answer is ready or a question waits. Ctrl+C and Ctrl+B go back first. Press again for their normal effect.
+While you are scrolled up, new output does not move the page, and the last line counts it: `↓ 12 new lines`. You can only read in these views. A line above the keys says when the answer is ready or a question waits. Ctrl+C and Ctrl+B close the whole list. Press again for their normal effect.
 
 A terminal row [opens the program itself](./terminals#visit-a-terminal). A task row opens as with `/ tasks`, from `›` only.
 
@@ -86,18 +92,18 @@ A terminal row [opens the program itself](./terminals#visit-a-terminal). A task 
 
 The work belongs to the process of the conversation.
 
-| What happens                      | Effect                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------- |
-| Esc at `›`                        | asks: `Esc again stops 1 command · ctrl+b keeps it`, then stops all of it |
-| Enter on nothing or Ctrl+D at `›` | asks as Esc does, then stops all of it and leaves                         |
-| Ctrl+C at `›`                     | stops all of it and leaves at once                                        |
-| `/new`, `/s`, `/g`, `/models`     | asks: `Enter again stops 1 command`, then stops it when the chat switches |
-| `/models` with the same model     | stops nothing                                                             |
-| Ctrl+B                            | keeps it in a background run, which lasts as long as the work             |
-| Ctrl+C in a waiting single run    | stops all of it                                                           |
+| What happens                      | Effect                                                                       |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| Esc at `›`                        | asks: `Esc again stops 1 command · ctrl+b keeps it`, then stops all of it    |
+| Enter on nothing or Ctrl+D at `›` | asks as Esc does, then stops all of it and leaves                            |
+| Ctrl+C at `›`                     | stops all of it and leaves at once                                           |
+| `/new`, `/s`, `/g`, `/models`     | asks: `Enter again stops 1 command`, then stops it when the chat switches    |
+| `/models` with the same model     | stops nothing                                                                |
+| Ctrl+B                            | keeps it in a background run, which lasts as long as the work                |
+| Ctrl+C in a waiting single run    | stops all of it                                                              |
 | Ctrl+C during an answer in a chat | [stops](./working#stop-or-leave-a-run) the command in front, then the answer |
-| terminal closed or screen killed  | keeps it in a background run, as Ctrl+B does                              |
-| the process of the agent dies     | commands end. Subagents go on when the session is opened again            |
+| terminal closed or screen killed  | keeps it in a background run, as Ctrl+B does                                 |
+| the process of the agent dies     | commands and terminals end. Subagents go on when the session is opened again |
 
 After the process of the agent was killed, the agent hears with your next message that its commands were interrupted.
 

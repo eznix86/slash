@@ -1,3 +1,7 @@
+---
+description: Find where slash keeps sessions, settings and logins, and which environment variables you can set.
+---
+
 # Files
 
 Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
@@ -11,12 +15,12 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `updates.json`                | when slash last checked for an [update](./installation#update)        |
 | `programs/<version>/slash`    | the programs in use and the two newest, to go on after an update      |
 | `AGENTS.md`                   | your [instructions](./agents-md); the install script writes a starter |
-| `device-id`                   | the ID of this installation                                           |
+| `device-id`                   | a random ID of this installation, see [privacy](./privacy)            |
 | `<folder name>/<session id>/` | one session, as JSONL                                                 |
 | `_global/<session id>/`       | one global session                                                    |
 | `<session>/jobs/<n>.log`      | the output of a background command                                    |
 | `<session>/schedules`         | marks a session that has schedules                                    |
-| `<session>/host`              | the socket of the process that ran it                                 |
+| `<session>/host`              | the name of the socket of the process that ran it                     |
 | `<directory>/current`         | the chosen session                                                    |
 | `<directory>/todos.json`      | the todo list                                                         |
 | `<directory>/memory.md`       | the notes of the folder                                               |
@@ -25,18 +29,38 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `_tasks/`                     | the background runs and their state                                   |
 | `_copies/<name>/`             | the [copy](./background-runs#its-own-copy) a job works in             |
 
+## Environment variables
+
+| Variable             | Effect                                                         |
+| -------------------- | -------------------------------------------------------------- |
+| `SLASH_HOME`         | use this directory instead of `~/.slash`                       |
+| `SLASH_SSH_CONFIG`   | the SSH config file for [machines](./machines)                 |
+| `SLASH_RELEASES_URL` | where the list of releases is read, for install and update     |
+| `SLASH_DOWNLOAD_URL` | where releases are downloaded, for install and update          |
+| `SLASH_INSTALL_DIR`  | install script: the folder for the program                     |
+| `SLASH_VERSION`      | install script: the release tag to install                     |
+| `PRERELEASE=true`    | install script: take release candidates too                    |
+| `SHELL`              | the shell that runs commands, `/bin/sh` when not set           |
+| `TZ`                 | the time zone of [schedules](./schedules)                      |
+| `NO_COLOR`           | no colors                                                      |
+| `COLORTERM`          | `truecolor` or `24bit` gives the logo its exact colors         |
+| `COLORFGBG`          | a light background here selects the colors for light terminals |
+
 ## Folder names
 
 The folder name comes from the folder path. `/Users/ada/My Project` becomes `users-ada-my-project`. A second folder with the same name gets `-2`. The `folder` file inside says which folder owns the directory.
 
 ## Damaged files
 
-| File            | What happens                           |
-| --------------- | -------------------------------------- |
-| `auth.json`     | the run stops and names the file       |
-| `settings.json` | the run stops and names the file       |
+| File            | What happens                             |
+| --------------- | ---------------------------------------- |
+| `auth.json`     | the run stops and names the file         |
+| `settings.json` | the run stops and names the file         |
+| `machines.json` | the run stops and names the file         |
 | `allowed.json`  | nothing in it counts, a question says so |
-| `todos.json`    | the file is named, and the run goes on |
-| `updates.json`  | it counts as never checked             |
+| `todos.json`    | the file is named, and the run goes on   |
+| `updates.json`  | it counts as never checked               |
+| `memory.md`     | not UTF-8: a warning, its notes unused   |
+| `_tasks/*.json` | the task is not listed                   |
 
 A damaged file is never overwritten, except `updates.json`. A wrong value in `settings.json` names its key and the `/ settings` command that replaces it. You can also fix that line. The other values are kept. A key that this version does not know stays.

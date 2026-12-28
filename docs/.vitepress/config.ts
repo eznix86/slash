@@ -9,7 +9,7 @@ const REPOSITORY = "https://github.com/eznix86/slash";
 
 export default defineConfig({
   title: "slash",
-  description: "A coding agent for the terminal",
+  description: "An open source agent for your shell and your servers",
   lang: "en-US",
   base: BASE,
   cleanUrls: true,
@@ -28,7 +28,8 @@ export default defineConfig({
       "og:image": `${SITE}/card.png`,
       "og:image:width": "1200",
       "og:image:height": "630",
-      "og:image:alt": "The slash logo and the words: a coding agent behind one key",
+      "og:image:alt":
+        "The slash logo and the words: type / and get it done. Below, slash asks before it deletes old logs on a production server",
       "twitter:card": "summary_large_image",
     };
     return Object.entries(card).map(([property, content]) => ["meta", { property, content }]);

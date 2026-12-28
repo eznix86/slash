@@ -1,3 +1,7 @@
+---
+description: See, edit and remove the notes that the agent keeps between sessions.
+---
+
 # Memory
 
 The agent keeps short notes between sessions. It writes one when you ask it to remember something, when you correct it, or when a fact about the project cost time to find.
@@ -45,4 +49,4 @@ A file holds at most 8,000 characters. A full file refuses new notes until some 
 
 ## What it refuses
 
-The tool refuses text that looks like a password, key or token. Once an answer has used `web_search` or `web_read`, itself or through a subagent that it waited for, the agent cannot save a note until your next message.
+The tool refuses text that looks like a password, key or token. Once an answer has used `web_search` or `web_read`, itself or through a subagent that it waited for, the agent cannot add, change or remove a note until your next message.

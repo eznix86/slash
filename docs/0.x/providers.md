@@ -1,3 +1,7 @@
+---
+description: Connect a model provider with a subscription, an API key or your own Ollama server.
+---
+
 # Providers and login
 
 slash needs a model provider. Connect one with:
@@ -6,9 +10,9 @@ slash needs a model provider. Connect one with:
 / providers
 ```
 
-Choose a provider, then sign in with a subscription or paste an API key. The list starts with the connected providers, then the common ones. It shows which ways each provider has. After the first sign-in, slash offers the model list.
+Choose a provider, then sign in with a subscription or paste an API key. The list starts with the connected providers, then the common ones. When a provider has more than one way to sign in, slash asks which one. After the first sign-in, slash offers the model list.
 
-With nothing connected, `/`, a prompt and a chat start with this list. Without a terminal, they stop and say to run `/ providers`.
+With nothing connected, `/`, a prompt and a chat start with this list. Without a terminal, a prompt stops and says to run `/ providers`.
 
 API keys from environment variables are not used.
 

@@ -1,3 +1,7 @@
+---
+description: Run a shell command yourself and let the agent answer on its result.
+---
+
 # Your own commands (!)
 
 `/ ! <command>` runs a shell command yourself. The agent gets the result and answers at once.
@@ -19,7 +23,7 @@ The agent gets the command, its exit code, the duration and the end of the outpu
 | one word, `/ ! 'ls \| wc -l'` | a line for your shell                  |
 | several words                 | each word reaches the command as it is |
 
-So quote pipes, patterns and variables. When a command of several words fails and a word holds a pattern, one line shows how to quote it. In a chat, only a single line that starts with `!` is a command. A longer text is a prompt.
+So quote pipes, patterns and variables: your shell reads the line before slash gets it. When a command of several words fails and a word holds a pattern, one line shows how to quote it. In a chat, only a single line that starts with `!` is a command. A longer text is a prompt.
 
 ## How it runs
 
@@ -45,5 +49,5 @@ Press `!`, type the command, then Enter. It runs beside the agent without a keyb
 - When one ends you see the last lines of its output. Ctrl+O shows more.
 - The agent gets the result at its next step. If its answer ends first, the run waits and the conversation goes on with the result.
 - Ctrl+C stops the run and your commands, once no command of the agent runs in front. The [first press](./working#stop-or-leave-a-run) stops that one only.
-- Ctrl+B waits until your commands have ended.
+- Ctrl+B does not work while your commands run. Press it again after they end.
 - A process that the command leaves running is stopped when the command ends.

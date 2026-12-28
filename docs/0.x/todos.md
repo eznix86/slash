@@ -1,3 +1,7 @@
+---
+description: Keep a todo list per folder that you and the agent share.
+---
+
 # Todos
 
 Each folder has one todo list that you and the agent share. The global conversation has its own. Open items stay for later sessions.
@@ -16,6 +20,8 @@ The agent gets the list with your message. It keeps it for work with several ste
 ├ · update the README
 └ · run everything
 ```
+
+`✓` is done, `›` is in work and `·` is open.
 
 ## The list
 

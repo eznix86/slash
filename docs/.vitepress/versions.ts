@@ -5,8 +5,11 @@ const PAGES_0X = [
     text: "getting started",
     items: [
       page("Quick start", "index"),
+      page("Give it a computer", "give-it-a-computer"),
+      page("Requirements", "limits"),
       page("Installation", "installation"),
       page("Providers and login", "providers"),
+      page("Models and thinking", "models"),
     ],
   },
   {
@@ -15,11 +18,20 @@ const PAGES_0X = [
       page("Working with slash", "working"),
       page("Chat", "chat"),
       page("Sessions", "sessions"),
-      page("Background runs", "background-runs"),
-      page("Your own commands (!)", "your-commands"),
+      page("slash asks first", "questions"),
       page("Undo", "undo"),
+      page("Your own commands (!)", "your-commands"),
       page("Todos", "todos"),
       page("Memory", "memory"),
+    ],
+  },
+  {
+    text: "doing more at once",
+    items: [
+      page("Background tasks", "background-runs"),
+      page("Parallel work in a chat", "background-work"),
+      page("Subagents", "subagents"),
+      page("Schedules", "schedules"),
     ],
   },
   {
@@ -28,22 +40,17 @@ const PAGES_0X = [
       page("Machines", "machines"),
       page("Current machine", "current-machine"),
       page("Production and auto", "production"),
-    ],
-  },
-  {
-    text: "more",
-    items: [
-      page("Background work", "background-work"),
       page("Terminals", "terminals"),
-      page("Schedules", "schedules"),
-      page("Subagents", "subagents"),
-      page("Web", "web"),
-      page("Compaction", "compaction"),
     ],
   },
   {
     text: "configure",
-    items: [page("Settings", "settings"), page("Models and thinking", "models"), page("AGENTS.md", "agents-md")],
+    items: [
+      page("Settings", "settings"),
+      page("AGENTS.md", "agents-md"),
+      page("Compaction", "compaction"),
+      page("Web", "web"),
+    ],
   },
   {
     text: "reference",
@@ -52,7 +59,6 @@ const PAGES_0X = [
       page("Words and keys", "words-and-keys"),
       page("Tools of the agent", "tools"),
       page("Files", "files"),
-      page("Questions and risky actions", "questions"),
     ],
   },
   {
@@ -61,7 +67,6 @@ const PAGES_0X = [
       page("Troubleshooting", "troubleshooting"),
       page("Usage and costs", "costs"),
       page("Data and privacy", "privacy"),
-      page("Known limits", "limits"),
       page("Develop", "develop"),
     ],
   },

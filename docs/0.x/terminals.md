@@ -1,3 +1,7 @@
+---
+description: Let the agent use a REPL, an installer or a full-screen program, and take over the terminal yourself.
+---
+
 # Terminals
 
 Some programs need a real terminal and several steps: a REPL, an installer that asks, a debugger, a full-screen program. The agent has a `terminal` tool for them. It opens a command or your shell, types in it, reads the screen and closes it.
@@ -29,9 +33,9 @@ Inside pasted text, Ctrl+] is text. When the visit ends another way, because the
 
 With `Ask first` on, a command that the agent opens a terminal with is asked about like a `bash` command. So is each line that it types into a shell, when Enter runs it. The question names the terminal: `Run this in t1? pushes to a remote`.
 
-Before each check, slash asks `ps` what is in front in the terminal. Text for a program that reads it itself, such as Python, Node, `psql`, vim or `less`, is not judged. Everything else is judged as a shell: a shell under any name, `ssh`, `su`, `sudo`, `tmux`, `screen`, `docker exec`, `kubectl exec` and every program that slash does not know. When a program that is not judged ends in the middle of a text, the lines after it are not typed into the shell.
+Before each check, slash asks `ps` what is in front in the terminal. Text for a program that reads it itself, such as Python, Node, `psql`, vim or `less`, is not judged. Everything else is judged as a shell: a shell under any name, `ssh`, `su`, `sudo`, `tmux`, `screen`, `docker`, `podman`, `kubectl`, `oc` and every program that slash does not know. When a program that is not judged ends in the middle of a text, the lines after it are not typed into the shell.
 
-After `cd`, `ssh`, `sudo` or another shell inside the terminal, and after you typed in it, the folder is unknown: a path without `/` in front counts as lost, and `a` is not offered. Two kinds of line are always asked about:
+After `cd`, `ssh`, `sudo`, `doas` or another shell inside the terminal, and after you typed in it, the folder is unknown: a path without `/` in front counts as lost, and `a` is not offered. Two kinds of line are always asked about:
 
 - a line whose program name is a variable, such as `$tool -rf src`
 - a line that slash cannot read, because arrows, Tab, Ctrl+R or another such key changed it, or because you left it unfinished
@@ -54,9 +58,9 @@ A line is not typed if the terminal has moved on to a production machine since t
 
 ## Secrets
 
-The agent does not type when the program hides what is typed, or when the row of the cursor asks for a password, passphrase, token, PIN, OTP, API key, secret key or code. It asks you to type it.
+The agent does not type when the program hides what is typed, or when the row of the cursor ends in `:` or `?` and asks for a password, passphrase, token, PIN, OTP, API key, secret key, or a code such as a login or verification code. It asks you to type it.
 
-A full-screen program on its own screen, such as an editor, is only checked for hidden typing. tmux and screen use that screen too, and there the row is still checked. The check is made before each line, so the rest of a text is not typed into a prompt that the first line opened. Ctrl+C is still typed. A prompt for a secret that is worded another way, in a program that reads keys one by one, is not recognised.
+A full-screen program on its own screen, such as an editor, is only checked for hidden typing. tmux and screen use that screen too, and there the row is still checked. The check is made before each line and key, so the rest of a text is not typed into a prompt that the first line opened. Ctrl+C is still typed. A prompt for a secret that is worded another way, in a program that reads keys one by one, is not recognised.
 
 What you type in a visit can still be on the screen. In what the agent reads, each piece of 6 characters or more that you typed shows as `[typed by the user]`. A piece is what you typed between two control keys, such as Enter, Tab or an arrow. A shorter piece, or a value that the program prints in another form, is not masked.
 

@@ -1,3 +1,7 @@
+---
+description: Run a prompt, write to the agent while it works, stop or leave a run, and read what it changed.
+---
+
 # Working with slash
 
 One run is one prompt and its answer. slash runs in the current folder, streams its work, saves the session and exits.
@@ -14,7 +18,7 @@ A run starts with one line: the folder and the model.
 / in ~/code/app · anthropic/claude-opus-5-6
 ```
 
-A new session adds `· new session`. The global conversation starts with `/ global in`.
+A thinking level that you chose follows the model. A session started with `new` adds `· new session`. The [global conversation](./sessions#the-global-conversation) starts with `/ global in`.
 
 A run goes on with the current [session](./sessions) of the folder. Use `new` to start another. Runs in different sessions of one folder can work at the same time. A session takes one run at a time.
 
@@ -26,7 +30,7 @@ The tool calls between two pieces of the answer form one group:
 └ Read package.json
 ```
 
-A path in the folder is shown relative to it. A path under your home starts with `~`. A line below shows what the run is doing.
+A path in the folder is shown relative to it. A path under your home starts with `~`. A [line below](#the-last-line) shows what the run is doing.
 
 An edit shows the lines that it changed, each with its line number:
 
@@ -38,15 +42,11 @@ An edit shows the lines that it changed, each with its line number:
 │ 43 +  return round(sum);
 ```
 
-At most 8 rows are shown, the changed lines first. When not all of them fit, at most 3 are removed lines if there are enough added ones. A row such as `… 12 more lines` counts the rest, and the [details](#details) show them. A source line is one row, cut to the width. At most 400 lines of one edit are kept.
-
-On a terminal the answer is shown as rendered Markdown. The text is gray. Green marks the `/` of the first line, the `›` of your messages, the dot of work that runs and the names of keys. A failed call has a red dot. Code blocks and changed lines color comments, strings, numbers and keywords of common languages. A block in another language stays plain.
-
-The colors follow `COLORFGBG` and assume a dark background without it. `COLORTERM=truecolor` gives the exact green. `NO_COLOR` turns the colors off.
+On a terminal the answer is shown as rendered Markdown.
 
 ## Steer a run
 
-While the agent works, press `/` to write to it. A `›` line opens under the answer. This needs a terminal for both the keyboard and stderr.
+While the agent works, press `/` to write to it. A `›` line opens under the answer. Press `!` instead to run a [command of your own](./your-commands#while-the-agent-works). This needs a terminal for both the keyboard and stderr.
 
 | Key         | Effect                                                        |
 | ----------- | ------------------------------------------------------------- |
@@ -54,13 +54,15 @@ While the agent works, press `/` to write to it. A `›` line opens under the an
 | Enter again | send it now: the running command goes to the background       |
 | Ctrl+Enter  | both in one press, on terminals that tell it apart from Enter |
 | Tab         | send: the agent takes it after its present answer             |
-| Esc         | close the line, send nothing. Press again to stop             |
+| Esc, Ctrl+D | close the line, send nothing. Then Esc stops the run          |
 
 - A message shows as `› text · queued` until the agent takes it.
 - A step lasts as long as its tool calls. While a command of the agent runs, the row adds `· enter again sends it now`. Press Enter again, with no line open. The command [goes on in the background](./background-work#send-a-message-now) and the agent reads your message. A narrow terminal leaves the words out.
 - The run stays open until every message is answered, and while the line is open.
 - Ctrl+C or a failed run drops what was not taken and prints each text in a `Not sent:` line. This includes messages that a killed run had queued. A chat puts the text back at the next `›`.
 - A paste never opens the line. In a chat, `/` is a normal character once you have typed other text.
+
+Ctrl+T goes to the next [thinking level](./models#thinking) of the model.
 
 ## Stop or leave a run
 
@@ -74,7 +76,7 @@ While the agent works, press `/` to write to it. A `›` line opens under the an
 While the agent waits for a command or a [subagent](./subagents), the activity row says `esc stops it`, where there is room.
 
 - The first press stops only that work, here and on a [machine](./machines). The agent gets the output so far, hears that you stopped it, and goes on. A line says `Stopped 1 command · again stops the answer`.
-- A command or subagent that has not started yet, for example while its risk is judged, is stopped too and never starts.
+- A command or subagent that has not started yet, for example while slash checks if it has to ask, is stopped too and never starts.
 - A call that is just ending or moving to the background is left alone. The line says `Nothing was stopped · again stops the answer`.
 - A second press within 3 seconds stops the whole answer. Later, a press is a first press again.
 - With nothing in front, the first press stops the answer at once.
@@ -84,7 +86,7 @@ While the agent waits for a command or a [subagent](./subagents), the activity r
 - While a run only waits for background work, Esc does nothing.
 - A signal from `kill`, a closed pipe, or a script stops the whole run at once.
 
-A failed run exits with code 1. A command that still runs when slash is stopped is ended too. If a run dies before it ends, the next run finishes it first.
+A failed run exits with code 1. When it failed on a usage limit, the network or a login, the error ends with what to do next. A command that still runs when slash is stopped is ended too. If a run dies before it ends, the next run finishes it first.
 
 ## Close the terminal
 
@@ -110,17 +112,24 @@ A run that changed files ends with a short list, just above the line of figures:
 
 It counts what changed in the folder, by the tools and by commands, as [undo](./undo) records it. A file that you save while a tool runs is listed too: [`/ undo`](./undo) lists the files and asks before it changes anything. In a chat it covers the last message only, and the command is `/undo`. A run that is stopped or fails shows it too.
 
-- At most 5 files are named, the most changed lines first. A new or deleted file says so. A binary file has no counts.
-- A file over 5 MB or one that cannot be read has no counts. Then the list does not offer undo. It does not offer it either while another run works in the folder.
-- There is no list when slash is not sure of it: a [folder without a snapshot](./undo#folders-without-a-snapshot), no `git`, a file [left alone](./undo#files-left-alone) by undo, another run that changed files here, a resumed run, a command left over from the run before or still running when a chat shows its answer, or a record that is not ready within 300 ms.
-- A [job](./background-runs#a-job-works-alone) that works in a copy has its own report instead.
+## Pipes and scripts
+
+```bash
+git diff | / review this change
+/ summarize the changelog > summary.md
+```
+
+- The answer goes to stdout. Everything else goes to stderr.
+- On a terminal the answer streams. When stdout is piped, each message is written once it is complete, so a failed attempt leaves nothing there.
+- When stdin is piped, the prompt waits for it to end. In a script with nothing to pipe, add `</dev/null`.
+- Without a terminal nothing waits for you. A step that [needs your yes](./questions) is not done.
 
 ## The last line
 
-While the agent works, the line shows the time, the size of the context and the tokens that this answer used:
+While the agent works, the line shows `Thinking`, `Working` while tools run, or `Retrying` with the number of the try. Then come the time, the size of the context and the tokens that this answer used:
 
 ```text
-Working (65s) · 291K/1M · ↑1.9M ↓22.9k
+• Working (65s) · 291K/1M · ↑1.9M ↓22.9k
 ```
 
 In a narrow terminal the arrows are left out first, then the size.
@@ -152,23 +161,34 @@ The chat stays short. Ctrl+O opens the details on their own page: the thinking o
 - When a single run ends while the page is open, the page stays until you close it.
 - It has the turns since `/` started, and the earlier turns of a chat that you resume. A very long history loses its oldest lines, and the page says so.
 - The thinking is the summary that the provider sends. Some models send none.
-- At most 100 lines of output are shown per command: the first 20 and the last 80.
 - A `· ctrl+o` hint on the line below means that there is something to show.
 
 Keys are read while a run works, when stdin and stderr are terminals and the run is in the foreground.
 
-## Pipes and scripts
+## Display details
 
-```bash
-git diff | / review this change
-/ summarize the changelog > summary.md
-```
+### Colors
 
-- The answer goes to stdout. Everything else goes to stderr.
-- On a terminal the answer streams. When stdout is piped, each message is written once it is complete, so a failed attempt leaves nothing there.
-- When stdin is piped, the prompt waits for it to end. In a script with nothing to pipe, add `</dev/null`.
-- Without a terminal nothing waits for you. A [risky action](./questions) is refused.
+The text of the answer is gray. Green marks the `/` of the first line, the `›` of your messages, the dot of work that runs and the names of keys. A failed call has a red dot. Code blocks and added lines color comments, strings, numbers and keywords of common languages. Removed lines are red. A block in another language stays plain.
 
-## Two processes
+The colors follow `COLORFGBG` and assume a dark background without it. `COLORTERM=truecolor` gives the exact green. `NO_COLOR` turns the colors off.
+
+### Changed lines and files
+
+At most 8 rows are shown, the changed lines first. When not all of them fit, at most 3 are removed lines if there are enough added ones. A row such as `… 12 more lines` counts the rest, and Ctrl+O shows them. A source line is one row, cut to the width. At most 400 lines of one edit are kept.
+
+The list at the end of a run names at most 5 files, the most changed lines first. A new or deleted file says so. A binary file has no counts.
+
+### Command output
+
+At most 100 lines of output are shown per command: the first 20 and the last 80. While a command runs, only its last lines are shown. When slash did not keep the start of a long output, a first line counts what is missing and the end follows.
+
+### When there is no list of changes
+
+- A file over 5 MB or one that cannot be read has no counts. Then the list does not offer undo. It does not offer it either while another run works in the folder.
+- There is no list when slash is not sure of it: a [folder without a snapshot](./undo#folders-without-a-snapshot), no `git`, a file [left alone](./undo#files-left-alone) by undo, another run that changed files here, a resumed run, a command left over from the run before or still running when a chat shows its answer, or a record that is not ready within 1 second.
+- A [job](./background-runs#a-job-works-alone) that works in a copy has its own report instead.
+
+### Two processes
 
 On a terminal, under a shell with job control, the agent works in a process of its own and `/` is its screen. The run goes on when its [terminal closes](#close-the-terminal). It ends on Ctrl+C, and when the screen gets SIGTERM or SIGQUIT. Pipes and scripts use one process. When the second process cannot start, a line says so, and Ctrl+B is not possible in that run.

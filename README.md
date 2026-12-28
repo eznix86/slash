@@ -2,18 +2,16 @@
 
 # slash
 
-A coding agent for the terminal. You type `/` and what you want done.
+**Type `/` and get it done.** An open source agent for your shell and your servers.
 
-- Reads, writes, edits and runs commands in the current folder
-- Saves each session, and runs in the background with Ctrl+B
-- Asks before a risky action
-- Undoes the file changes of a run
-- Works on your other machines over SSH
-- Uses your own provider login or API key, or Ollama
+- **Background tasks:** each works in its own copy of your project
+- **Ask and fix:** ask what is wrong, then let it fix it
+- **Servers:** it works over SSH, and asks before it changes a machine that you mark as production
+- **Undo:** take back a run, and what its shell commands changed
 
 ```text
 $ / explain this project
-/ in ~/code/app · anthropic/claude-opus-5-6
+/ in ~/code/app · anthropic/claude-opus-5-6 · new session
 
 ● Ran a command, read a file ✓
 ├ Ran ls -la

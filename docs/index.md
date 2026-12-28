@@ -1,8 +1,8 @@
 ---
 layout: page
-title: slash, a coding agent for the terminal
+title: "slash: type / and get it done"
 titleTemplate: false
-description: slash is a coding agent for the terminal. Type / and what you want done, in the folder where you work.
+description: An open source agent for your shell and your servers.
 sidebar: false
 aside: false
 search: false

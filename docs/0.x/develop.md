@@ -1,3 +1,7 @@
+---
+description: Build slash from source, run its checks, add a command, and work on these docs.
+---
+
 # Develop
 
 slash is built on [Pi Durable](https://pi.dev/durable) and [Bun](https://bun.sh) 1.5.
@@ -18,9 +22,11 @@ bun lint
 bun fmt
 ```
 
+`scripts/check.sh` installs, checks, builds and runs every test, as the release does.
+
 ## Layout
 
-Each folder in `src` may import only the folders below it in this table. `bun lint` checks this. Always import with `~/`.
+`bunfig.toml` holds the import rules, and `bun lint` checks them. Always import with `~/`. This is what each folder of `src` contains:
 
 | Path                  | Content                                   |
 | --------------------- | ----------------------------------------- |
@@ -34,18 +40,22 @@ Each folder in `src` may import only the folders below it in this table. `bun li
 | `models/`             | providers, models and the default model   |
 | `machines/`           | the saved machines and SSH                |
 | `console/`            | everything drawn or typed                 |
+| `jobs/`               | the copy of a job and its delivery        |
+| `updates/`            | the signed updates                        |
 | `todos/`              | the todo list and its file                |
 | `memory/`             | the notes and their files                 |
 | `config/`             | names, paths and settings                 |
+| `undo/`               | the snapshots and undo                    |
+| `sandbox/`            | the experimental sandbox                  |
 | `support/`            | locks and signals                         |
-
-`agent/` and `sessions/` do not import each other. `tasks/` does not import `console/`.
 
 ## Add a command
 
 1. Add one line to the table in `commands/command-line/words.ts`.
 2. Add it to `Action` in `commands/command-line/action.ts` and to `wordAlone` in `commands/command-line/word-actions.ts`.
 3. Write `commands/<name>.ts`, which takes `app`, and call it in `kernel.ts`.
+4. When it works in a chat, add it to `SLASH_COMMANDS` in `commands/chat/chat-switch.ts`.
+5. When it takes arguments, add it to `IN_SCRIPTS` in `commands/command-line/word-actions.ts`.
 
 ## These docs
 

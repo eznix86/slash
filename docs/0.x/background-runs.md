@@ -1,6 +1,18 @@
-# Background runs
+---
+description: Run a prompt in the background, get your shell back, and follow or stop the task with / tasks.
+---
 
-A background run works in its own process and returns your shell at once.
+# Background tasks
+
+A background task, or background run, works in its own process and returns your shell at once. For work that a chat starts beside its answer, such as a dev server, see [Parallel work in a chat](./background-work).
+
+| Started with                                 | Where it works                                  | What it knows of the conversation | How the result comes back            |
+| -------------------------------------------- | ----------------------------------------------- | --------------------------------- | ------------------------------------ |
+| `/ -b`                                       | usually [its own copy](#its-own-copy)           | nothing, it is a new session      | changes are delivered to your folder |
+| [Ctrl+B](#send-a-run-to-the-background)      | your folder                                     | all of it, it is the same run     | changes are made as it works         |
+| [the agent](#tasks-the-agent-starts), `task` | the current folder, or one that the agent names | only the prompt the agent writes  | changes are made as it works         |
+
+slash tells you when each one ends, and `/ tasks` shows what it answered.
 
 ```bash
 / -b run the slow test suite and fix it
@@ -11,17 +23,18 @@ A background run works in its own process and returns your shell at once.
 
 ## A job works alone
 
-A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still asks before a [risky action](./questions), and when a wrong choice would cost much.
+A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still [asks first](./questions) where a run would, and when a choice matters much.
 
 ```text
-Task 4 works in its own copy of the project: fix the login test · / tasks to look
+Task 4 works in its own copy of the project: fix the login test
+· / tasks to look
 ```
 
 ### Its own copy
 
 The job works in a copy of the project, so you can go on with your files. The project is the git repository around your folder, or else the folder. The copy holds everything, also uncommitted changes and ignored files such as `node_modules` and `.env`. It is in `~/.slash/_copies`, and on macOS and many Linux disks it takes little space. The session, memory, todos and the task belong to your folder, not to the copy.
 
-A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, and in a linked worktree, a submodule or a project whose `.git` is a link. It does the same when the copy cannot be made, and names the reason.
+A job works in your folder itself, and says so, when the folder is your home folder or above it, in the global conversation, without `git`, in a linked worktree or a submodule, and in a project whose `.git` is a link or that holds `~/.slash`. It does the same when the copy cannot be made, and names the reason.
 
 ### Delivery
 
@@ -44,7 +57,7 @@ A failed or stopped job delivers nothing. Its task says `changes are in <path>`.
 
 While a job copies or delivers, you can open it. It says that it is preparing, then opens.
 
-Ctrl+B and tasks that the agent starts work in your folder, as before. So does a task that you go on with `c`.
+Ctrl+B and tasks that the agent starts work in your folder. So does a task that you go on with `c`.
 
 ## The list of tasks
 
@@ -53,12 +66,14 @@ Ctrl+B and tasks that the agent starts work in your folder, as before. So does a
 | Key                           | Effect                                            |
 | ----------------------------- | ------------------------------------------------- |
 | ↑ ↓                           | move                                              |
-| Enter                         | open a running task, or print an ended one        |
+| Enter                         | open a task that runs or waits, or print it       |
 | `c`                           | go on with an ended task, as a chat in its folder |
 | `x`, Backspace, Delete, twice | stop a running task, or remove an ended one       |
 | Esc                           | close                                             |
 
-Removing a task keeps its session, and deletes its copy. When the copy holds changes that were not delivered, the list says so before the second press. The newest 50 ended tasks are kept, and all that have such a copy. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it.
+Removing a task keeps its session, and deletes its copy. When the copy holds changes that were not delivered, the list says so before the second press. The newest 50 ended tasks are kept, and all that have such a copy. An ended task prints its last question and everything after it. An interrupted run is resumed before you go on with it. A task that does not respond is printed, not opened.
+
+Rows marked `└` show what still works under a task. Enter prints one. `x` twice stops it, closes a terminal or removes a schedule.
 
 In a script:
 
@@ -85,10 +100,11 @@ A waiting task that an older version of slash started goes on in the current one
 
 ## Send a run to the background
 
-Press Ctrl+B in a run or a chat, or [close the terminal](./working#close-the-terminal) while it works. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it finished.
+Press Ctrl+B in a run or a chat, or [close the terminal](./working#close-the-terminal) while it works. A running shell command goes on. The run gets its task number, and an unsent steering line is kept for it. Its session is no longer current, so your next prompt starts a new one. It becomes current again when you open the task and leave it with Esc at `›`.
 
 ```text
-Task 3 works in the background: fix the login test · / tasks to look
+Task 3 works in the background: fix the login test
+· / tasks to look
 you get a notification when it is done
 ```
 
@@ -96,13 +112,13 @@ The second line comes when `notifications` is on. At the `›` of a chat with no
 
 ## When a run ends
 
-The next `/` on a terminal says once which runs have finished, failed or were interrupted, unless you watched them end:
+The next `/` on a terminal says once which runs have finished, failed or were interrupted, unless you watched them end. It names at most three and counts the rest.
 
 ```text
 Task 3 finished: fix the login test · / tasks
 ```
 
-You also get a system notification. Turn `notifications` off in [settings](./settings) when you do not want it.
+You also get a system notification, also when a task waits for your answer. Turn `notifications` off in [settings](./settings) when you do not want it.
 
 ## Tasks the agent starts
 
