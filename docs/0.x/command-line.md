@@ -8,7 +8,7 @@ description: Look up the options, words and exit codes of the slash command, als
 / [options] <prompt>
 ```
 
-The prompt can also come from stdin. `/` alone shows the help. In a terminal with no provider connected, it asks for one first. The examples use the [alias](./installation#what-is-in-each-shell) `/`. The program is `slash`.
+The prompt can also come from stdin. `/` alone shows the help, with the commands in groups: Start, Look back, Set up, In scripts, Options and While it works. In a terminal with no provider connected, it asks for one first. The examples use the [alias](./installation#what-is-in-each-shell) `/`. The program is `slash`.
 
 ```bash
 / explain this project

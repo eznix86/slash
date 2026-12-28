@@ -1,5 +1,6 @@
 import type { Provider } from "@earendil-works/pi-ai/models";
 import { authenticate, type SignIn } from "~/auth/connect.ts";
+import type { Heading } from "~/auth/guide-summary.ts";
 import { spelled } from "~/config/name.ts";
 import { type JudgeSetting, type ModelChoice, modelKey } from "~/config/settings.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -108,9 +109,12 @@ export async function judgeRows(source: Offering, provider: string): Promise<Row
   return [own[0]!, ...suggested, ...own.slice(1), ...others, ...unsuggested, ALWAYS_ASK, ANOTHER];
 }
 
-async function connected(chooser: Chooser, { provider, judge }: Extract<Row, { kind: "connect" }>) {
+type Say = (line: string) => void;
+
+async function connected(chooser: Chooser, { provider, judge }: Extract<Row, { kind: "connect" }>, say: Say) {
   try {
     await authenticate(chooser, provider);
+    say(`${provider.name} is connected`);
     return judge;
   } catch (error) {
     const why = error instanceof Interrupted ? "" : `: ${clean(describeFailure(error))}`;
@@ -119,27 +123,27 @@ async function connected(chooser: Chooser, { provider, judge }: Extract<Row, { k
   }
 }
 
-async function taken(chooser: Chooser, row: Row): Promise<JudgeSetting | undefined> {
+async function taken(chooser: Chooser, row: Row, say: Say): Promise<JudgeSetting | undefined> {
   switch (row.kind) {
     case "judge":
       return row.judge;
     case "connect":
-      return connected(chooser, row);
+      return connected(chooser, row, say);
     case "another":
-      return another(chooser);
+      return another(chooser, say);
     default:
       return row satisfies never;
   }
 }
 
-async function settled(chooser: Chooser, rows: Row[], show: () => Promise<string | undefined>) {
+type Settling = { rows: Row[]; show: () => Promise<string | undefined>; say: Say };
+
+async function settled(chooser: Chooser, { rows, show, say }: Settling) {
   for (;;) {
     const chosen = await show();
     if (chosen === undefined) return undefined;
-    const judge = await taken(
-      chooser,
-      rows.find(({ value }) => value === chosen)!,
-    );
+    const picked = rows.find(({ value }) => value === chosen)!;
+    const judge = await taken(chooser, picked, say);
     if (judge !== undefined) return judge;
   }
 }
@@ -163,47 +167,57 @@ async function everyJudge(chooser: Chooser) {
 
 export async function chooseJudge(chooser: Chooser): Promise<JudgeSetting> {
   const { rows, options, current } = await everyJudge(chooser);
-  const judge = await settled(chooser, rows, () => chooser.terminal.choose(TITLE, options, current));
+  const show = () => chooser.terminal.choose(TITLE, options, current);
+  const judge = await settled(chooser, { rows, show, say: chooser.terminal.note });
   return judge!;
 }
 
-async function another(chooser: Chooser) {
+async function another(chooser: Chooser, say: Say) {
   const { rows, options, current } = await everyJudge(chooser);
-  return settled(chooser, rows, () => chooser.terminal.chooseOrBack(TITLE, options, current));
+  return settled(chooser, { rows, show: () => chooser.terminal.chooseOrBack(TITLE, options, current), say });
 }
 
-function withKept(rows: Row[], kept: JudgeSetting | undefined): Row[] {
-  if (kept === undefined || rows.some(({ value }) => value === shownJudge(kept))) return rows;
-  const value = shownJudge(kept);
-  const label = kept === "automatic" ? AUTOMATIC.label : value;
-  return [{ kind: "judge", value, label, hint: "current", judge: kept }, ...rows];
+const KEPT = "kept";
+
+function withKept(rows: Row[], kept: JudgeSetting | undefined): { rows: Row[]; keeps?: string } {
+  if (kept === undefined) return { rows };
+  const key = shownJudge(kept);
+  if (rows.some(({ kind, value }) => kind === "judge" && value === key)) return { rows, keeps: key };
+  const label = kept === "automatic" ? AUTOMATIC.label : key;
+  return { rows: [{ kind: "judge", value: KEPT, label, hint: "current", judge: kept }, ...rows], keeps: KEPT };
 }
 
-async function answered(chooser: Chooser, rows: Row[], { title, keeps }: { title: string; keeps?: string }) {
+type Answering = Heading & { keeps?: string; say: Say };
+
+async function answered(chooser: Chooser, rows: Row[], { title, about, keeps, say }: Answering) {
   const column = Math.max(...rows.map(({ label }) => Bun.stringWidth(label)));
   const options = rows.map(({ value, label, hint }) => ({ value, label, hint, column }));
-  const judge = await settled(chooser, rows, () => chooser.terminal.chooseOrFirst(title, options, { keeps }));
+  const show = () => chooser.terminal.chooseOrFirst(title, options, { about, keeps });
+  const judge = await settled(chooser, { rows, show, say });
   return judge!;
 }
 
-type Asked = { title: string; isKept?: boolean };
+type Asked = Heading & { isKept?: boolean; isGuided?: boolean };
 
-export async function judgeStep(chooser: Chooser, provider: string, { title, isKept = false }: Asked) {
+export async function judgeStep(chooser: Chooser, provider: string, asked: Asked) {
+  const { title, about, isKept = false, isGuided = false } = asked;
   const { settings, terminal } = chooser;
   const kept = isKept ? await settings.savedJudge() : undefined;
-  const rows = withKept(await judgeRows(chooser, provider), kept);
-  const keeps = kept === undefined ? undefined : shownJudge(kept);
-  const judge = await answered(chooser, rows, { title, keeps });
+  const { rows, keeps } = withKept(await judgeRows(chooser, provider), kept);
+  const say = isGuided ? () => {} : terminal.note;
+  const judge = await answered(chooser, rows, { title, about, keeps, say });
   await settings.saveJudge(judge);
-  terminal.note(`Judge model: ${shownJudge(judge)} · ${spelled("settings")} judge-model changes it`);
+  say(`Judge model: ${shownJudge(judge)} · ${spelled("settings")} judge-model changes it`);
 }
 
 export const JUDGE_QUESTION = "Who checks commands before they run?";
+
+export const JUDGE_ABOUT = "It says which commands you must approve";
 
 export async function askJudge(chooser: Chooser, { provider }: ModelChoice) {
   const { settings, terminal } = chooser;
   if (!terminal.opensScreens || isForeground() === false) return;
   if (!(await settings.isOn("ask-first")) || (await settings.savedJudge()) !== undefined) return;
   using _keyboard = terminal.holdKeyboard();
-  await judgeStep(chooser, provider, { title: JUDGE_QUESTION });
+  await judgeStep(chooser, provider, { title: JUDGE_QUESTION, about: JUDGE_ABOUT });
 }

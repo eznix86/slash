@@ -15,7 +15,8 @@ import type { Screen } from "~/console/rendering/screen.ts";
 
 const BACK = "\0back";
 
-type Kept<T> = { note?: string; keeps?: T };
+type Kept<T> = { about?: string; keeps?: T };
+type Shown<T> = { about?: string; initialValue?: T };
 
 export type QuestionsOptions = {
   screen: Screen;
@@ -80,10 +81,13 @@ export function createQuestions({
     choose<T extends string>(title: string, options: Option<T>[], initialValue?: string, signal?: AbortSignal) {
       return ask(listPrompt({ title, options, initialValue, rows, around }, palette), signal);
     },
-    chooseOrFirst<T extends string>(title: string, options: Option<T>[], { note, keeps }: Kept<T> = {}) {
+    chooseAbout<T extends string>(title: string, options: Option<T>[], { about, initialValue }: Shown<T> = {}) {
+      return ask(listPrompt({ title, options, initialValue, rows, around, about }, palette));
+    },
+    chooseOrFirst<T extends string>(title: string, options: Option<T>[], { about, keeps }: Kept<T> = {}) {
       const words = keeps === undefined ? "esc takes the first" : "esc keeps it";
       const escape = { answer: keeps ?? options[0]!.value, words };
-      return ask(listPrompt({ title, options, initialValue: keeps, rows, around, note, escape }, palette));
+      return ask(listPrompt({ title, options, initialValue: keeps, rows, around, about, escape }, palette));
     },
     async chooseOrBack<T extends string>(title: string, options: Option<T>[], initialValue?: string) {
       const escape = { answer: BACK, words: "esc goes back" };

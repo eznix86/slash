@@ -84,8 +84,8 @@ test("a chat never reads stdin", async () => {
 test("the help names the program, its commands and its options", () => {
   for (const part of [
     "Usage: / [options] <prompt>",
-    "providers, provider, p",
-    "models, model, m",
+    "(provider, p)",
+    "(model, m)",
     "--new",
     "--model <id>",
     "-i, --interactive",

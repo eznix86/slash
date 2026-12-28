@@ -50,13 +50,20 @@ test("the whole guide with enter saves every answer and ends with what to try ne
   await answers(run, `6 of 6  ${QUESTION}`);
 
   expect(await run.child.exited).toBe(0);
-  for (const hint of ["reads files, searches the web", "changes code", "shortens long conversations"]) {
-    expect(run.screen()).toContain(hint);
-  }
+  expect(run.screen()).not.toMatch(/is connected|Default model|Explore model:|Judge model/);
   expect(run.display()).toEndWith(
     [
-      "/ setup runs this guide again",
-      "/ settings has the rest: chat, notifications, cost limit and more",
+      "✓ slash is ready",
+      "",
+      "  Main model     small",
+      "  Explore        same as the main model",
+      "  Worker         same as the main model",
+      "  Summaries      same as the main model",
+      "  Checks         Judge",
+      "",
+      "/ setup      runs this guide again",
+      "/ settings   has the rest: chat, notifications, cost limit and more",
+      "",
       "Try: / what does this folder do?",
     ].join("\n"),
   );
@@ -89,14 +96,14 @@ test("a guide that was stopped goes on at the first step without an answer", asy
 
   const after = startInTerminal(project, []);
   expect(await after.child.exited).toBe(0);
-  expect(after.screen()).toContain("Words. A first word");
+  expect(after.screen()).toContain("Usage: / [options] <prompt>");
 });
 
 test("a person who is already connected never sees the guide", async () => {
   await home(["alpha"]);
   const run = startInTerminal(project, []);
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toContain("Words. A first word");
+  expect(run.screen()).toContain("Usage: / [options] <prompt>");
   expect(run.screen()).not.toContain("of 6");
 });
 
@@ -109,7 +116,7 @@ test("a first prompt goes through the guide, is then answered, and the judge is 
   expect(run.screen()).toContain("small has seen 1: hello");
   expect(run.screen()).not.toContain("Try: ");
   expect(run.screen().split(QUESTION)[0]).not.toContain("small has seen");
-  expect(run.screen().match(/Judge model: /g)).toHaveLength(1);
+  expect(run.screen().match(/  Checks  /g)).toHaveLength(1);
 });
 
 test("with ask first off there are five steps", async () => {
@@ -337,7 +344,42 @@ test("/ setup keeps a main model that is not in the short list", async () => {
   expect((await stored()).model).toEqual(CHOSEN_SMALL.model);
 });
 
-test("on 30 columns every step and every closing line is readable", async () => {
+const EXPLAINED = [
+  ["1 of 6  Connect a provider", "The service that runs the models"],
+  ["2 of 6  Your main model", "Answers you and does the work"],
+  ["3 of 6  Model for explore", "Reads files and searches the web"],
+  ["4 of 6  Model for worker", "Changes code for the main model"],
+  ["5 of 6  Model for summaries", "Shortens long conversations"],
+  [`6 of 6  ${QUESTION}`, "It says which commands you must approve"],
+] as const;
+
+test.each([
+  [80, 24],
+  [30, 24],
+  [80, 12],
+  [30, 12],
+])("at %i columns and %i rows each step explains itself above its choices", async (columns, rows) => {
+  await home([]);
+  const run = startInTerminal(project, [], { NO_COLOR: "1" }, { columns, rows });
+  const flat = () => run.display().replace(/\s+/g, " ");
+  for (const [index, [title, about]] of EXPLAINED.entries()) {
+    await run.shows(`${index + 1} of 6`);
+    await run.shows("esc");
+    while (!flat().includes(`${title} ${about}`.replace(/\s+/g, " "))) await Bun.sleep(20);
+    expect(flat().indexOf("›", flat().indexOf(about))).toBeGreaterThan(0);
+    run.type(index === 0 ? "alpha\r" : "\r");
+    if (index === 0) await answers(run, "Enter Alpha API key", "k\r");
+  }
+  expect(await run.child.exited).toBe(0);
+  expect(
+    run
+      .display()
+      .split("\n")
+      .every((line) => Bun.stringWidth(line) <= columns),
+  ).toBe(true);
+});
+
+test("on 30 columns the summary puts each value under its label", async () => {
   await home([]);
   const run = startInTerminal(project, [], {}, { columns: 30, rows: 40 });
   await answers(run, "1 of 6", "alpha\r");
@@ -349,7 +391,89 @@ test("on 30 columns every step and every closing line is readable", async () => 
   expect(await run.child.exited).toBe(0);
   const shown = run.display();
   expect(shown.split("\n").every((line) => Bun.stringWidth(line) <= 30)).toBe(true);
-  expect(shown.replaceAll("\n", " ")).toContain("chat, notifications, cost limit and more");
+  expect(shown).toContain("  Explore\n      same as the main model");
+  expect(shown.replace(/\s+/g, " ")).toContain("chat, notifications, cost limit and more");
+});
+
+test.each([80, 30])("at %i columns a guide left halfway says what stays set", async (columns) => {
+  await home([]);
+  const run = startInTerminal(project, [], {}, { columns, rows: 40 });
+  await connectsAlpha(run);
+  await answers(run, "3 of 6", "\x03");
+  expect(await run.child.exited).toBe(130);
+  const flat = run.display().replace(/\s+/g, " ");
+  expect(flat).toContain("⚠ Setup stopped. This stays set: Connected Alpha Main model small");
+  expect(flat).toContain("/ goes on with the guide");
+  expect(flat).not.toContain("/ setup");
+  expect(flat).not.toContain("Explore same");
+
+  const next = startInTerminal(project, [], {}, { columns, rows: 40 });
+  await next.shows("3 of 6");
+  expect(next.screen()).not.toContain("1 of 6");
+  expect(next.screen()).not.toContain("2 of 6");
+  next.type("\x03");
+  expect(await next.child.exited).toBe(130);
+});
+
+test("/ setup left halfway says that / setup runs the guide again", async () => {
+  await home(["alpha"], CHOSEN_SMALL);
+  const run = startInTerminal(project, ["setup"]);
+  await answers(run, "1 of 6");
+  await answers(run, "2 of 6", "\x03");
+  expect(await run.child.exited).toBe(130);
+  const flat = run.display().replace(/\s+/g, " ");
+  expect(flat).toContain("/ setup runs the guide again");
+  expect(flat).not.toContain("goes on with the guide");
+});
+
+async function keepsAll(env: Record<string, string> = {}) {
+  const run = startInTerminal(project, ["setup"], env);
+  for (const step of [1, 2, 3, 4, 5, 6]) await answers(run, `${step} of 6`, "\x1b");
+  expect(await run.child.exited).toBe(0);
+  return run.display();
+}
+
+test("esc keeps a judge that is no longer connected and does not ask for its key", async () => {
+  const model = { provider: "beta", modelId: "shared" };
+  await home(["beta"], { model, exploreModel: null, workerModel: null, summaryModel: null, judgeModel: JUDGE });
+  const shown = await keepsAll();
+  expect(shown).toContain("Checks         Judge · not connected");
+  expect(shown).not.toContain("Enter Alpha API key");
+  expect(await stored()).toMatchObject({ judgeModel: JUDGE });
+});
+
+test("models of a provider that is no longer connected are marked, and slash is not ready", async () => {
+  const lost = { provider: "alpha", modelId: "small" };
+  const judge = lost;
+  await home(["beta"], { model: lost, exploreModel: BIG, workerModel: null, summaryModel: SHARED, judgeModel: judge });
+  const shown = await keepsAll(table("beta/shared"));
+  expect(shown).toContain("⚠ The main model is not connected");
+  expect(shown).not.toContain("slash is ready");
+  expect(shown).toContain("Main model     small · not connected");
+  expect(shown).toContain("Explore        big · not connected");
+  expect(shown).toContain("Worker         same as the main model");
+  expect(shown).toContain("Summaries      shared\n");
+  expect(shown).toContain("Checks         small · not connected");
+  expect(shown).toContain("/ models     chooses another model");
+});
+
+test.each([
+  ["two providers", ["alpha", "beta"], "shared · Alpha", "shared · Beta"],
+  ["one provider", ["alpha"], "shared\n", "shared · not connected"],
+])("with %s a model name says its provider only when it must", async (_name, connected, main, explore) => {
+  const own = { provider: "alpha", modelId: "shared" };
+  await home(connected, { ...CHOSEN_SMALL, model: own, exploreModel: SHARED, workerModel: null, summaryModel: null });
+  const shown = await keepsAll(SHORT);
+  expect(shown).toContain(`Main model     ${main}`);
+  expect(shown).toContain(`Explore        ${explore}`);
+});
+
+test("a guide stopped before anything is set says nothing about it", async () => {
+  await home([]);
+  const run = startInTerminal(project, []);
+  await answers(run, "1 of 6", "\x03");
+  expect(await run.child.exited).toBe(130);
+  expect(run.screen()).not.toContain("Setup stopped");
 });
 
 test("on 30 columns the recommended judge is still the first row", async () => {

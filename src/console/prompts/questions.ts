@@ -11,18 +11,18 @@ export type ListQuestion<T extends string> = {
   initialValue?: string;
   rows: () => number;
   around?: () => number;
-  note?: string;
+  about?: string;
   escape?: { answer: T; words: string };
 };
 
 export function listPrompt<T extends string>(
-  { title, options, initialValue, rows, around = nothingAround, note, escape }: ListQuestion<T>,
+  { title, options, initialValue, rows, around = nothingAround, about, escape }: ListQuestion<T>,
   palette: Palette,
 ): Prompt<T> {
   const heading = clean(title);
   const shown = options.map(cleanOption);
   let list = createList(shown, initialValue);
-  const footer = { note: note && clean(note), ...(escape ? { escape: escape.words } : {}) };
+  const footer = { about: about && clean(about), ...(escape ? { escape: escape.words } : {}) };
   return {
     takesEscape: escape !== undefined,
     lines: (columns) => renderList(heading, shown, list, columns, palette, rows(), { ...footer, around: around() }),

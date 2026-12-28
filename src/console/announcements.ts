@@ -44,6 +44,9 @@ export function createAnnouncements({ report, rest, showAllText, cardStyle }: An
     print(lines: string[]) {
       status("print", clean(lines.join("\n")));
     },
+    page(painted: string) {
+      status("print", painted);
+    },
     note(text: string) {
       status("note", clean(text));
     },

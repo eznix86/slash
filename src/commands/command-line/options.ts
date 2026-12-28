@@ -20,13 +20,6 @@ export function readFlags(argv: string[]): Flags {
 
 export function optionsParser() {
   return new Command(COMMAND_NAME)
-    .description(
-      "Runs a coding agent once in the current folder. The prompt can also come from stdin.\n" +
-        "While it works, press / to write to it, and ctrl+t to change how much the model thinks.\n" +
-        "The last line shows the context, the cache hit and the cost.\n" +
-        "It can hand work to up to three subagents at once. Name a model to have them use it.",
-    )
-    .usage("[options] <prompt>")
     .exitOverride()
     .configureOutput({ writeOut: () => {}, writeErr: () => {} })
     .argument("[words...]")

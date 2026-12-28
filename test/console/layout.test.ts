@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, jest, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import { slashCommandTable, wordTable } from "~/commands/command-line/words.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
 import { deletableListPrompt } from "~/console/prompts/deletable-list.ts";
 import { emptyInput } from "~/console/prompts/input.ts";
@@ -20,7 +19,6 @@ import { createScreen } from "~/console/rendering/screen.ts";
 import { undoPrompt } from "~/console/prompts/undo-prompt.ts";
 import { createOverlay } from "~/console/work/overlay.ts";
 import { promptPage } from "~/console/work/prompt-page.ts";
-import { fittedTable } from "~/console/rendering/table.ts";
 import type { Question } from "~/support/question.ts";
 import { emulateScreen } from "~test/support/screen.ts";
 import { createSurface } from "~test/support/surface.ts";
@@ -282,6 +280,11 @@ const many = Array.from({ length: 30 }, (_, at) => at + 1);
 const full = {
   list: (rows: number, around: () => number) => (columns: number) =>
     renderList("Title", options, createList(options), columns, palette, rows, { note: "a note", around: around() }),
+  "list with a line under its title": (rows: number, around: () => number) => (columns: number) => {
+    const about = "It says which commands you must approve";
+    const long = many.map((id) => ({ value: `${id}`, label: `model ${id}` }));
+    return renderList("Title", long, createList(long), columns, palette, rows, { about, around: around() });
+  },
   todos: (rows: number, around: () => number) =>
     todoPrompt(source(many.map((id) => ({ ...todos[0]!, id }))), palette, () => rows, around).lines,
   memory: (rows: number, around: () => number) =>
@@ -381,21 +384,6 @@ test.each([
   expect(line).not.toContain("current");
 });
 
-test.each([80, 30])("at %i columns help breaks between words, under its second column", (columns) => {
-  const lines = fittedTable(slashCommandTable().join("\n"), columns).split("\n");
-  expect(lines.every((line) => line.length <= columns)).toBe(true);
-  expect(lines.join(" ").replace(/\s+/g, " ")).toContain(
-    "talk in the conversation of no folder, or leave it in a chat",
-  );
-  const hang = columns === 80 ? /^ {42}\S/ : /^ {6}\S/;
-  expect(lines.some((line) => hang.test(line))).toBe(true);
-});
-
-test("help that is not on a terminal keeps one line for one word", () => {
-  const table = wordTable().join("\n");
-  expect(fittedTable(table, Infinity)).toBe(table);
-});
-
 const named = (tag: string, hint: string): Option[] => [
   { value: "a", label: "the staging machine", hint, keepsHint: true, tag },
 ];
@@ -440,4 +428,12 @@ test.each([
 test("a list shows its whole key row at 30 columns", () => {
   const lines = plain(renderList("Choose", options, { filter: emptyInput, selected: 0 }, 30, palette, 24));
   expect(lines.slice(-2)).toEqual(["↑↓ select · enter confirm", "esc cancel"]);
+});
+
+test.each([12, 16, 17, 24])("a full list with a line under its title stays in %i rows", (rows) => {
+  const many = Array.from({ length: 30 }, (_, at) => ({ value: `${at}`, label: `model ${at}` }));
+  const about = "It says which commands you must approve";
+  const lines = renderList("6 of 6  Checks", many, createList(many), 30, palette, rows, { about });
+  expect(lines.length).toBeLessThanOrEqual(rows);
+  expect(plain(lines).join(" ")).toContain("approve");
 });

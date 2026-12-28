@@ -202,7 +202,7 @@ test("on a terminal with nothing connected, / alone leads to a provider and a mo
   await passes(run);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("Try: / what does this folder do?");
-  expect(run.screen()).not.toContain("Words. A first word");
+  expect(run.screen()).not.toContain("Usage: / [options]");
 }, 30_000);
 
 test("with nothing connected, --model says so, and on a terminal connects before it reads the name", async () => {

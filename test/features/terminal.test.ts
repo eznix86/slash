@@ -12,7 +12,7 @@ test("on a terminal, no words at all print the help", async () => {
   const run = startInTerminal(project, []);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toMatch(/███████████\r?\n[\s\S]*Usage: \/ \[options\] <prompt>/);
-  expect(run.screen()).toContain("providers, provider, p");
+  expect(run.screen()).toContain("(provider, p)");
 });
 
 test("Ctrl+C while the spinner is thinking exits 130", async () => {

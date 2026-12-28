@@ -25,7 +25,7 @@ test("the binary shows its help from another folder", async () => {
   const { stdout, exitCode } = await run(["--help"], elsewhere);
   expect(exitCode).toBe(0);
   expect(stdout).toStartWith("Usage: / [options] <prompt>");
-  expect(stdout).toContain("providers, provider, p");
+  expect(stdout).toContain("(provider, p)");
 });
 
 test("the binary ignores the .env and bunfig.toml of the folder it runs in", async () => {

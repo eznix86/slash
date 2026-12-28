@@ -1,7 +1,10 @@
 import { retiredNote, settingNamed } from "~/config/setting-table.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
+export type Group = "start" | "look" | "setup" | "keys";
+
 type Word = {
+  group: Group;
   aliases: readonly string[];
   position: "first" | "alone" | "chat";
   inChat: boolean;
@@ -11,9 +14,16 @@ type Word = {
 };
 
 export const WORDS = {
-  new: { aliases: ["n"], position: "first", inChat: true, switches: true, does: "start a new session" },
-  chat: { aliases: ["c"], position: "first", inChat: false, does: "chat, as -i" },
+  chat: {
+    group: "start",
+    aliases: ["c"],
+    position: "first",
+    inChat: false,
+    does: "chat: ask again after each answer, as -i",
+  },
+  new: { group: "start", aliases: ["n"], position: "first", inChat: true, switches: true, does: "start a new session" },
   global: {
+    group: "start",
     aliases: ["g"],
     position: "first",
     inChat: true,
@@ -21,13 +31,14 @@ export const WORDS = {
     does: "talk in the conversation of no folder, or leave it in a chat",
   },
   b: {
+    group: "start",
     aliases: [],
     position: "first",
     inChat: true,
     does: "run the prompt in the background, as -b. Alone, as tasks",
   },
-  tasks: { aliases: ["task"], position: "alone", inChat: true, does: "list, open and stop background runs" },
   sessions: {
+    group: "look",
     aliases: ["session", "s"],
     position: "alone",
     inChat: true,
@@ -35,30 +46,23 @@ export const WORDS = {
     switches: true,
     does: "choose a session",
   },
-  models: {
-    aliases: ["model", "m"],
-    position: "alone",
-    inChat: true,
-    switches: true,
-    does: "choose the default model",
-  },
-  providers: { aliases: ["provider", "p"], position: "alone", inChat: false, does: "connect or disconnect a provider" },
-  setup: { aliases: [], position: "alone", inChat: false, does: "choose the provider and models again, step by step" },
   history: {
+    group: "look",
     aliases: [],
     position: "alone",
     inChat: true,
     takesGlobal: true,
     does: "print the whole conversation",
   },
-  usage: {
-    aliases: ["insight"],
+  tasks: {
+    group: "look",
+    aliases: ["task"],
     position: "alone",
     inChat: true,
-    takesGlobal: true,
-    does: "show what fills the context, cache misses and cost",
+    does: "list, open and stop background runs",
   },
   todos: {
+    group: "look",
     aliases: ["todo", "t"],
     position: "alone",
     inChat: true,
@@ -66,43 +70,78 @@ export const WORDS = {
     does: "show and edit the todo list",
   },
   undo: {
+    group: "look",
     aliases: [],
     position: "alone",
     inChat: true,
     takesGlobal: true,
     does: "put the files back as they were before the last run",
   },
-  memory: {
-    aliases: ["memories"],
+  usage: {
+    group: "look",
+    aliases: ["insight"],
     position: "alone",
     inChat: true,
     takesGlobal: true,
-    does: "show and edit what the agent remembers",
-  },
-  machines: {
-    aliases: ["machine"],
-    position: "alone",
-    inChat: true,
-    does: "add and remove the machines that the agent reaches over SSH",
-  },
-  cron: { aliases: [], position: "alone", inChat: true, does: "list, open and remove schedules" },
-  settings: {
-    aliases: ["setting", "config", "configs"],
-    position: "alone",
-    inChat: true,
-    takesGlobal: true,
-    does: "show and change the settings",
+    does: "show what fills the context, cache misses and cost",
   },
   compact: {
+    group: "look",
     aliases: [],
     position: "alone",
     inChat: true,
     takesGlobal: true,
     does: "summarize the conversation to make it smaller. In a chat, words after it say what to keep",
   },
-  update: { aliases: [], position: "alone", inChat: true, does: "update slash to the newest version" },
-  help: { aliases: ["h"], position: "alone", inChat: true, does: "show the help" },
-  exit: { aliases: ["quit"], position: "chat", inChat: true, does: "leave the chat" },
+  setup: {
+    group: "setup",
+    aliases: [],
+    position: "alone",
+    inChat: false,
+    does: "choose the provider and models again, step by step",
+  },
+  providers: {
+    group: "setup",
+    aliases: ["provider", "p"],
+    position: "alone",
+    inChat: false,
+    does: "connect or disconnect a provider",
+  },
+  models: {
+    group: "setup",
+    aliases: ["model", "m"],
+    position: "alone",
+    inChat: true,
+    switches: true,
+    does: "choose the default model",
+  },
+  settings: {
+    group: "setup",
+    aliases: ["setting", "config", "configs"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show and change the settings",
+  },
+  machines: {
+    group: "setup",
+    aliases: ["machine"],
+    position: "alone",
+    inChat: true,
+    does: "add and remove the machines that the agent reaches over SSH",
+  },
+  memory: {
+    group: "setup",
+    aliases: ["memories"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "show and edit what the agent remembers",
+  },
+  cron: { group: "setup", aliases: [], position: "alone", inChat: true, does: "list, open and remove schedules" },
+  update: { group: "setup", aliases: [], position: "alone", inChat: true, does: "update slash to the newest version" },
+  help: { group: "setup", aliases: ["h"], position: "alone", inChat: true, does: "show the help" },
+  exit: { group: "keys", aliases: ["quit"], position: "chat", inChat: true, does: "leave a chat, as esc does" },
 } as const satisfies Record<string, Word>;
 
 export const DELETE_SESSION = "delete";
@@ -237,30 +276,17 @@ export function typedLine(message: string): TypedLine {
   return { kind: "prompt", prompt: message };
 }
 
-export function wordTable() {
-  const words = names()
-    .filter((name) => WORDS[name].position !== "chat")
-    .map((name): Row => [spellings(name).join(", "), `${WORDS[name].position}: ${WORDS[name].does}`]);
-  return table([
-    ...words,
-    [`sessions ${DELETE_SESSION} <id>`, "delete one session"],
-    [TASK_VERBS.map((verb) => `tasks ${verb} <n>`).join(", "), "one background run, in a script"],
-    [`undo [${UNDO_BACK}] [${UNDO_YES}]`, "undo, or take the last undo back, in a script"],
-    [`cron ${REMOVE_SCHEDULE} <id>`, "remove one schedule, in a script"],
-    [MACHINE_VERBS.map((verb) => `machines ${verb} <name>`).join(", "), "one machine, in a script"],
-  ]);
+export function listedWords(group: Group) {
+  return names()
+    .filter((name) => WORDS[name].group === group)
+    .map((name) => {
+      const { aliases, inChat, does }: Word = WORDS[name];
+      return { name, aliases, inChat, does };
+    });
 }
 
-export function slashCommandTable() {
-  const words = names()
-    .filter((name) => WORDS[name].inChat)
-    .map((name): Row => [
-      spellings(name)
-        .map((spelling) => `/${spelling}`)
-        .join(", "),
-      WORDS[name].does,
-    ]);
-  return table([...words, ["!<command>", "run a shell command yourself and hand the result to the agent"]]);
+export function globalWords() {
+  return names().filter(isAloneWord).filter(takesGlobal);
 }
 
 function names() {
@@ -269,11 +295,4 @@ function names() {
 
 function spellings(name: WordName): string[] {
   return [name, ...WORDS[name].aliases];
-}
-
-type Row = [left: string, right: string];
-
-function table(rows: Row[]) {
-  const widest = Math.max(...rows.map(([left]) => left.length));
-  return rows.map(([left, right]) => `  ${left.padEnd(widest)}  ${right}`);
 }

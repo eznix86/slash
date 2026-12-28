@@ -4,6 +4,7 @@ import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import type { Key } from "~/console/prompts/keys.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { toRows } from "~/console/rendering/rows.ts";
 import { gap } from "~/console/rendering/spacing.ts";
 import { allowedEdits, editsBetween } from "~/support/spelling.ts";
 
@@ -73,7 +74,7 @@ export function editList(options: Option[], list: List, key: Key): List {
   return { filter, selected: isSameText ? list.selected : 0 };
 }
 
-export type ListFooter = { keys?: string; note?: string; escape?: string; around?: number };
+export type ListFooter = { keys?: string; about?: string; note?: string; escape?: string; around?: number };
 
 export function renderList(
   title: string,
@@ -82,14 +83,15 @@ export function renderList(
   columns: number,
   palette: Palette,
   rows = Infinity,
-  { keys, note, escape = "esc cancel", around = 0 }: ListFooter = {},
+  { keys, about, note, escape = "esc cancel", around = 0 }: ListFooter = {},
 ) {
   const found = matching(options, list);
   const heading = Bun.wrapAnsi(Bun.stripANSI(title).replace(/\p{Cc}+/gu, " "), columns, { hard: true }).split("\n");
   const hint = [`↑↓ select · enter confirm · ${escape}`, keys].filter(Boolean).join(" · ");
   const footer = keyLines(hint, columns, keyRoom(rows));
   const apart = gap(rows);
-  const fixed = ROWS_AROUND_OPTIONS + heading.length - 1 + (note ? 1 : 0) + footer.length - 1;
+  const under = about ? toRows(about, columns).map((row) => row.text) : [];
+  const fixed = ROWS_AROUND_OPTIONS + heading.length - 1 + under.length + (note ? 1 : 0) + footer.length - 1;
   const taken = fixed + apart.length * 2 + around;
   const most = Math.max(1, Math.min(MOST_ROWS, rows - taken));
   const first = windowAt(list.selected, found.length, most);
@@ -98,6 +100,7 @@ export function renderList(
   const shown = window.map((option, index) => renderOption(option, first + index === list.selected, columns, palette));
   return [
     ...heading.map((line) => palette.text(line)),
+    ...under.map((line) => palette.muted(line)),
     ...apart,
     `${palette.dim("Filter:")} ${cut(list.filter.before + list.filter.after, columns - 8)}`,
     ...(found.length > 0 ? shown : [palette.dim("  no match")]),

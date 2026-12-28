@@ -11,7 +11,7 @@ export async function startedFirst(app: App) {
   if (!isUnconnected && (await settings.setupState()) !== "started") return false;
   if (isForeground() !== false) {
     await runGuide(app, "first");
-    terminal.note(TRY_NEXT);
+    terminal.note(`\n${TRY_NEXT}`);
     return true;
   }
   if (!isUnconnected) return false;

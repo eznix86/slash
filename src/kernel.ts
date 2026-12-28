@@ -7,6 +7,7 @@ import { compactCommand } from "~/commands/compaction/compact.ts";
 import { staysOpen } from "~/commands/chat/chat-by-default.ts";
 import type { Action } from "~/commands/command-line/action.ts";
 import { HELP, readAction } from "~/commands/command-line/command-line.ts";
+import { helpPage } from "~/commands/command-line/help.ts";
 import { announceEnded } from "~/commands/tasks/ended-tasks.ts";
 import { machinesCommand } from "~/commands/machines.ts";
 import { memoryCommand } from "~/commands/stored/memory.ts";
@@ -28,7 +29,7 @@ import { usageCommand } from "~/commands/sessions/usage.ts";
 import { openHome } from "~/config/home.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
-import { fittedTable } from "~/console/rendering/table.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
 import { createTerminal } from "~/console/terminal.ts";
 import type { Notifier } from "~/support/alert.ts";
 import { CLOSED_PIPE_EXIT, endQuietlyOnClosedPipe, isPipeClosed } from "~/support/closed-pipe.ts";
@@ -50,7 +51,11 @@ export type CliOptions = {
   release?: string;
 };
 
-const helpFor = ({ isTTY, columns }: NodeJS.WriteStream) => (isTTY ? fittedTable(HELP, columns || 80) : HELP);
+function helpFor({ isTTY, columns }: NodeJS.WriteStream) {
+  if (!isTTY) return HELP;
+  const env = process.env.TERM === "dumb" ? { NO_COLOR: "1" } : process.env;
+  return helpPage({ columns: columns || 80, palette: createPalette(env) });
+}
 
 export async function runCli(options: CliOptions): Promise<number> {
   const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;

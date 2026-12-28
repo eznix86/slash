@@ -1,25 +1,18 @@
 import { CommanderError } from "commander";
-import { type FirstWord, isFirstWord, wordNamed, wordTable } from "~/commands/command-line/words.ts";
+import { helpPage } from "~/commands/command-line/help.ts";
+import { createPalette } from "~/console/rendering/palette.ts";
+import { type FirstWord, isFirstWord, wordNamed } from "~/commands/command-line/words.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import type { PlaceKind } from "~/sessions/place.ts";
 import type { Action } from "~/commands/command-line/action.ts";
-import { type Flags, optionLength, optionsParser, readFlags } from "~/commands/command-line/options.ts";
+import { type Flags, optionLength, readFlags } from "~/commands/command-line/options.ts";
 import { shellAction, shellCommand } from "~/commands/command-line/shell-line.ts";
 import { wordAction } from "~/commands/command-line/word-actions.ts";
 
 type Input = { readPiped: () => Promise<string>; stdinIsTerminal: boolean };
 
-export const HELP = `${optionsParser().helpInformation()}
-Words. A first word can have a prompt after it. A word alone is the whole input.
-${wordTable().join("\n")}
-Options stand before the prompt.
-Scripts change the list with todos add <text>, todos done <id> and todos remove <id>.
-Scripts change a setting with settings <name> <value>. Without a value it prints the present one.
-! <command> runs a shell command yourself and hands the result to the agent: ${COMMAND_NAME} ! bun test.
-In a chat, or while the agent works, type !<command>.
-/exit or /quit leaves a chat, as Esc does.
-`;
+export const HELP = helpPage({ columns: Infinity, palette: createPalette({ NO_COLOR: "1" }) });
 
 export async function readAction(argv: string[], { readPiped, stdinIsTerminal }: Input): Promise<Action> {
   const { first, rest } = firstWords(argv);

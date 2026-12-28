@@ -20,7 +20,6 @@ export async function authenticate(signIn: SignIn, provider: Provider, method?: 
   const methods = loginMethods(provider);
   method ??= methods.length === 1 ? methods[0]!.value : await terminal.choose(`Connect ${provider.name}`, methods);
   await logIn(signIn, provider, method);
-  terminal.note(`${provider.name} is connected`);
 }
 
 export async function connect(signIn: SignIn, provider: Provider, method?: AuthType) {
@@ -28,6 +27,7 @@ export async function connect(signIn: SignIn, provider: Provider, method?: AuthT
   using _keyboard = terminal.holdKeyboard();
   const isFirst = (await catalog.connectedIds()).size === 0;
   await authenticate(signIn, provider, method);
+  terminal.note(`${provider.name} is connected`);
   if (isFirst && !(await settings.savedModel())) await chooseDefaultModel(signIn);
   return isFirst;
 }

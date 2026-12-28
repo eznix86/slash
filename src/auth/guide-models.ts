@@ -7,25 +7,22 @@ const STEPS = [
   {
     step: 3,
     name: "explore-model",
-    label: "Explore model",
     title: "Model for explore",
-    note: "reads files, searches the web",
+    about: "Reads files and searches the web",
     recommends: "small",
   },
   {
     step: 4,
     name: "worker-model",
-    label: "Worker model",
     title: "Model for worker",
-    note: "changes code",
+    about: "Changes code for the main model",
     recommends: "same",
   },
   {
     step: 5,
     name: "summary-model",
-    label: "Summary model",
     title: "Model for summaries",
-    note: "shortens long conversations",
+    about: "Shortens long conversations",
     recommends: "same",
   },
 ] as const;
@@ -50,9 +47,8 @@ export async function kindSteps(app: Guided, { visit, main, titled }: Asked) {
     if (visit === "first" && isSet) continue;
     const kept = visit === "again" ? (current ?? null) : undefined;
     const title = titled(step.step, step.title);
-    const { choice, label } = await chosenRow(app, { step, title, main, kept });
+    const { choice } = await chosenRow(app, { step, title, main, kept });
     await app.settings.saveModelOf(step.name, choice);
-    app.terminal.note(`${step.label}: ${choice ? label : "same as the main model"}`);
   }
 }
 
@@ -69,7 +65,7 @@ async function chosenRow(app: Guided, { step, title, main, kept }: Question): Pr
   }
   const options = [...rows, { value: ANOTHER, label: "Another model…" }];
   for (;;) {
-    const chosen = await app.terminal.chooseOrFirst(title, options, { note: step.note, keeps });
+    const chosen = await app.terminal.chooseOrFirst(title, options, { about: step.about, keeps });
     if (chosen !== ANOTHER) return rows.find(({ value }) => value === chosen)!;
     const listed = await app.terminal.chooseOrBack(title, every, keeps);
     if (listed !== undefined) return every.find(({ value }) => value === listed)!;

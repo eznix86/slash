@@ -169,6 +169,8 @@ The first start is a short guide, with one question on each screen:
 | 5    | the model for [summaries](./compaction#the-summary-model)        |
 | 6    | [who checks commands](./questions#the-judge-model) before they run |
 
-Step 2 starts with a short list of recommended models, and `Another model…` opens all of them. In steps 2 to 6, Enter or Esc takes the first row. With `ask-first` off there are five steps.
+Each screen says in one line what the choice is for. Step 2 starts with a short list of recommended models, and `Another model…` opens all of them. In steps 2 to 6, Enter or Esc takes the first row. With `ask-first` off there are five steps.
+
+At the end, one summary shows what is set. If a step fails or you stop, the guide says what stays set.
 
 Each answer is saved at once, so if you stop with Ctrl+C, the next `/`, prompt or chat goes on where you were. A first prompt such as `/ hello` runs the same guide and then answers. To see it again, run `/ setup`: Enter or Esc keeps what you have. Everything else is in [`/ settings`](./settings).

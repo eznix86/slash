@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { HELP, readAction } from "~/commands/command-line/command-line.ts";
+import { readAction } from "~/commands/command-line/command-line.ts";
 import { compactionIn, steeredCompaction, isOwnLine } from "~/commands/command-line/words.ts";
 
 const read = (argv: string, piped = "", stdinIsTerminal = true) =>
@@ -80,21 +80,6 @@ test("--session names a session for this run, and not together with a new one", 
   const refused = { kind: "misused", reason: "--session cannot be used with a new session" } as const;
   expect(await read("new --session abc go")).toEqual(refused);
   expect(await read("--new --session abc go")).toEqual(refused);
-});
-
-test("the help lists every word once", () => {
-  for (const line of [
-    "new, n",
-    "chat, c",
-    "global, g",
-    "sessions, session, s",
-    "models, model, m",
-    "providers, provider, p",
-    "help, h",
-    "--session <id>",
-  ]) {
-    expect(HELP).toContain(line);
-  }
 });
 
 test("sessions delete with one id is a command, and longer text stays a prompt", async () => {
