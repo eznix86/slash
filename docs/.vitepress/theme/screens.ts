@@ -85,7 +85,7 @@ export const SCREENS: Screen[] = [
   },
   {
     id: "server",
-    name: "Give it a server",
+    name: "Give it a computer",
     about: "It works over SSH, and asks before it changes production.",
     page: "machines",
     lines: [
