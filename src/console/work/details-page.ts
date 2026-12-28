@@ -14,9 +14,10 @@ export type DetailsPageOptions = {
   journal: Journal;
   activity: (columns: number) => string | undefined;
   isWorking: () => boolean;
+  isStill?: () => boolean;
 };
 
-export function detailsPage({ palette, journal, activity, isWorking }: DetailsPageOptions): Page {
+export function detailsPage({ palette, journal, activity, isWorking, isStill }: DetailsPageOptions): Page {
   const source = {
     title: () => "Details",
     isEnded: () => false,
@@ -30,6 +31,7 @@ export function detailsPage({ palette, journal, activity, isWorking }: DetailsPa
         repaint: () => void (isShowing && repaint()),
         kept: Infinity,
         height: () => Infinity,
+        isStill,
       });
       const watched = journal.watch(view);
       isShowing = true;

@@ -1,4 +1,4 @@
-import { colorDepth, GREEN } from "~/console/rendering/palette.ts";
+import { colorDepth, GREEN, isDumb } from "~/console/rendering/palette.ts";
 
 type Tone = "#" | "+";
 
@@ -45,8 +45,9 @@ function toneOf(pixel: string | undefined): Tone | undefined {
 }
 
 function painter(env: Record<string, string | undefined>): Paint {
-  if (env.NO_COLOR) return (part, _front, back) => (back ? "█" : part);
+  if (env.NO_COLOR || isDumb(env)) return (part, _front, back) => (back ? "█" : part);
   const depth = colorDepth(env);
+  if (depth === "ansi-16") return (part, _front, back) => `\x1b[32${back ? ";42" : ""}m${part}\x1b[0m`;
   const front = (tone: Tone) => Bun.color(TONES[tone], depth) ?? "";
   const behind = (tone: Tone) => front(tone).replace("[38;", "[48;");
   return (part, tone, back) => `${front(tone)}${back ? behind(back) : ""}${part}\x1b[0m`;

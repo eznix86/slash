@@ -46,6 +46,7 @@ A task whose copy holds changes that were not delivered is kept, also past 50.
 
 ## Good to know
 
+- Screen readers have little support in terminals. With one, pipe slash, for example `/ sessions | cat` or `/ <prompt> | cat`. Piped output is plain text and it is complete.
 - A session takes one run at a time. Use `/ new` for a second one.
 - Schedules run while their chat is open or in the background.
 - Project instructions come from [`AGENTS.md`](./agents-md). `CLAUDE.md` is not read.

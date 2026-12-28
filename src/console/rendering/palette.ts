@@ -1,44 +1,119 @@
-const DARK = { strong: 255, text: 252, muted: 250, dim: 245 };
-const LIGHT = { strong: 235, text: 238, muted: 241, dim: 247 };
-const WARNING = { dark: 178, light: 130 };
-const DARK_CODE = { comment: 243, string: 144, number: 173, keyword: 110 };
-const LIGHT_CODE = { comment: 245, string: 100, number: 130, keyword: 25 };
-const ADDED = 71;
-const REMOVED = 167;
+import { type Background, backgroundOf } from "~/console/rendering/theme.ts";
+
+type Environment = Record<string, string | undefined>;
+
+type Ink =
+  | "strong"
+  | "text"
+  | "muted"
+  | "dim"
+  | "added"
+  | "removed"
+  | "warning"
+  | "yes"
+  | "no"
+  | "comment"
+  | "string"
+  | "number"
+  | "keyword";
+
+const gray = (tone: number) => `38;5;${tone}`;
+
+const INKS = {
+  dark: {
+    strong: `1;${gray(255)}`,
+    text: gray(252),
+    muted: gray(250),
+    dim: gray(245),
+    added: gray(71),
+    removed: gray(167),
+    warning: gray(178),
+    yes: `1;${gray(71)}`,
+    no: `1;${gray(167)}`,
+    comment: gray(243),
+    string: gray(144),
+    number: gray(173),
+    keyword: gray(110),
+  },
+  light: {
+    strong: `1;${gray(235)}`,
+    text: gray(238),
+    muted: gray(241),
+    dim: gray(246),
+    added: gray(28),
+    removed: gray(160),
+    warning: gray(130),
+    yes: `1;${gray(28)}`,
+    no: `1;${gray(160)}`,
+    comment: gray(242),
+    string: gray(58),
+    number: gray(130),
+    keyword: gray(25),
+  },
+} satisfies Record<Background, Record<Ink, string>>;
+
+const SIXTEEN = {
+  strong: "1",
+  text: "",
+  muted: "",
+  dim: "2",
+  added: "32",
+  removed: "31",
+  warning: "7;1",
+  yes: "1;32",
+  no: "1;31",
+  comment: "2",
+  string: "32",
+  number: "35",
+  keyword: "1",
+} satisfies Record<Ink, string>;
 
 export const GREEN = { bright: "#35D491", deep: "#1C9A68" } as const;
 
-export function colorDepth(env: Record<string, string | undefined>) {
-  return /truecolor|24bit/.test(env.COLORTERM ?? "") ? "ansi-16m" : "ansi-256";
+const ACCENT = { dark: GREEN.bright, light: "#12704B" } satisfies Record<Background, string>;
+
+const SIXTEEN_COLORS = /^(?:xterm|linux|screen|ansi|vt100|vt220|rxvt)$|-16color$/;
+
+export const isDumb = (env: Environment) => env.TERM === "dumb";
+
+export function colorDepth(env: Environment) {
+  if (/truecolor|24bit/.test(env.COLORTERM ?? "")) return "ansi-16m";
+  return !env.COLORTERM && SIXTEEN_COLORS.test(env.TERM ?? "") ? "ansi-16" : "ansi-256";
 }
 
-export function createPalette(env: Record<string, string | undefined>) {
-  const background = Number(env.COLORFGBG?.split(";").at(-1) ?? 0);
-  const isLight = background === 7 || (background >= 9 && background <= 15);
-  const grays = isLight ? LIGHT : DARK;
-  const code = isLight ? LIGHT_CODE : DARK_CODE;
-  const colors = !env.NO_COLOR;
-  const wrap = (open: string) => (part: string) => (colors && part ? `${open}${part}\x1b[0m` : part);
-  const paint = (style: string) => wrap(`\x1b[${style}m`);
-  const gray = (tone: number) => paint(`38;5;${tone}`);
+export function createPalette(env: Environment) {
+  const depth = colorDepth(env);
+  const colors = !env.NO_COLOR && !isDumb(env);
+  const wrap = (open: () => string) => (part: string) => {
+    const opened = colors && part ? open() : "";
+    return opened ? `${opened}${part}\x1b[0m` : part;
+  };
+  const paint = (ink: Ink) => {
+    return wrap(() => {
+      const style = depth === "ansi-16" ? SIXTEEN[ink] : INKS[backgroundOf(env)][ink];
+      return style && `\x1b[${style}m`;
+    });
+  };
 
   return {
     colors,
-    strong: paint(`1;38;5;${grays.strong}`),
-    text: gray(grays.text),
-    muted: gray(grays.muted),
-    dim: gray(grays.dim),
-    accent: wrap(Bun.color(isLight ? GREEN.deep : GREEN.bright, colorDepth(env)) ?? ""),
-    added: gray(ADDED),
-    removed: gray(REMOVED),
-    warning: gray(isLight ? WARNING.light : WARNING.dark),
-    yes: paint(`1;38;5;${ADDED}`),
-    no: paint(`1;38;5;${REMOVED}`),
+    depth,
+    background: () => backgroundOf(env),
+    strong: paint("strong"),
+    text: paint("text"),
+    muted: paint("muted"),
+    dim: paint("dim"),
+    accent: wrap(() => (depth === "ansi-16" ? "\x1b[32m" : (Bun.color(ACCENT[backgroundOf(env)], depth) ?? ""))),
+    added: paint("added"),
+    removed: paint("removed"),
+    warning: paint("warning"),
+    yes: paint("yes"),
+    no: paint("no"),
     code: {
-      comment: gray(code.comment),
-      string: gray(code.string),
-      number: gray(code.number),
-      keyword: gray(code.keyword),
+      comment: paint("comment"),
+      string: paint("string"),
+      number: paint("number"),
+      keyword: paint("keyword"),
     },
   };
 }

@@ -19,11 +19,13 @@ export type LiveStatusOptions = {
   thinkingAside: () => string | undefined;
   stopHint: () => string | undefined;
   bar: (columns: number) => string | undefined;
+  isStill?: () => boolean;
 };
 
 export function createLiveStatus(options: LiveStatusOptions) {
-  const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, stopHint, bar } = options;
-  const activity = createActivity({ repaint, palette });
+  const { palette, steering, questionPanel, repaint, rows, detailsHint, thinkingAside, stopHint, bar, isStill } =
+    options;
+  const activity = createActivity({ repaint, palette, isStill });
   const notice = createNotice(repaint);
   const hint = createHint(repaint);
 

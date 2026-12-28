@@ -27,6 +27,7 @@ import {
   type SwitchName,
 } from "~/config/setting-table.ts";
 import { openAllowed } from "~/config/allowed.ts";
+import { spelled } from "~/config/name.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import type { SettingRow, SettingsAnswer } from "~/console/prompts/settings-list.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -57,6 +58,7 @@ export async function settingsCommand(app: App, { setting }: Extract<Action, { k
   if (retired) return app.terminal.note(retired);
   if (setting?.value !== undefined) {
     const { name, value } = await setFromText(app, setting.name, setting.value);
+    await followMotion(app);
     return app.terminal.note(`${name}: ${clean(value)}`);
   }
   if (setting && settingNamed(setting.name) === "web-search") {
@@ -67,6 +69,11 @@ export async function settingsCommand(app: App, { setting }: Extract<Action, { k
   if (!setting) await askDefaultModel(app);
   const rows = setting ? [await shownSetting(app, setting.name)] : await settingRows(app);
   for (const { name, value } of rows) process.stdout.write(`${name}\t${clean(value)}\n`);
+  if (!setting) app.terminal.insteadOfList(`Change one with ${spelled("settings")} <name> <value>`);
+}
+
+async function followMotion({ settings, terminal }: App) {
+  terminal.setMotion(await settings.isOn("motion"));
 }
 
 export async function settingInChat(app: App, { name, value }: SettingWords, chatModel: ModelChoice) {
@@ -82,6 +89,7 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
     }
     const before = await settingRows(app);
     const row = await setFromText(app, name, value);
+    await followMotion(app);
     app.terminal.note(`${row.name}: ${clean(row.value)}`);
     if (row.name === "thinking") await followThinking(app, await defaultModelOf(app), chatModel);
     await noteWhatCounts(app, chatModel, changedSince(before, await settingRows(app)));
@@ -190,6 +198,7 @@ async function flip(app: App, name: SwitchName) {
   const { settings } = app;
   const on = !(await settings.isOn(name));
   await settings.setOn(name, on);
+  if (name === "motion") await followMotion(app);
 }
 
 async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | undefined) {

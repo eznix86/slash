@@ -10,6 +10,7 @@ export async function startedFirst(app: App) {
   const isUnconnected = (await catalog.connectedIds()).size === 0;
   if (!isUnconnected && (await settings.setupState()) !== "started") return false;
   if (isForeground() !== false) {
+    await terminal.askBackground();
     await runGuide(app, "first");
     terminal.note(`\n${TRY_NEXT}`);
     return true;

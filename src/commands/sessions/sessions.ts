@@ -22,6 +22,8 @@ export async function sessionsCommand(app: App, { place: kind }: { place: PlaceK
     const row = [session.id, titleOf(session), at, session.messages, session.current ? "current" : ""];
     process.stdout.write(`${row.join("\t").trimEnd()}\n`);
   }
+  const words = `${COMMAND_NAME}${kind === "global" ? " g" : ""} sessions`;
+  app.terminal.insteadOfList(`Delete one with ${words} delete <id>`);
 }
 
 export async function deleteSessionCommand(app: App, { place: kind, id }: { place: PlaceKind; id: string }) {

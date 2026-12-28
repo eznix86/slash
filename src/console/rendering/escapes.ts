@@ -8,5 +8,6 @@ export function cursorUp(rows: number) {
 }
 
 export function synchronized(frame: string) {
+  if (process.env.TERM === "dumb") return frame;
   return `\x1b[?2026h${frame}\x1b[?2026l`;
 }

@@ -1,4 +1,5 @@
 import type { App } from "~/app.ts";
+import { spelled } from "~/config/name.ts";
 import { chooseDefaultModel, listModels, noModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
 import { clean } from "~/console/rendering/clean.ts";
@@ -16,4 +17,5 @@ export async function modelsCommand(app: App) {
     const row = [clean(key), clean(label), current ? "current" : "", thinking ?? ""];
     process.stdout.write(`${row.join("\t").trimEnd()}\n`);
   }
+  app.terminal.insteadOfList(`Choose one with ${spelled("settings")} model <provider/id>`);
 }

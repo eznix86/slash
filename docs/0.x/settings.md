@@ -35,6 +35,7 @@ The list is in groups: General, Models, Safety, and Cost and size. It shows each
 | `compact-at`    | the tokens of context at which [compaction](./compaction) starts             | `default`        |
 | `compact-idle`  | compaction while idle above this many tokens                                 | `150K`           |
 | `updates`       | how slash [updates itself](./installation#update)                            | `automatic`      |
+| `motion`        | moving signs and text that flows in. See [motion](#motion)                   | on               |
 
 ## From the command line
 
@@ -72,6 +73,30 @@ Once you answered [`g`](./questions#your-answer) to a question, `/ settings` has
 
 The details are not a setting: Ctrl+O [shows them](./working#details).
 
+## Motion
+
+`motion` is on by default. With `/ settings motion off`, nothing on the screen moves. The sign before the activity line stays as it is, the time in that line changes once each second, and text comes in whole pieces as soon as it arrives. `TERM=dumb` has no motion either.
+
+## Themes and simple terminals
+
+slash picks its colors for a light or a dark background. When it starts a chat, a prompt, a list or the first guide, it asks the terminal for its background color. A command that only prints does not ask. A terminal that does not answer this is read from `COLORFGBG`, and without that slash takes a dark background. To ask, slash needs a terminal for the keyboard, the output and the messages. A command with `!`, a pipe and a background job do not ask.
+
+When `COLORTERM` is not set, these names of `TERM` mean 16 colors: `xterm`, `linux`, `screen`, `ansi`, `vt100`, `vt220`, `rxvt` and names that end in `-16color`. Such a terminal gets bold, dim, reverse and its own 16 colors. Every other name gets 256 colors.
+
+With `TERM=dumb`, lists are printed as plain text, with one line that says what to type to change them. A chat needs a full terminal: type `/ <prompt>` instead, it goes on in the same conversation.
+
+A question of the agent is printed as plain lines. Type the answer and press Enter:
+
+| Question | What to type                                                                                |
+| -------- | ------------------------------------------------------------------------------------------- |
+| approval | one of the letters on the last line. `n` can have a reason: `n use the other branch`        |
+| choice   | the number, or numbers with commas when more than one is allowed. `0` is for your own words |
+| cost     | `y` or `n`                                                                                  |
+
+An empty or unknown answer asks again. Text that you typed before the question does not count. A paste of more than one line answers nothing. Ctrl+D answers no, and Ctrl+C stops the run.
+
+`NO_COLOR` turns the colors off.
+
 ## Sandbox
 
 `sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./questions#sandbox), and `background` only those of `/ -b` jobs.
@@ -91,7 +116,7 @@ On macOS, a command reaches servers on your own computer without a question. On 
 
 ## When a change holds
 
-A change holds from the next run. In a chat, `notifications`, `sandbox`, `explore-model`, `worker-model`, `summary-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle`, `web-search` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
+A change holds from the next run. In a chat, `motion`, `notifications`, `sandbox`, `explore-model`, `worker-model`, `summary-model`, `ask-first`, `judge-model`, `cost-limit`, `compact-at`, `compact-idle`, `web-search` and the `thinking` of the model of the chat count at once. `updates` counts from the next chat. The chat keeps its model, so use `/models` to change it there.
 
 With `chat` on, `--once` asks for a single run. A run is also single when stdin, stdout or stderr is not a terminal, in a script, with `-b` and with a `!` command.
 

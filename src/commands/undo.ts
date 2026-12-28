@@ -57,7 +57,7 @@ const say = (text: string) => process.stdout.write(forStream(`${text}\n`, proces
 
 export async function undoCommand(app: App, { place: kind, direction, isConfirmed, past }: Request) {
   const place = await describePlace(kind, process.cwd(), app.home);
-  if (app.terminal.isInteractive && !isConfirmed) return showUndo(app, place, direction, past);
+  if (app.terminal.showsLists && !isConfirmed) return showUndo(app, place, direction, past);
   if (!isGitInstalled()) throw new Error(NO_GIT);
   const store = undoStore(place.sessions);
   const listing = await listUndo(store, place.cwd, { isGlobal: kind === "global", past });

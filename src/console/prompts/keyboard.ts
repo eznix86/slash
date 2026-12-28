@@ -1,6 +1,13 @@
 import { emptyInput } from "~/console/prompts/input.ts";
 import { createKeyReader, type Key } from "~/console/prompts/keys.ts";
+import { type LineReader, readLinesFrom } from "~/console/prompts/line-reader.ts";
 import { editDraft } from "~/console/prompts/message.ts";
+import {
+  ASK_BACKGROUND,
+  createReplyFilter,
+  type Holding,
+  type ReplyFilter,
+} from "~/console/prompts/terminal-replies.ts";
 import { isForeground, keepExitFromResettingTheTerminal } from "~/support/foreground.ts";
 import { pressCtrlC } from "~/support/interrupt.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
@@ -9,6 +16,10 @@ import { shellLineIn } from "~/support/user-command.ts";
 const CARRIAGE_RETURN = 0x0d;
 const ESCAPE_WAIT_MS = 50;
 const FOREGROUND_CHECK_MS = 200;
+const REPLY_PIECE_WAIT_MS = 2000;
+const ANSWER_WAIT_MS = 200;
+const ANSWER_LIMIT_MS = 500;
+const SPLIT_ANSWER_WAIT_MS = 500;
 const PASTE_ON = "\x1b[?2004h";
 const PASTE_OFF = "\x1b[?2004l";
 const EDITING = new Set<Key["name"]>([
@@ -41,6 +52,7 @@ export type KeyboardView = {
 };
 
 const STOPPING = new Set<Key["name"]>(["cancel", "escape"]);
+const ENDING = new Set<Key["name"]>(["cancel", "suspend", "quit"]);
 
 export function createKeyboard(write: (escape: string) => void, view: KeyboardView) {
   const { stdin } = process;
@@ -56,6 +68,11 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
   let isLent = false;
   let lender: ((keys: Uint8Array) => void) | undefined;
   let captor: ((keys: Key[]) => Key[]) | undefined;
+  let replies: ReplyFilter | undefined;
+  let question: { answer: Promise<void>; drop: () => void; deadline: number; isAnswered: boolean } | undefined;
+  let isReplyBegun = false;
+  let held: Promise<void> | undefined;
+  let lines: ReturnType<typeof readLinesFrom> | undefined;
 
   function interruptIfCancelled() {
     if (!waiting.some((key) => key.name === "cancel")) return;
@@ -87,17 +104,22 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
 
   function enterRawMode() {
     stdin.setRawMode(false);
-    stdin.setRawMode(true);
+    if (!lines?.isCooked() && !stdin.readableEnded) stdin.setRawMode(true);
   }
 
   function continued() {
     if (isLent) return void (lender && enterRawMode());
     detach();
+    if (lines) {
+      lines.resumed();
+      return view.resume();
+    }
     if (watching === undefined || isForeground() === true) attach();
     view.resume();
   }
 
   function attachIfStillInFront() {
+    if (lines) return lines.check();
     if (isLent || restore || isForeground() !== true) return;
     attach();
     view.resume();
@@ -127,7 +149,24 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     }
   }
 
+  const isAnswerDue = () => question !== undefined && !question.isAnswered && performance.now() < question.deadline;
+
+  async function answerOrLimit() {
+    if (question) await settledWithin(question.answer, Math.max(0, question.deadline - performance.now()));
+  }
+
+  function end(read: Key[]) {
+    const isHeard = listener !== undefined || watching !== undefined;
+    if (isHeard || !read.some((key) => key.name === "cancel")) return receive(read);
+    question?.drop();
+    process.kill(process.pid, "SIGINT");
+  }
+
   function receive(read: Key[]) {
+    if (isAnswerDue() && read.some((key) => ENDING.has(key.name))) {
+      held = answerOrLimit().then(() => end(read));
+      return;
+    }
     const at = read.findIndex((key) => key.name === "toggleDetails");
     if (!captor && at >= 0 && read.length > 1) {
       for (const part of [read.slice(0, at), read.slice(at, at + 1), read.slice(at + 1)]) {
@@ -147,9 +186,22 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     else if (!isRunning) interruptIfCancelled();
   }
 
+  function heldWait(holding: Holding) {
+    if (holding === "reply") return REPLY_PIECE_WAIT_MS;
+    return isReplyBegun ? SPLIT_ANSWER_WAIT_MS : ESCAPE_WAIT_MS;
+  }
+
+  function releaseHeld() {
+    const keys = replies!.release();
+    if (keys.length === 0) return;
+    receive(reader.read(keys));
+    if (reader.isUnfinished()) receive(reader.flush());
+  }
+
   function onData(chunk: Uint8Array) {
     clearTimeout(escape);
-    let unread = chunk;
+    let unread = replies ? replies.read(chunk) : chunk;
+    if (lines) return lines.read(unread);
     while (unread.length > 0 && !lender) {
       const enter = unread.indexOf(CARRIAGE_RETURN);
       const end = enter < 0 ? unread.length : enter + 1;
@@ -157,11 +209,13 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
       unread = unread.subarray(end);
     }
     if (lender) return void (unread.length > 0 && lender(unread));
-    if (reader.isUnfinished()) escape = setTimeout(() => receive(reader.flush()), ESCAPE_WAIT_MS);
+    const holding = replies?.holding() ?? "nothing";
+    if (holding !== "nothing") escape = setTimeout(releaseHeld, heldWait(holding));
+    else if (reader.isUnfinished()) escape = setTimeout(() => receive(reader.flush()), ESCAPE_WAIT_MS);
   }
 
   function attach() {
-    if (restore || isLent) return;
+    if (restore || isLent || (lines && isForeground() === false)) return;
     reader = createKeyReader();
     restore = restoreOnExit(() => {
       restore = undefined;
@@ -185,11 +239,11 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     check = setInterval(attachIfStillInFront, FOREGROUND_CHECK_MS);
   }
 
-  function release() {
+  function release({ keepsTyped = false } = {}) {
     if (--holds > 0) return;
     process.removeListener("SIGCONT", continued);
     clearInterval(check);
-    waiting.length = 0;
+    if (!keepsTyped) waiting.length = 0;
     detach();
   }
 
@@ -201,7 +255,66 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     });
   }
 
+  function ask(onBackground: (color: string) => void) {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    replies = createReplyFilter({
+      background(color) {
+        isReplyBegun = true;
+        onBackground(color);
+      },
+      attributes() {
+        isReplyBegun = false;
+        resolve();
+      },
+    });
+    take();
+    attach();
+    write(ASK_BACKGROUND);
+    let isHeld = true;
+    const drop = () => {
+      if (!isHeld) return;
+      isHeld = false;
+      release({ keepsTyped: true });
+    };
+    const asked = { answer: promise, drop, deadline: performance.now() + ANSWER_LIMIT_MS, isAnswered: false };
+    question = asked;
+    void promise.then(async () => {
+      asked.isAnswered = true;
+      await held;
+      drop();
+    });
+    return settledWithin(promise, ANSWER_WAIT_MS).then(() => held);
+  }
+
+  function readLines(reader: LineReader): Disposable {
+    const rawIfRead = () => void (restore && !stdin.readableEnded && stdin.setRawMode(true));
+    const opened = readLinesFrom(reader, {
+      stdin,
+      attach,
+      detach,
+      raw: rawIfRead,
+      cooked: () => void stdin.setRawMode(false),
+    });
+    take();
+    lines = opened;
+    opened.start();
+    return {
+      [Symbol.dispose]() {
+        opened.close();
+        lines = undefined;
+        if (isForeground() !== false) rawIfRead();
+        release({ keepsTyped: true });
+      },
+    };
+  }
+
   return {
+    ask,
+    readLines,
+    async awaitAnswer() {
+      await answerOrLimit();
+      question?.drop();
+    },
     isLent: () => isLent,
     read: onData,
     capture(onKeys: (keys: Key[]) => Key[], { keepsTyped = false } = {}): Disposable {
@@ -233,7 +346,7 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
     hold(): Disposable {
       take();
       attach();
-      return { [Symbol.dispose]: release };
+      return { [Symbol.dispose]: () => release() };
     },
     watch(typeAhead: TypeAhead, isDrafting = false): Disposable {
       take();
@@ -272,6 +385,13 @@ export function createKeyboard(write: (escape: string) => void, view: KeyboardVi
       };
     },
   };
+}
+
+async function settledWithin(settled: Promise<void>, milliseconds: number) {
+  const late = Promise.withResolvers<void>();
+  const timer = setTimeout(late.resolve, milliseconds);
+  await Promise.race([settled, late.promise]);
+  clearTimeout(timer);
 }
 
 function textTyped(keys: Key[]) {

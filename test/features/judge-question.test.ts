@@ -192,7 +192,7 @@ async function judgeRowOfSettings() {
   await project.save({ model: { provider: "beta", modelId: "shared" } });
   const run = startInTerminal(project, ["settings"]);
   await run.shows("esc close");
-  run.type("\x1b[B".repeat(9) + " ");
+  run.type("\x1b[B".repeat(10) + " ");
   await run.shows("Judge model\r\n");
   run.type("Alpha, needs");
   await run.shows("Filter: Alpha, needs");

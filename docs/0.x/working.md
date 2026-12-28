@@ -174,7 +174,7 @@ Keys are read while a run works, when stdin and stderr are terminals and the run
 
 The text of the answer is gray. Green marks the `/` of the first line, the `›` of your messages, the dot of work that runs and the names of keys. A failed call has a red dot. Code blocks and added lines color comments, strings, numbers and keywords of common languages. Removed lines are red. A block in another language stays plain.
 
-The colors follow `COLORFGBG` and assume a dark background without it. `COLORTERM=truecolor` gives the exact green. `NO_COLOR` turns the colors off.
+The colors [follow the background of your terminal](./settings#themes-and-simple-terminals). `COLORTERM=truecolor` gives the exact green. `NO_COLOR` turns the colors off.
 
 ### Changed lines and files
 

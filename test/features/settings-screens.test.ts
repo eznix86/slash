@@ -79,8 +79,8 @@ test("an Ollama that is down is not asked when the default model is of another p
 });
 
 test.each([
-  ["model", 3, "Default model\r\n"],
-  ["thinking", 4, "Thinking for small"],
+  ["model", 4, "Default model\r\n"],
+  ["thinking", 5, "Thinking for small"],
 ])("space opens the list of the %s row, as the help says", async (_name, down, title) => {
   const run = settings();
   await run.shows("esc close");

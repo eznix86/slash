@@ -138,6 +138,14 @@ export const SETTINGS = {
     default: "automatic",
     note: "automatic installs a new version for the next launch. tell only names it",
   },
+  motion: {
+    group: "General",
+    kind: "switch",
+    key: "motion",
+    text: "Motion",
+    default: true,
+    note: "Off: no moving signs, and text comes in whole pieces",
+  },
 } as const satisfies Record<string, Setting>;
 
 const RETIRED = new Map([

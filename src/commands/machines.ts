@@ -67,6 +67,7 @@ export async function machinesCommand(app: App, { change }: Extract<Action, { ki
     const columns = [machineName(machine), machine.host, machine.folder ?? "", mark];
     process.stdout.write(`${clean(columns.join("\t")).trimEnd()}\n`);
   }
+  app.terminal.insteadOfList(`Use ${COMMAND_NAME} machines add <name> or remove <name>`);
 }
 
 export async function showMachines(app: App) {

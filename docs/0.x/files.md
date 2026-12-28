@@ -33,20 +33,21 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 
 ## Environment variables
 
-| Variable             | Effect                                                         |
-| -------------------- | -------------------------------------------------------------- |
-| `SLASH_HOME`         | use this directory instead of `~/.slash`                       |
-| `SLASH_SSH_CONFIG`   | the SSH config file for [machines](./machines)                 |
-| `SLASH_RELEASES_URL` | where the list of releases is read, for install and update     |
-| `SLASH_DOWNLOAD_URL` | where releases are downloaded, for install and update          |
-| `SLASH_INSTALL_DIR`  | install script: the folder for the program                     |
-| `SLASH_VERSION`      | install script: the release tag to install                     |
-| `PRERELEASE=true`    | install script: take release candidates too                    |
-| `SHELL`              | the shell that runs commands, `/bin/sh` when not set           |
-| `TZ`                 | the time zone of [schedules](./schedules)                      |
-| `NO_COLOR`           | no colors                                                      |
-| `COLORTERM`          | `truecolor` or `24bit` gives the logo its exact colors         |
-| `COLORFGBG`          | a light background here selects the colors for light terminals |
+| Variable             | Effect                                                      |
+| -------------------- | ----------------------------------------------------------- |
+| `SLASH_HOME`         | use this directory instead of `~/.slash`                    |
+| `SLASH_SSH_CONFIG`   | the SSH config file for [machines](./machines)              |
+| `SLASH_RELEASES_URL` | where the list of releases is read, for install and update  |
+| `SLASH_DOWNLOAD_URL` | where releases are downloaded, for install and update       |
+| `SLASH_INSTALL_DIR`  | install script: the folder for the program                  |
+| `SLASH_VERSION`      | install script: the release tag to install                  |
+| `PRERELEASE=true`    | install script: take release candidates too                 |
+| `SHELL`              | the shell that runs commands, `/bin/sh` when not set        |
+| `TZ`                 | the time zone of [schedules](./schedules)                   |
+| `NO_COLOR`           | no colors                                                   |
+| `TERM`               | `dumb` gives plain text, `xterm` and the like 16 colors     |
+| `COLORTERM`          | `truecolor` or `24bit` gives the logo its exact colors      |
+| `COLORFGBG`          | selects the colors when the terminal does not say its color |
 
 ## Folder names
 

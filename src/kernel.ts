@@ -27,7 +27,7 @@ import { undoCommand } from "~/commands/undo.ts";
 import { updateCommand } from "~/commands/updates/update.ts";
 import { usageCommand } from "~/commands/sessions/usage.ts";
 import { openHome } from "~/config/home.ts";
-import type { ModelChoice } from "~/config/settings.ts";
+import { type ModelChoice, openSettings } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
 import { createPalette } from "~/console/rendering/palette.ts";
 import { createTerminal } from "~/console/terminal.ts";
@@ -53,8 +53,7 @@ export type CliOptions = {
 
 function helpFor({ isTTY, columns }: NodeJS.WriteStream) {
   if (!isTTY) return HELP;
-  const env = process.env.TERM === "dumb" ? { NO_COLOR: "1" } : process.env;
-  return helpPage({ columns: columns || 80, palette: createPalette(env) });
+  return helpPage({ columns: columns || 80, palette: createPalette(process.env) });
 }
 
 export async function runCli(options: CliOptions): Promise<number> {
@@ -82,6 +81,9 @@ export async function runCli(options: CliOptions): Promise<number> {
       return 0;
     }
     const home = await openHome();
+    const settings = openSettings(home.settingsFile, home.settingsLockFile);
+    terminal.setMotion(await settings.isOn("motion").catch(() => true));
+    if (readsKeys(action)) await terminal.askBackground();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
     const judging = { judgeTable, offeredJudges, mainTable };
     const app = () => openApp({ home, providers, defaultModel, ...judging, terminal, clock, notifier, release });
@@ -102,6 +104,44 @@ export async function runCli(options: CliOptions): Promise<number> {
     if (isPipeClosed()) return CLOSED_PIPE_EXIT;
     terminal.fail(describeFailure(error));
     return error instanceof Interrupted ? 130 : 1;
+  } finally {
+    await terminal.awaitLateAnswer();
+  }
+}
+
+function readsKeys(action: Exclude<Action, { kind: "version" | "misused" }>) {
+  switch (action.kind) {
+    case "prompt":
+    case "chat":
+    case "models":
+    case "sessions":
+    case "tasks":
+    case "cron":
+    case "memory":
+    case "providers":
+    case "setup":
+      return true;
+    case "settings":
+      return action.setting === undefined;
+    case "todos":
+    case "machines":
+      return action.change === undefined;
+    case "undo":
+      return !action.isConfirmed;
+    case "help":
+    case "shell":
+    case "compact":
+    case "history":
+    case "usage":
+    case "update":
+    case "background":
+    case "removeSchedule":
+    case "deleteSession":
+    case "readTask":
+    case "stopTask":
+      return false;
+    default:
+      return action satisfies never;
   }
 }
 

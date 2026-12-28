@@ -9,7 +9,9 @@ import { createRunView } from "~/console/work/run-view.ts";
 
 export type Log = { command: string; output: () => string };
 
-export function createPages({ palette, size }: { palette: Palette; size: () => PageSize }) {
+export type PagesOptions = { palette: Palette; size: () => PageSize; isStill?: () => boolean };
+
+export function createPages({ palette, size, isStill }: PagesOptions) {
   return {
     list(source: TaskSource, answered: (answer: TaskAnswer) => Move | undefined) {
       return promptPage(
@@ -18,7 +20,8 @@ export function createPages({ palette, size }: { palette: Palette; size: () => P
       );
     },
     live: (source: LiveSource) => livePage(source, palette),
-    run: ({ details, size: sized, repaint }: PageControls) => createRunView({ palette, details, size: sized, repaint }),
+    run: ({ details, size: sized, repaint }: PageControls) =>
+      createRunView({ palette, details, size: sized, repaint, isStill }),
     log({ command, output }: Log, { details }: PageControls) {
       return {
         body(columns: number) {

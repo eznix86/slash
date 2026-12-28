@@ -271,3 +271,11 @@ test("a form that does not fit takes no yes, keeps the host in view, and takes o
   questionPanel.press({ name: "enter" });
   expect(answers).toEqual([[1, { kind: "chosen", labels: ["Add it"] }]]);
 });
+
+test("with 16 colors, production stands out in reverse", () => {
+  const palette = createPalette({ TERM: "xterm" });
+  const asking = createQuestionPanel({ palette, repaint: () => {}, isTyping: () => false, windowRows: () => 24 });
+  asking.show([{ ...approval(1), production: true } as Question], async () => {});
+
+  expect(texts(asking, 80, 20).join("\n")).toContain("\x1b[7;1mproduction");
+});

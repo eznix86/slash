@@ -1,6 +1,7 @@
 import type { App } from "~/app.ts";
 import { liveStored } from "~/commands/stored/live-stored.ts";
 import type { Home } from "~/config/home.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { type Change, type Note } from "~/memory/notes.ts";
 import { type Memory, type MemoryFile, openMemory } from "~/memory/store.ts";
@@ -20,6 +21,7 @@ export async function memoryCommand(app: App, { place: kind }: { place: PlaceKin
   for (const { text, date } of notes) {
     process.stdout.write(`${clean(text).replace(/\s+/g, " ")}${date ? ` (${date})` : ""}\n`);
   }
+  app.terminal.insteadOfList(`To change it, run ${COMMAND_NAME} <what to remember or forget>`);
 }
 
 export async function showMemory(app: App, place: Place) {

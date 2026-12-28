@@ -7,6 +7,7 @@ import { createToolGroup, ranCall } from "~/console/components/tool-group.ts";
 import { decoratedReport } from "~/console/decorated-report.ts";
 import { createLiveStatus } from "~/console/live-status.ts";
 import { plainReport } from "~/console/plain-report.ts";
+import { createPlainQuestions } from "~/console/plain-questions.ts";
 import { createQuestions } from "~/console/questions.ts";
 import { barLine } from "~/console/work/bar.ts";
 import { detailsPage } from "~/console/work/details-page.ts";
@@ -20,7 +21,8 @@ import { clean } from "~/console/rendering/clean.ts";
 import { HIDE_CURSOR, SHOW_CURSOR } from "~/console/rendering/escapes.ts";
 import { oneLine } from "~/console/rendering/one-line.ts";
 import { drawLogo } from "~/console/logo.ts";
-import { createPalette } from "~/console/rendering/palette.ts";
+import { createPalette, isDumb } from "~/console/rendering/palette.ts";
+import { rememberBackground } from "~/console/rendering/theme.ts";
 import { isForeground } from "~/support/foreground.ts";
 import { createScreen } from "~/console/rendering/screen.ts";
 import { createSteeringControls } from "~/console/steering-controls.ts";
@@ -39,8 +41,10 @@ export type WorkSource = { counts: () => WorkCounts; open: () => void };
 
 export function createTerminal() {
   const output = process.stderr;
-  const decorated = output.isTTY === true;
-  const rendered = process.stdout.isTTY === true;
+  const isPlain = isDumb(process.env);
+  const decorated = output.isTTY === true && !isPlain;
+  const rendered = process.stdout.isTTY === true && !isPlain;
+  let isStill = isPlain;
   const palette = createPalette(process.env);
   const { toStderr, toStdout, keepBack } = createWriters(output, process.stdout);
   const drawnOn = decorated ? output : process.stdout;
@@ -49,16 +53,16 @@ export function createTerminal() {
     rows: drawnOn.rows || process.stdout.rows || 24,
   });
   let isViewing = false;
-  const isLive = () => !isViewing && !keyboard.isLent() && isForeground(decorated ? 2 : 1) !== false;
+  const isLive = () => !isViewing && !keyboard.isLent() && isForeground(output.isTTY ? 2 : 1) !== false;
   let work: WorkSource | undefined;
   let update: Notice | undefined;
   const bar = (columns: number) => work && barLine(work.counts(), columns, update);
   const journal = createJournal();
   const screen = createScreen({
-    write: decorated ? toStderr : toStdout,
+    write: output.isTTY ? toStderr : toStdout,
     size,
-    status: (columns, quiet) => live.lines(columns, quiet),
-    keepsStatus: () => steering.isShown() || questionPanel.isShown() || bar(size().columns) !== undefined,
+    status: (columns, quiet) => (isPlain ? undefined : live.lines(columns, quiet)),
+    keepsStatus: () => !isPlain && (steering.isShown() || questionPanel.isShown() || bar(size().columns) !== undefined),
     isLive,
   });
   const steering = createSteering({
@@ -66,25 +70,28 @@ export function createTerminal() {
     repaint: () => screen.paint(),
     isTypingAhead: () => keyboard.isTypingAhead(),
   });
-  const questionPanel = createQuestionPanel({
-    palette,
-    repaint() {
-      screen.paint();
-      overlay.paint();
-    },
-    isTyping: () => steering.draft() !== "" || keyboard.hasTypedAhead(),
-    windowRows: () => size().rows,
-  });
+  const questionPanel = isPlain
+    ? createPlainQuestions({ write: toStderr, readLines: (reader) => keyboard.readLines(reader) })
+    : createQuestionPanel({
+        palette,
+        repaint() {
+          screen.paint();
+          overlay.paint();
+        },
+        isTyping: () => steering.draft() !== "" || keyboard.hasTypedAhead(),
+        windowRows: () => size().rows,
+      });
   const live = createLiveStatus({
     palette,
     steering,
     questionPanel,
     repaint: () => screen.paint(),
     rows: () => size().rows,
-    detailsHint: () => (isInteractive && journal.hides(size().columns) ? "ctrl+o" : undefined),
+    detailsHint: () => (showsLists && journal.hides(size().columns) ? "ctrl+o" : undefined),
     thinkingAside: () => thinking.chosen(),
     stopHint: () => (stopPress && !steering.isDrafting() && !questionPanel.isShown() ? STOP_HINT : undefined),
     bar: (columns) => bar(columns),
+    isStill: () => isStill,
   });
 
   let isAnswering = false;
@@ -111,6 +118,7 @@ export function createTerminal() {
     afterFrame: decorated ? activity.later : () => {},
     palette,
     write: rendered ? toStdout : toStderr,
+    isStill: () => isStill,
   });
   const printed = decorated
     ? decoratedReport({ screen, activity, palette, tools, beforeTool: streamed.finish })
@@ -123,7 +131,8 @@ export function createTerminal() {
   let stopWaiting: (() => void) | undefined;
   let stopPress: ((key: StopKey) => void) | undefined;
   let isSpent: (() => boolean) | undefined;
-  const keyboard = createKeyboard((escape) => void output.write(escape), {
+  const writeMode = (escape: string) => void (isPlain || output.write(escape));
+  const keyboard = createKeyboard(writeMode, {
     sendAway: () => sendAway?.(steering.draft()),
     pressed: () => hint.show(undefined),
     typedAhead: () => screen.paint(),
@@ -160,8 +169,9 @@ export function createTerminal() {
       screen.paint();
     },
   });
-  const isInteractive = process.stdin.isTTY === true && decorated;
-  const opensScreens = isInteractive && process.stdout.isTTY === true;
+  const isInteractive = process.stdin.isTTY === true && output.isTTY === true;
+  const showsLists = isInteractive && !isPlain;
+  const opensScreens = showsLists && process.stdout.isTTY === true;
 
   let standing: ActivityStatus | undefined;
   let isWorking = false;
@@ -201,7 +211,7 @@ export function createTerminal() {
     keyboard,
     report,
     drawnOn,
-    isInteractive,
+    isInteractive: showsLists,
     beforeSend: () => void thinking.flush(),
   });
 
@@ -218,6 +228,12 @@ export function createTerminal() {
   function over(how: string) {
     ended = how;
     overlay.paint();
+  }
+
+  function recolor(background: string) {
+    if (!rememberBackground(background)) return;
+    screen.paint();
+    overlay.repaintAll();
   }
 
   function leaveMain(): Disposable {
@@ -243,7 +259,7 @@ export function createTerminal() {
     news,
     left: questionPanel.pauseAgain,
   });
-  const pages = createPages({ palette, size });
+  const pages = createPages({ palette, size, isStill: () => isStill });
 
   function look(page: Page) {
     if (!overlay.isOpen()) ended = undefined;
@@ -257,7 +273,9 @@ export function createTerminal() {
       return;
     }
     if (overlay.isOpen()) return overlay.close();
-    look(detailsPage({ palette, journal, activity: activity.line, isWorking: () => isWorking }));
+    if (isPlain) return;
+    const still = () => isStill;
+    look(detailsPage({ palette, journal, activity: activity.line, isWorking: () => isWorking, isStill: still }));
   }
 
   function showRan(ran: Ran, detail: "line" | "with output") {
@@ -269,7 +287,20 @@ export function createTerminal() {
   return {
     streamsAnswers: rendered,
     isInteractive,
+    showsLists,
     opensScreens,
+    isPlain,
+    setMotion(isOn: boolean) {
+      isStill = isPlain || !isOn;
+    },
+    async askBackground() {
+      const isAtATerminal = opensScreens && !process.env.NO_COLOR && isForeground() === true;
+      if (isAtATerminal) await keyboard.ask(recolor);
+    },
+    awaitLateAnswer: () => keyboard.awaitAnswer(),
+    insteadOfList(how: string) {
+      if (isPlain && isInteractive) report.note(`TERM=dumb shows no list to move in. ${how}`);
+    },
     holdKeyboard: (): Disposable => (isInteractive ? keyboard.hold() : { [Symbol.dispose]() {} }),
     watchKeys(typeAhead: TypeAhead, isDrafting?: boolean): Disposable {
       if (!isInteractive) return { [Symbol.dispose]() {} };
@@ -336,7 +367,8 @@ export function createTerminal() {
     recorded: () => recordingSurface(journal),
     dim: palette.dim,
     columns: () => (decorated ? size().columns : Infinity),
-    wholePage: () => createRunView({ palette, details: { shown: false }, size, repaint() {}, kept: Infinity }),
+    wholePage: () =>
+      createRunView({ palette, details: { shown: false }, size, repaint() {}, kept: Infinity, isStill: () => isStill }),
     showLogo: () => screen.print("past", drawLogo(process.env).trimEnd()),
     printPast(text: string) {
       rest();
@@ -345,7 +377,7 @@ export function createTerminal() {
     },
     isViewing: () => isViewing,
     showWork(source: WorkSource): Disposable {
-      if (!isInteractive) return { [Symbol.dispose]() {} };
+      if (!showsLists) return { [Symbol.dispose]() {} };
       work = source;
       screen.paint();
       return restoreOnExit(() => {

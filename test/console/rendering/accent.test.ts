@@ -15,9 +15,9 @@ test("the dot is green while the work runs, gray when done and red when failed",
   expect(dotOf("failed")).toBe(palette.removed("●"));
 });
 
-test("the green is the one of the logo, deeper on a light background", () => {
+test("the green is the one of the logo, and deep enough to read on a light background", () => {
   expect(palette.accent("x")).toContain("38;2;53;212;145");
-  expect(createPalette({ COLORTERM: "truecolor", COLORFGBG: "0;15" }).accent("x")).toContain("38;2;28;154;104");
+  expect(createPalette({ COLORTERM: "truecolor", COLORFGBG: "0;15" }).accent("x")).toContain("38;2;18;112;75");
   expect(createPalette({}).accent("x")).toContain("38;5;");
   expect(createPalette({ NO_COLOR: "1" }).accent("x")).toBe("x");
 });

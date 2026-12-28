@@ -41,7 +41,7 @@ async function showingDownload({ terminal }: App, updating: Updating) {
   let shown: string | undefined;
   function downloading(version: string, share: number | undefined) {
     const word = `Downloading slash ${version}`;
-    if (!terminal.isInteractive) {
+    if (!terminal.showsLists) {
       if (shown === undefined) terminal.note(word);
       shown = word;
       return;

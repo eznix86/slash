@@ -6,10 +6,11 @@ export type StreamedAnswerOptions = Pick<MessageOptions, "palette" | "details" |
   screen: Screen;
   activity: ReturnType<typeof createActivity>;
   afterFrame: () => void;
+  isStill?: () => boolean;
 };
 
 export function createStreamedAnswer({ screen, activity, ...options }: StreamedAnswerOptions) {
-  const { afterFrame, palette, details, write } = options;
+  const { afterFrame, palette, details, write, isStill = () => false } = options;
   const message = createMessage({ palette, details, now: () => performance.now(), write });
   let frames: Timer | undefined;
   let isHurried = false;
@@ -21,7 +22,8 @@ export function createStreamedAnswer({ screen, activity, ...options }: StreamedA
 
   function drawFrame() {
     if (!message.isWaiting()) return stopFrames();
-    message.advance();
+    if (isStill()) message.catchUp();
+    else message.advance();
     if (!message.hasText()) return;
     activity.hide();
     screen.open(message.block);

@@ -1,6 +1,6 @@
 const ESCAPE = String.fromCharCode(27);
 const TOKEN = new RegExp(
-  `${ESCAPE}\\[(\\??)([0-9;]*) ?([A-Za-z])|${ESCAPE}(?:[()].|[=>])|\r|\n|[^${ESCAPE}\r\n]+`,
+  `${ESCAPE}\\[(\\??)([0-9;]*) ?([A-Za-z])|${ESCAPE}(?:\\][^${ESCAPE}\x07]*\x07|[()].|[=>])|\r|\n|[^${ESCAPE}\r\n]+`,
   "g",
 );
 const characters = new Intl.Segmenter();
@@ -58,6 +58,7 @@ export function emulateScreen({ columns, rows }: { columns: number; rows: number
     else if (command === "D") column = Math.max(0, column - Number(parameter || 1));
     else if (command === "C") column = Math.min(columns - 1, column + Number(parameter || 1));
     else if (command === "K") line().length = Math.min(line().length, Math.min(column, columns - 1));
+    else if (command === "c") return;
     else if (command === "J") {
       control("", "", "K");
       lines.length = continued.length = row + 1;

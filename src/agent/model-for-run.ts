@@ -14,7 +14,7 @@ export async function modelForRun(app: Guided, requested: string | undefined): P
   if (isFullTerminal && (await settings.setupState()) === "started") await runGuide(app, "first");
   const connected = await catalog.connectedIds();
   if (connected.size === 0) {
-    if (!terminal.isInteractive) throw new Error(NONE_CONNECTED);
+    if (!terminal.showsLists) throw new Error(NONE_CONNECTED);
     return connectFirst(app, requested);
   }
   const usual = (await settings.savedModel()) ?? defaultModel;
@@ -24,7 +24,7 @@ export async function modelForRun(app: Guided, requested: string | undefined): P
   const provider = catalog.models.getProvider(model.provider);
   if (!requested && connected.size > 0) return chooseAmongConnected(app, provider?.name ?? model.provider);
   if (!provider) throw new Error(`Unknown provider: ${model.provider}. Run ${spelled("providers")}.`);
-  if (!terminal.isInteractive) throw new Error(`${provider.name} is not connected. Run ${spelled("providers")}.`);
+  if (!terminal.showsLists) throw new Error(`${provider.name} is not connected. Run ${spelled("providers")}.`);
   await connect(app, provider);
   return requested ? model : ((await settings.savedModel()) ?? model);
 }
@@ -44,7 +44,7 @@ async function connectOne(app: SignIn) {
 }
 
 async function chooseAmongConnected(app: ModelChooser, missing: string) {
-  if (!app.terminal.isInteractive) {
+  if (!app.terminal.showsLists) {
     throw new Error(`${missing} is not connected. Choose a model with ${spelled("models")}.`);
   }
   const chosen = await chooseDefaultModel(app);

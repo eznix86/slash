@@ -1,5 +1,6 @@
 import type { App } from "~/app.ts";
 import { openChat } from "~/commands/chat/chat.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { chooseTask } from "~/commands/tasks/task-picker.ts";
 import { findTask, printTask } from "~/commands/tasks/task-reading.ts";
 import { visitFor } from "~/commands/tasks/task-visit.ts";
@@ -25,6 +26,9 @@ export async function tasksCommand(app: App) {
     const row = [record.id, stateName(state), at, record.folder, inWords(titles[place]!)];
     process.stdout.write(`${row.map((part) => flatten(clean(String(part)))).join("\t")}\n`);
   }
+  app.terminal.insteadOfList(
+    `Read one with ${COMMAND_NAME} tasks read <n>, stop it with ${COMMAND_NAME} tasks stop <n>`,
+  );
 }
 
 export async function readTaskCommand(app: App, { id }: { id: number }) {

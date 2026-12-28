@@ -187,6 +187,7 @@ export function createOverlay(options: OverlayOptions) {
 
   return {
     paint,
+    repaintAll: rewrap,
     close,
     isOpen: () => open !== undefined,
     closed: () => open?.closed.promise ?? Promise.resolve(),

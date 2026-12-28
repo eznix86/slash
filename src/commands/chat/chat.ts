@@ -16,6 +16,9 @@ import { converse, type Opening } from "~/commands/chat/converse.ts";
 import { keepRunningProgram } from "~/updates/programs.ts";
 
 export async function chatCommand(app: App, action: Extract<Action, { kind: "chat" }>) {
+  if (app.terminal.isInteractive && app.terminal.isPlain) {
+    throw new Error(`TERM=dumb shows no chat. Type ${COMMAND_NAME} <prompt>: it goes on in the same conversation.`);
+  }
   if (!app.terminal.isInteractive) {
     throw new Error(`${COMMAND_NAME} -i needs a terminal for both the keyboard and stderr`);
   }

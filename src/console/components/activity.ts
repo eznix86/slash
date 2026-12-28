@@ -14,8 +14,11 @@ export type ActivityStatus = {
 
 export const QUIET_MS = 150;
 const BLINK_MS = 500;
+const SECOND_MS = 1000;
 
-export function createActivity({ repaint, palette }: { repaint: () => void; palette: Palette }) {
+export type ActivityOptions = { repaint: () => void; palette: Palette; isStill?: () => boolean };
+
+export function createActivity({ repaint, palette, isStill = () => false }: ActivityOptions) {
   let status: ActivityStatus = { word: "Thinking" };
   let startedAt = Date.now();
   let delay: Timer | undefined;
@@ -24,7 +27,8 @@ export function createActivity({ repaint, palette }: { repaint: () => void; pale
 
   function animate() {
     repaint();
-    change = setTimeout(animate, BLINK_MS - ((Date.now() - startedAt) % BLINK_MS));
+    const period = isStill() ? SECOND_MS : BLINK_MS;
+    change = setTimeout(animate, period - ((Date.now() - startedAt) % period));
   }
 
   function show(next: ActivityStatus) {
@@ -53,7 +57,8 @@ export function createActivity({ repaint, palette }: { repaint: () => void; pale
     line(columns: number, asides: string[] = []) {
       if (!isVisible) return undefined;
       const elapsed = Date.now() - startedAt;
-      const bullet = Math.floor(elapsed / BLINK_MS) % 2 === 0 ? palette.accent("•") : " ";
+      const isLit = isStill() || Math.floor(elapsed / BLINK_MS) % 2 === 0;
+      const bullet = isLit ? palette.accent("•") : " ";
       const seconds = ` (${Math.floor(elapsed / 1000)}s)`;
       const { tokens, context } = status;
       const size = formatTokens(context ?? {});

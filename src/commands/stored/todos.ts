@@ -15,6 +15,8 @@ export async function todosCommand(app: App, { place: kind, change }: { place: P
   for (const { id, state, text } of items) {
     process.stdout.write(`${id}\t${state}\t${clean(text).replace(/\s+/g, " ")}\n`);
   }
+  const todos = `${COMMAND_NAME}${kind === "global" ? " g" : ""} todos`;
+  app.terminal.insteadOfList(`Change it with ${todos} add <text>, done <id> or remove <id>`);
 }
 
 async function changeFromScript(app: App, place: Place, change: Change) {

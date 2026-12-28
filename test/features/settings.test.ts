@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nweb-search\t5 services\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nweb-search\t5 services\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\nmotion\ton\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -81,7 +81,7 @@ test("the screen lists what is always allowed, and enter removes it", async () =
   await Bun.write(join(project.home, "allowed.json"), JSON.stringify(allowed));
   const run = open(["config"]);
   await run.shows("Always allowed");
-  run.type(DOWN.repeat(11) + "\r");
+  run.type(DOWN.repeat(12) + "\r");
   await run.shows("git push origin main");
   run.type("\r");
   await run.shows("esc close", 2);
@@ -94,11 +94,11 @@ test("the screen lists what is always allowed, and enter removes it", async () =
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates.",
+    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -129,6 +129,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "    / <prompt> stays open as a chat. --once runs once",
       "  Web search             5 services",
       "  Updates                automatic",
+      "  Motion                 on",
       "",
       "Models",
       "  Default model          small",
@@ -152,7 +153,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
   );
   run.type(" ");
   await run.shows("› Chat by default        on");
-  run.type(DOWN.repeat(8));
+  run.type(DOWN.repeat(9));
   run.type("\r");
   await run.shows("› Ask first              off");
   run.type("\x1b");
@@ -163,7 +164,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
 test("enter on the models opens their lists, and on the thinking the levels of the default model", async () => {
   const run = open(["config"], { FAUX_THINKING: "1" });
   await run.shows("esc close");
-  run.type(DOWN.repeat(3) + "\r");
+  run.type(DOWN.repeat(4) + "\r");
   await run.shows("Default model\r\n");
   run.type(DOWN + "\r");
   await run.shows("Thinking for big");
@@ -191,7 +192,7 @@ test("in a chat, /settings says what counts at once, and the chat goes on", asyn
   await run.shows("Ask anything");
   run.type("/settings\r");
   await run.shows("esc close");
-  run.type(DOWN.repeat(3) + "\r");
+  run.type(DOWN.repeat(4) + "\r");
   await run.shows("Default model\r\n");
   run.type(DOWN + "\r");
   await run.shows("› Default model          big");

@@ -14,13 +14,14 @@ export type RunViewOptions = {
   repaint: () => void;
   kept?: number;
   height?: () => number;
+  isStill?: () => boolean;
 };
 
 export function createRunView(options: RunViewOptions) {
-  const { palette, details, size, repaint, kept, height = () => size().rows } = options;
+  const { palette, details, size, repaint, kept, height = () => size().rows, isStill } = options;
   const paged = createPagedScreen({ size, repaint, kept });
   const { screen } = paged;
-  const activity = createActivity({ repaint, palette });
+  const activity = createActivity({ repaint, palette, isStill });
   const tools = createToolGroup(palette, { details, height });
   const streamed = createStreamedAnswer({
     screen,
@@ -29,6 +30,7 @@ export function createRunView(options: RunViewOptions) {
     palette,
     details,
     write: () => {},
+    isStill,
   });
   const report = decoratedReport({ screen, activity, palette, tools, beforeTool: streamed.finish });
   const answers = createAnswerOutput({ screen, activity, streamed, details, decorated: true, rendered: true });

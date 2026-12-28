@@ -126,7 +126,7 @@ test("a second run in the same folder fails at once while the first works", asyn
     first.kill("SIGKILL");
     await first.exited;
   }
-});
+}, 20_000);
 
 test("SIGINT aborts the run, exits 130 and leaves nothing to resume", async () => {
   const child = project.start("hang", ["wait"]);

@@ -1,4 +1,3 @@
-import { dollars } from "~/console/measurements.ts";
 import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import { type Key, typed } from "~/console/prompts/keys.ts";
 import { step } from "~/console/prompts/list.ts";
@@ -10,6 +9,21 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { exactRows, partRows, type Row, toRows } from "~/console/rendering/rows.ts";
 import { gap } from "~/console/rendering/spacing.ts";
 import type { FormRow, Question, Reply } from "~/support/question.ts";
+import {
+  type AnswerKey,
+  type Approval,
+  approvalKeys,
+  type Choosing,
+  commandLines,
+  costKeys,
+  costTitle,
+  identityOf,
+  OTHER,
+  QUIET_MS,
+  reasonLines,
+  ruleLine,
+  titleOf,
+} from "~/console/question-words.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 
 export type Answer = Reply | { kind: "stop" };
@@ -19,9 +33,6 @@ export type StopKey = "cancel" | "escape";
 export type Closed = "none" | "stepped" | "closed" | "stops";
 
 export type Respond = (question: Question, answer: Answer) => Promise<void> | void;
-
-type Approval = Extract<Question, { kind: "approval" }>;
-type Choosing = Extract<Question, { kind: "choice" }>;
 
 type State =
   | { kind: "keys" }
@@ -42,17 +53,9 @@ type Open = {
   pause?: Timer;
 };
 
-const OTHER = "Something else";
 const COMMAND_ROWS = 6;
 const COVERS_ROWS = 2;
-const QUIET_MS = 700;
 
-type AnswerKey = { key: string; does: string; tone?: "strong" | "yes" | "no" };
-
-const YES_ONCE: AnswerKey = { key: "y", does: "once", tone: "yes" };
-const NO: AnswerKey = { key: "n", does: "no", tone: "no" };
-const IN_THIS_SESSION: AnswerKey = { key: "a", does: "in this session" };
-const EVERYWHERE: AnswerKey = { key: "g", does: "everywhere" };
 const WRITING: AnswerKey[] = [
   { key: "enter", does: "send" },
   { key: "esc", does: "back" },
@@ -73,28 +76,8 @@ export type QuestionPanelOptions = {
   windowRows: () => number;
 };
 
-const identityOf = (question: Question) => JSON.stringify(question);
-
 const startOf = (question: Question): State =>
   question.kind === "choice" ? { kind: "list", selected: 0, marked: new Set() } : { kind: "keys" };
-
-const NOUNS = {
-  Run: " command",
-  Write: " file",
-  Edit: " file",
-  Read: " file",
-  Search: " path",
-  Allow: "",
-} satisfies Record<Approval["verb"], string>;
-
-function titleOf({ verb, machine, host, terminal }: Approval) {
-  const inside = terminal === undefined ? "" : ` in ${exposed(terminal)}`;
-  const at = host === undefined ? "" : ` (${exposed(host)})`;
-  const there = machine === undefined ? "" : ` on ${exposed(machine)}${at}`;
-  return `${verb} this${inside || there ? `${inside}${there}` : NOUNS[verb]}?`;
-}
-
-const commandLines = (subject: string) => subject.split("\n").map((line) => `  ${exposed(line)}`);
 
 export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: QuestionPanelOptions) {
   let waiting: Question[] = [];
@@ -306,19 +289,12 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     return [...kept.map(painted), prose(hintFor(rows.length - kept.length, columns, isWhole))];
   }
 
-  function approvalKeys({ covers, lasting }: Approval): AnswerKey[] {
-    if (covers === undefined) return [YES_ONCE, NO];
-    return [YES_ONCE, IN_THIS_SESSION, ...(lasting ? [EVERYWHERE] : []), NO];
+  function ruleRows(question: Approval, columns: number) {
+    const line = ruleLine(question);
+    return line === undefined ? [] : exactRows(line, columns);
   }
 
-  function ruleRows({ covers, exact, lasting }: Approval, columns: number) {
-    if (covers === undefined || exact) return [];
-    const who = lasting ? "a and g allow" : "a allows";
-    return exactRows(`${who}: ${exposed(covers)}`, columns);
-  }
-
-  const reasonRows = (reason: string, columns: number) =>
-    reason.split("\n").flatMap((line) => toRows(`  ${exposed(line)}`, columns));
+  const reasonRows = (reason: string, columns: number) => reasonLines(reason).flatMap((line) => toRows(line, columns));
 
   function headRows({ by, folder, ...question }: Approval, columns: number) {
     return [
@@ -435,17 +411,7 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
       case "choice":
         return choiceRows(shown, question, columns, height);
       case "cost":
-        return [
-          ...head(`This answer has cost ${dollars(question.spent)}. Go on?`, columns),
-          ...apart(),
-          ...answerKeys(
-            [
-              { ...YES_ONCE, does: `go on, up to ${dollars(question.next)}` },
-              { ...NO, does: "stop" },
-            ],
-            columns,
-          ),
-        ];
+        return [...head(costTitle(question), columns), ...apart(), ...answerKeys(costKeys(question), columns)];
       default:
         return question satisfies never;
     }
@@ -481,11 +447,10 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     rows: (columns: number, height: number): Row[] => (open ? rowsOf(open, columns, height).slice(-height) : []),
     tooTall() {
       if (!open?.hidesSome || open.question.kind !== "approval") return undefined;
-      const { subject, reason, covers, exact, lasting } = open.question;
-      const who = lasting ? "a and g allow" : "a allows";
-      const rule = covers === undefined || exact ? [] : [`${who}: ${exposed(covers)}`];
-      const reasons = reason.split("\n").map((line) => `  ${exposed(line)}`);
-      return [...commandLines(subject), "", ...reasons, ...rule].join("\n");
+      const { subject, reason } = open.question;
+      const rule = ruleLine(open.question);
+      const rules = rule === undefined ? [] : [rule];
+      return [...commandLines(subject), "", ...reasonLines(reason), ...rules].join("\n");
     },
   };
 }

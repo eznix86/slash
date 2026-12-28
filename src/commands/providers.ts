@@ -2,6 +2,7 @@ import type { App } from "~/app.ts";
 import { loginMethods } from "~/models/catalog.ts";
 import { chooseProvider } from "~/auth/choose-provider.ts";
 import { connect, TRY_NEXT } from "~/auth/connect.ts";
+import { COMMAND_NAME } from "~/config/name.ts";
 import { clean } from "~/console/rendering/clean.ts";
 
 export async function providersCommand(app: App) {
@@ -12,6 +13,7 @@ export async function providersCommand(app: App) {
         `${[clean(provider.id), clean(provider.name), connected ? "connected" : ""].join("\t").trimEnd()}\n`,
       );
     }
+    terminal.insteadOfList(`Connect one with ${COMMAND_NAME} providers in a full terminal`);
     return;
   }
   using _keyboard = terminal.holdKeyboard();

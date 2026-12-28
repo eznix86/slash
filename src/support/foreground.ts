@@ -3,6 +3,7 @@ import { closeSync } from "node:fs";
 
 const MUSL_ARCH = process.arch === "arm64" ? "aarch64" : "x86_64";
 
+const FLUSH_INPUT = process.platform === "darwin" ? 1 : 0;
 const LIBRARIES = process.platform === "darwin" ? ["libSystem.B.dylib"] : ["libc.so.6", `libc.musl-${MUSL_ARCH}.so.1`];
 let system: ReturnType<typeof openSystem> | undefined;
 
@@ -10,6 +11,11 @@ export function isForeground(descriptor = 0) {
   system ??= openSystem();
   const owner = system?.tcgetpgrp(descriptor);
   return owner === undefined || owner < 0 ? undefined : owner === system!.getpgrp();
+}
+
+export function flushInput(descriptor = 0) {
+  system ??= openSystem();
+  system?.tcflush(descriptor, FLUSH_INPUT);
 }
 
 export function isJobOfAShell() {
@@ -41,6 +47,7 @@ function openLibrary(library: string) {
       getpgid: { args: ["int"], returns: "int" },
       getsid: { args: ["int"], returns: "int" },
       tcgetpgrp: { args: ["int"], returns: "int" },
+      tcflush: { args: ["int", "int"], returns: "int" },
     }).symbols;
   } catch {
     return undefined;

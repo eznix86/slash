@@ -21,6 +21,7 @@ export async function cronCommand(app: App) {
     const row = [id, title, when, at, folderShown(schedule)];
     process.stdout.write(`${row.map((part) => flatten(clean(part))).join("\t")}\n`);
   }
+  app.terminal.insteadOfList(`Remove one with ${COMMAND_NAME} cron remove <id>`);
 }
 
 export async function removeScheduleCommand(app: App, { id }: { id: string }) {
