@@ -33,7 +33,7 @@ test("the name, the detail and the status of every row stand in the same columns
   const [top, further] = [listed("", 80), listed("", 80, 24, 15)];
   const detailAt = (lines: string[]) =>
     new Set(lines.flatMap((line) => (line.includes("Alpha") ? [line.indexOf("Alpha")] : [])));
-  expect([detailAt(top), detailAt(further)]).toEqual([detailAt(listed("opus", 80)), detailAt(top)]);
+  expect(detailAt(further)).toEqual(detailAt(top));
   expect(detailAt(top).size).toBe(1);
   expect(top).toContain(`› ${"Opus".padEnd(24)}   ${"Alpha".padEnd(15)}   current`);
 });
@@ -58,10 +58,31 @@ test.each([24, 12])("in %i rows the filter shows only while typed, and no row mo
   }
 });
 
-test("at 30 columns a model keeps its name and status, and the detail goes", () => {
+test("at 30 columns every model keeps its provider and its status", () => {
   const lines = listed("", 30);
   expect(lines.every((line) => Bun.stringWidth(line) <= 30)).toBe(true);
-  expect(lines.find((line) => line.startsWith("›"))).toMatch(/^› Opus +current$/);
+  expect(lines.find((line) => line.startsWith("›"))).toMatch(/^› Opus +Alpha +current$/);
+  expect(lines.filter((line) => /^[ ›] M\d+ +Alpha$/.test(line)).length).toBeGreaterThan(3);
+});
+
+const many: Option[] = modelOptions([
+  offered("Alpha", "opus", "Opus"),
+  offered("Beta", "endless", `A name ${"that goes on ".repeat(8)}`.trim()),
+  offered("Beta", "one", "A family of models, number one"),
+  offered("Beta", "two", "A family of models, number two"),
+]);
+const among = (typed: string, selected = 0) =>
+  renderList("Models", many, { filter: { ...emptyInput, before: typed }, selected }, 60, plain, 24);
+
+test("one very long name does not take the provider from the others, and is whole while selected", () => {
+  const [top, atLong] = [among(""), among("", 1)];
+  expect(top.find((line) => line.startsWith("›"))).toMatch(/^› Opus +Alpha$/);
+  const under = atLong.filter((line) => line.startsWith("    ")).map((line) => line.trim());
+  expect(under.join(" ")).toStartWith(many[1]!.label);
+});
+
+test("the filter gives the room to the names that it finds", () => {
+  expect(among("family")).toContain("› A family of models, number one   Beta");
 });
 
 test("a row asks in the column of the detail", () => {

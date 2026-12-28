@@ -9,7 +9,7 @@ const ANOTHER = "another";
 
 type Listed = Awaited<ReturnType<typeof listModels>>[number];
 
-type Row = { value: string; label: string; hint: string | undefined; choice: ModelChoice };
+type Row = { value: string; label: string; hint: string; choice: ModelChoice };
 
 export async function mainStep(app: Guided, visit: Visit, { title, about }: Heading): Promise<ModelChoice> {
   const saved = await app.settings.savedModel();
@@ -31,10 +31,10 @@ export async function mainStep(app: Guided, visit: Visit, { title, about }: Head
   return choice;
 }
 
-function hintFor(place: number, group: number, isFirst: boolean) {
-  if (isFirst) return "recommended";
-  if (place === 0) return undefined;
-  return place === 2 && group === 3 ? "lowest price" : "costs less";
+function notesFor(place: number, group: number, isFirst: boolean) {
+  if (isFirst) return ["recommended"];
+  if (place === 0) return [];
+  return [place === 2 && group === 3 ? "lowest price" : "costs less"];
 }
 
 async function shortRows(app: Guided, offered: Listed[]): Promise<Row[]> {
@@ -42,25 +42,20 @@ async function shortRows(app: Guided, offered: Listed[]): Promise<Row[]> {
   const groups = [...(await app.catalog.connectedIds())].map((provider) =>
     app.mainTable.filter((row) => row.provider === provider).flatMap((row) => byKey.get(modelKey(row)) ?? []),
   );
-  const named = groups.flat().map(({ choice }) => nameOf(app, choice));
   return groups.flatMap((group, at) =>
-    group.map(({ key, label, choice }, place) => {
-      const name = nameOf(app, choice);
-      const isShared = named.filter((other) => other === name).length > 1;
+    group.map(({ key, name, providerName, choice }, place) => {
       const isFirst = place === 0 && groups.slice(0, at).every((earlier) => earlier.length === 0);
-      return { value: key, label: isShared ? label : name, hint: hintFor(place, group.length, isFirst), choice };
+      const hint = [providerName, ...notesFor(place, group.length, isFirst)].join(" · ");
+      return { value: key, label: name, hint, choice };
     }),
   );
 }
 
-function nameOf({ catalog }: Guided, { provider, modelId }: ModelChoice) {
-  return catalog.models.getModel(provider, modelId)?.name ?? modelId;
-}
-
 function withCurrent(rows: Row[], key: string, choice: ModelChoice, offered: Listed[]): Row[] {
   if (rows.some(({ value }) => value === key)) return rows;
-  const label = offered.find((model) => model.key === key)?.label ?? key;
-  return [{ value: key, label, hint: "current", choice }, ...rows];
+  const known = offered.find((model) => model.key === key);
+  const hint = known ? `${known.providerName} · current` : "current";
+  return [{ value: key, label: known?.name ?? key, hint, choice }, ...rows];
 }
 
 type Question = Heading & { rows: Row[]; offered: Listed[]; keeps: string | undefined };

@@ -52,7 +52,7 @@ test("the first start asks who checks commands after the provider and the model"
   run.type("\r");
 
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toMatch(/› Judge +tested · the provider of your chat/);
+  expect(run.screen()).toMatch(/› Judge +Alpha · tested/);
   expect(run.screen()).toMatch(/  Always ask me +no model checks/);
   expect(run.screen()).toContain("Try: / what does this folder do?");
   expect(await saved()).toEqual(JUDGE);
@@ -114,8 +114,8 @@ test("a judge of another connected provider is offered with where the commands g
   await chatsWith("beta", "shared");
   const run = await answering("\r");
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toContain("tested · through Alpha");
-  expect(run.screen()).not.toContain("through Alpha, needs");
+  expect(run.screen()).toContain("Alpha · tested");
+  expect(run.screen()).not.toContain("Alpha · tested · needs");
   expect(await saved()).toBe("ask");
 }, 30_000);
 
@@ -175,7 +175,7 @@ test("esc at the question never starts a login", async () => {
   await chatsWithoutJudge();
   const run = await answering("\x1b[B\x1b");
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toContain("tested · through Alpha, needs a key");
+  expect(run.screen()).toContain("Alpha · tested · needs a key");
   expect(run.screen()).not.toContain("Enter Alpha API key");
   expect(await saved()).toBe("ask");
 }, 30_000);
@@ -184,7 +184,7 @@ test("a chat model judge of a second connected provider is offered", async () =>
   await unasked(["alpha", "anthropic"]);
   const run = await answering("\x1b");
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toMatch(/Claude Haiku 5\.5 +tested · through Anthropic\r?\n/);
+  expect(run.screen()).toMatch(/Claude Haiku 5\.5 +Anthropic · tested\r?\n/);
 }, 30_000);
 
 async function judgeRowOfSettings() {

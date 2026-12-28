@@ -98,9 +98,9 @@ export function renderList(
   const apart = gap(rows);
   const under = about ? toRows(about, columns).map((row) => row.text) : [];
   const fixed = ROWS_AROUND_OPTIONS + heading.length - 1 + under.length + (note ? 1 : 0) + footer.length - 1;
-  const widths = widthsOf(options, columns - 2);
+  const widths = widthsOf(found, columns - 2);
   const room = rows - fixed - apart.length * 2 - around;
-  const needed = Math.max(0, ...options.map((one) => spelledOut({ ...one, asks: undefined }, widths, columns).length));
+  const needed = Math.max(0, ...found.map((one) => spelledOut({ ...one, asks: undefined }, widths, columns).length));
   const reserved = Math.max(0, Math.min(needed, room - 1));
   const most = Math.max(1, Math.min(MOST_ROWS, room - reserved));
   const first = windowAt(list.selected, found.length, most);
@@ -123,9 +123,11 @@ export function renderList(
   ];
 }
 
-function spelledOut({ hint, asks }: Option, { detail }: Widths, columns: number) {
-  if (!hint || (!asks && Bun.stringWidth(hint) <= detail)) return [];
-  return toRows(hint, columns - 4).map((row) => row.text);
+function spelledOut({ label, hint, asks }: Option, { name, detail }: Widths, columns: number) {
+  const isNameCut = Boolean(hint) && !asks && Bun.stringWidth(label) > name;
+  const isHintCut = Boolean(hint) && (Boolean(asks) || Bun.stringWidth(hint!) > detail);
+  const whole = [isNameCut ? label : "", isHintCut ? hint : ""].filter(Boolean).join(" · ");
+  return whole ? toRows(whole, columns - 4).map((row) => row.text) : [];
 }
 
 type Top = { apart: string[]; columns: number; palette: Palette };

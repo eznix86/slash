@@ -104,7 +104,7 @@ type ScreenRow = SettingRow<RowName> & { group: Group };
 
 async function screenRows(app: App): Promise<SettingRow<RowName>[]> {
   const settings = await settingRows(app);
-  const nameOf = modelNames(app, await app.catalog.knownModels());
+  const nameOf = modelNames(app);
   const rows: ScreenRow[] = await Promise.all(
     settings.map(async (row) => {
       const value = await screenValue(app, row, nameOf);

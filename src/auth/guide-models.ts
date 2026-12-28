@@ -85,5 +85,7 @@ async function smallRow(app: Guided, main: ModelChoice): Promise<Row | undefined
   if (!small || small.id === main.modelId) return undefined;
   const choice = { provider: small.provider, modelId: small.id };
   const listed = app.judgeTable.find((one) => modelKey(one) === modelKey(choice));
-  return { value: modelKey(choice), label: listed?.shortName ?? small.name, hint: "small, costs less", choice };
+  const provider = app.catalog.models.getProvider(small.provider)?.name ?? small.provider;
+  const hint = `${provider} · small, costs less`;
+  return { value: modelKey(choice), label: listed?.shortName ?? small.name, hint, choice };
 }

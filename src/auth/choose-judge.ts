@@ -35,10 +35,10 @@ const ANOTHER: Row = { kind: "another", value: "another", label: "Another model�
 
 export const shownJudge = (judge: JudgeSetting) => (typeof judge === "object" ? modelKey(judge) : judge);
 
-function described({ judgeTable }: JudgeSource, { model }: JudgingModel, where: string) {
+function described(source: JudgeSource, { model }: JudgingModel, notes: string[] = []) {
   const judge: ModelChoice = { provider: model.provider, modelId: model.id };
-  const listed = judgeTable.find((one) => modelKey(one) === modelKey(judge));
-  const hint = listed?.tested ? `tested · ${where}` : where;
+  const listed = source.judgeTable.find((one) => modelKey(one) === modelKey(judge));
+  const hint = [nameOf(source, model.provider), ...(listed?.tested ? ["tested"] : []), ...notes].join(" · ");
   return { value: modelKey(judge), label: listed?.shortName ?? model.name, hint, judge };
 }
 
@@ -46,10 +46,7 @@ const nameOf = ({ catalog }: JudgeSource, id: string) => catalog.models.getProvi
 
 async function ownRows(source: JudgeSource, provider: string): Promise<Row[]> {
   const judges = await judgesOf(source, provider);
-  return judges.map((judge, index) => {
-    const where = index === 0 ? "the provider of your chat" : `through ${nameOf(source, provider)}`;
-    return { kind: "judge", ...described(source, judge, where) };
-  });
+  return judges.map((judge) => ({ kind: "judge", ...described(source, judge) }));
 }
 
 async function otherRows(source: JudgeSource, provider: string): Promise<Row[]> {
@@ -61,7 +58,7 @@ async function otherRows(source: JudgeSource, provider: string): Promise<Row[]> 
     .flat()
     .map((judge) => ({
       kind: "judge",
-      ...described(source, judge, `through ${nameOf(source, judge.model.provider)}`),
+      ...described(source, judge),
     }));
 }
 
@@ -74,19 +71,17 @@ async function offeredRows(source: Offering): Promise<Row[]> {
     if (!provider || !listed || connected.has(id)) return [];
     const judge = listedJudge(source, listed, provider.getModels());
     if (!judge) return [];
-    const where = `through ${provider.name}, needs a ${needs}`;
-    return [{ kind: "connect", provider, ...described(source, judge, where) }];
+    return [{ kind: "connect", provider, ...described(source, judge, [`needs a ${needs}`]) }];
   });
 }
 
-function madeForThis(source: Offering, chat: string, row: Row, { provider }: ListedJudge): Row {
-  const through = provider === chat ? "" : ` · through ${nameOf(source, provider)}`;
-  return { ...row, hint: `recommended · made for this${through}` };
+function madeForThis(source: Offering, row: Row, { provider }: ListedJudge): Row {
+  return { ...row, hint: `${nameOf(source, provider)} · recommended · made for this` };
 }
 
 function toConnect({ offeredJudges }: Offering, row: Extract<Row, { kind: "connect" }>): Row {
   const needs = offeredJudges.find(({ provider }) => provider === row.provider.id)!.needs;
-  return { ...row, hint: `recommended · needs a ${row.provider.name} ${needs}` };
+  return { ...row, hint: `${row.provider.name} · recommended · needs a ${needs}` };
 }
 
 export async function judgeRows(source: Offering, provider: string): Promise<Row[]> {
@@ -97,7 +92,7 @@ export async function judgeRows(source: Offering, provider: string): Promise<Row
   const listedAs = (row: Row) => recommended.find((one) => modelKey(one) === row.value);
   const connected = [...own, ...others];
   const [usable] = recommended.flatMap((one) =>
-    connected.filter((row) => row.value === modelKey(one)).map((row) => madeForThis(source, provider, row, one)),
+    connected.filter((row) => row.value === modelKey(one)).map((row) => madeForThis(source, row, one)),
   );
   if (usable) {
     const rest = [...connected, ...offered].filter((row) => !listedAs(row));
@@ -159,7 +154,7 @@ async function everyJudge(chooser: Chooser) {
     judge: models[at]!.choice,
   }));
   const rows = [AUTOMATIC, ALWAYS_ASK, ...listed, ...(await offeredRows(chooser))];
-  const options = rows.map(({ value, label, hint }) => ({ value, label, hint }));
+  const options = rows.map(({ value, label, hint }) => ({ value, label, hint, keepsHint: true }));
   const current = shownJudge((await chooser.settings.savedJudge()) ?? "automatic");
   return { rows, options, current };
 }

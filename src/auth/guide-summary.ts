@@ -22,7 +22,7 @@ type Shown = { text: string; isConnected: boolean };
 
 async function shownModels(app: Guided) {
   const connected = await app.catalog.connectedIds();
-  const nameOf = modelNames(app, await app.catalog.availableModels());
+  const nameOf = modelNames(app);
   return (choice: ModelChoice): Shown => {
     const isConnected = connected.has(choice.provider);
     const parts = [nameOf(choice), ...(isConnected ? [] : ["not connected"])];

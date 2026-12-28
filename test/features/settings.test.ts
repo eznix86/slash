@@ -132,7 +132,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "  Motion                 on",
       "",
       "Models",
-      "  Default model          small",
+      "  Default model          small · Alpha",
       "  Thinking               off",
       "  Explore model          same as the conversation",
       "  Worker model           same as the conversation",

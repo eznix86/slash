@@ -9,6 +9,6 @@ export function modelOptions(models: readonly Offered[]) {
   return models.map((model) => {
     const { key, name, providerName, choice } = model;
     const hint = alike.get(shownAs(model))!.length > 1 ? `${providerName} · ${choice.modelId}` : providerName;
-    return { value: key, label: name, hint };
+    return { value: key, label: name, hint, keepsHint: true };
   });
 }

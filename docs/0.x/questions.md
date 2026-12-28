@@ -86,13 +86,13 @@ At the first start, slash asks who checks commands. With a chat model of OpenRou
 ```text
 Who checks commands before they run?
 
-› jev 1.16               recommended · made for this
-  Claude Haiku 5.5       tested · through OpenRouter
-  GPT-6 Luna             through OpenRouter
-  Gemini 3.5 Flash Lite  through OpenRouter
-  Qwen3.8 Flash          through OpenRouter
-  Mistral 5 Flash        through OpenRouter
-  Claude Haiku 5.5       tested · through Anthropic
+› jev 1.16               OpenRouter · recommended · made for this
+  Claude Haiku 5.5       OpenRouter · tested
+  GPT-6 Luna             OpenRouter
+  Gemini 3.5 Flash Lite  OpenRouter
+  Qwen3.8 Flash          OpenRouter
+  Mistral 5 Flash        OpenRouter
+  Claude Haiku 5.5       Anthropic · tested
   Always ask me          no model checks
   Another model…
 ```

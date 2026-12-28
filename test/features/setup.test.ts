@@ -55,11 +55,11 @@ test("the whole guide with enter saves every answer and ends with what to try ne
     [
       "✓ slash is ready",
       "",
-      "  Main model     small",
+      "  Main model     small · Alpha",
       "  Explore        same as the main model",
       "  Worker         same as the main model",
       "  Summaries      same as the main model",
-      "  Checks         Judge",
+      "  Checks         Judge · Alpha",
       "",
       "/ setup      runs this guide again",
       "/ settings   has the rest: chat, notifications, cost limit and more",
@@ -136,7 +136,7 @@ test("explore recommends a small model of the main provider, and worker the main
   const run = startInTerminal(project, []);
   for (const step of [3, 4, 5, 6]) await answers(run, `${step} of 6`);
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toMatch(/› Claude Haiku 5\.5 +small, costs less/);
+  expect(run.screen()).toMatch(/› Claude Haiku 5\.5 +Anthropic · small, costs less/);
   expect(await stored()).toMatchObject({
     exploreModel: { provider: "anthropic", modelId: "claude-haiku-5-5" },
     workerModel: null,
@@ -298,19 +298,20 @@ test("the main model is a short list, and enter takes the recommended one", asyn
   const run = await atStepTwo(SHORT);
   await answers(run, "2 of 6");
   await finishes(run);
-  expect(run.screen()).toMatch(/› big +recommended/);
-  expect(run.screen()).toMatch(/  shared +costs less/);
+  expect(run.screen()).toMatch(/› big +Alpha · recommended/);
+  expect(run.screen()).toMatch(/  shared +Alpha · costs less/);
   expect(run.screen()).toMatch(/  Another model… +all models/);
   expect((await stored()).model).toEqual(BIG);
 });
 
-test("with two providers only the first row is recommended, and equal names say their provider", async () => {
+test("with two providers only the first row is recommended, and every row says its provider", async () => {
   const run = await atStepTwo(SHORT, ["alpha", "beta"]);
   await answers(run, "2 of 6", "\x1b");
   await finishes(run);
   expect(run.screen().match(/recommended/g)).toHaveLength(1);
-  expect(run.screen()).toContain("Alpha: shared");
-  expect(run.screen()).toContain("Beta: shared");
+  expect(run.screen()).toMatch(/› big +Alpha · recommended/);
+  expect(run.screen()).toMatch(/  shared +Alpha · costs less/);
+  expect(run.screen()).toMatch(/  shared +Beta\s/);
 });
 
 test("another model opens the full list, where esc goes back", async () => {
@@ -340,7 +341,7 @@ test("/ setup keeps a main model that is not in the short list", async () => {
   const run = startInTerminal(project, ["setup"], SHORT);
   for (const step of [1, 2, 3, 4, 5, 6]) await answers(run, `${step} of 6`);
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toMatch(/› Alpha: small +current/);
+  expect(run.screen()).toMatch(/› small +Alpha · current/);
   expect((await stored()).model).toEqual(CHOSEN_SMALL.model);
 });
 
@@ -402,7 +403,7 @@ test.each([80, 30])("at %i columns a guide left halfway says what stays set", as
   await answers(run, "3 of 6", "\x03");
   expect(await run.child.exited).toBe(130);
   const flat = run.display().replace(/\s+/g, " ");
-  expect(flat).toContain("⚠ Setup stopped. This stays set: Connected Alpha Main model small");
+  expect(flat).toContain("⚠ Setup stopped. This stays set: Connected Alpha Main model small · Alpha");
   expect(flat).toContain("/ goes on with the guide");
   expect(flat).not.toContain("/ setup");
   expect(flat).not.toContain("Explore same");
@@ -437,7 +438,7 @@ test("esc keeps a judge that is no longer connected and does not ask for its key
   const model = { provider: "beta", modelId: "shared" };
   await home(["beta"], { model, exploreModel: null, workerModel: null, summaryModel: null, judgeModel: JUDGE });
   const shown = await keepsAll();
-  expect(shown).toContain("Checks         Judge · not connected");
+  expect(shown).toContain("Checks         Judge · Alpha · not connected");
   expect(shown).not.toContain("Enter Alpha API key");
   expect(await stored()).toMatchObject({ judgeModel: JUDGE });
 });
@@ -449,18 +450,18 @@ test("models of a provider that is no longer connected are marked, and slash is 
   const shown = await keepsAll(table("beta/shared"));
   expect(shown).toContain("⚠ The main model is not connected");
   expect(shown).not.toContain("slash is ready");
-  expect(shown).toContain("Main model     small · not connected");
-  expect(shown).toContain("Explore        big · not connected");
+  expect(shown).toContain("Main model     small · Alpha · not connected");
+  expect(shown).toContain("Explore        big · Alpha · not connected");
   expect(shown).toContain("Worker         same as the main model");
-  expect(shown).toContain("Summaries      shared\n");
-  expect(shown).toContain("Checks         small · not connected");
+  expect(shown).toContain("Summaries      shared · Beta\n");
+  expect(shown).toContain("Checks         small · Alpha · not connected");
   expect(shown).toContain("/ models     chooses another model");
 });
 
 test.each([
   ["two providers", ["alpha", "beta"], "shared · Alpha", "shared · Beta"],
-  ["one provider", ["alpha"], "shared\n", "shared · not connected"],
-])("with %s a model name says its provider only when it must", async (_name, connected, main, explore) => {
+  ["one provider", ["alpha"], "shared · Alpha\n", "shared · Beta · not connected"],
+])("with %s every model name says its provider", async (_name, connected, main, explore) => {
   const own = { provider: "alpha", modelId: "shared" };
   await home(connected, { ...CHOSEN_SMALL, model: own, exploreModel: SHARED, workerModel: null, summaryModel: null });
   const shown = await keepsAll(SHORT);
@@ -483,7 +484,7 @@ test("on 30 columns the recommended judge is still the first row", async () => {
   await run.shows("Another model", 4);
   const shown = run.display();
   expect(shown.split("\n").every((line) => Bun.stringWidth(line) <= 30)).toBe(true);
-  expect(shown).toMatch(/› Judge +recommend/);
+  expect(shown).toMatch(/› Judge +Alpha/);
   run.type("\x03");
   expect(await run.child.exited).toBe(130);
 });
