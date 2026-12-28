@@ -97,7 +97,7 @@ With `chat` on, `--once` asks for a single run. A run is also single when stdin,
 
 ## Notifications
 
-With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A task that you stop, or that is open on a screen, sends no task notification.
+With `notifications` on, you are told when a background task or a scheduled run finishes or fails, when a background task asks you a question, and when a background task that you do not watch starts to wait for its next schedule. Schedules that are due together give one notification. The last single time of a background task gives only the notification of the task. A task that you stop, or that is open on a screen, sends no task notification. When a screen showed you the end of the last run, the task sends none when it closes later.
 
 You are also told when a run that you watch in the terminal finishes or fails after more than 10 seconds. In a chat, each answer counts. A run that you stop or send to the background is not told. A run without a terminal, a run of a `!` command and a compaction are not told.
 

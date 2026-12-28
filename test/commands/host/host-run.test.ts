@@ -9,6 +9,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import * as agents from "~/agent/open-agent.ts";
+import { newestEntry } from "~/agent/transcript/follow.ts";
 import type { AppOptions } from "~/app.ts";
 import { createHostRun, type HostRun } from "~/commands/host/host-run.ts";
 import { createHostScreen } from "~/commands/host/host-screen.ts";
@@ -151,6 +152,7 @@ async function hosted({ settings = {} } = {}) {
       }),
     open: ({ asJob = false, chosen = MODEL } = {}) => run.open({ kind: "open", model: chosen, announce: false, asJob }),
     background: (pending?: string, draft = "") => run.background({ kind: "background", draft, pending }),
+    see: async () => run.seen((await newestEntry(run.conversation()))!),
     async say(text: string) {
       await run.conversation().submit({ text, delivery: "prompt" });
       await quiet();
@@ -250,12 +252,29 @@ test("a task whose wait for the schedule was watched does not say it later", asy
   host.watch();
   await host.background("plan");
   await host.quiet();
+  await host.see();
   host.unwatch();
+  host.run.sayWaiting();
 
   await host.say("more");
   await host.finish("stopped");
 
   expect(host.alerts).toEqual([]);
+});
+
+test("a screen that left before it saw the answer is told that the task waits", async () => {
+  const host = await opened();
+  host.watch();
+  await host.background("plan");
+  await host.quiet();
+  host.unwatch();
+
+  host.run.sayWaiting();
+  host.run.sayWaiting();
+  await until(() => host.alerts[0]);
+  await host.finish("stopped");
+
+  expect(states(host.alerts)).toEqual(["Waits for its next schedule"]);
 });
 
 test("a run sent away while it only waits for its schedule does not say that it waits", async () => {
@@ -303,6 +322,7 @@ test("a task that was watched to its end does not alert and is marked as seen", 
   host.watch();
   await host.background("go");
   await host.quiet();
+  await host.see();
   host.unwatch();
 
   await host.finish("left");
@@ -310,6 +330,50 @@ test("a task that was watched to its end does not alert and is marked as seen", 
   expect(host.alerts).toEqual([]);
   expect(host.store.read(1)?.end).toMatchObject({ kind: "finished" });
   expect(host.store.isSeen(1)).toBe(true);
+});
+
+test("a screen that left before it saw the end does not silence the task", async () => {
+  const host = await opened();
+  host.watch();
+  await host.background("go");
+  await host.quiet();
+  host.unwatch();
+
+  await host.finish("left");
+
+  expect(states(host.alerts)).toEqual(["Finished"]);
+  expect(host.store.isSeen(1)).toBe(false);
+});
+
+test("an end that the screen saw does not silence the next run", async () => {
+  const host = await opened();
+  host.watch();
+  await host.background("go");
+  await host.quiet();
+  await host.see();
+  host.unwatch();
+
+  await host.say("more");
+  await host.finish("left");
+
+  expect(states(host.alerts)).toEqual(["Finished"]);
+});
+
+test("a late word about an earlier end does not count for the run that goes on", async () => {
+  const host = await opened();
+  host.watch();
+  await host.background("go");
+  await host.quiet();
+  const earlier = (await newestEntry(host.run.conversation()))!;
+
+  await host.run.conversation().submit({ text: "more", delivery: "prompt" });
+  host.run.seen(earlier);
+  host.unwatch();
+  await host.quiet();
+  await host.finish("left");
+
+  expect(states(host.alerts)).toEqual(["Finished"]);
+  expect(host.store.isSeen(1)).toBe(false);
 });
 
 test("the task is ended also when a step before it throws", async () => {

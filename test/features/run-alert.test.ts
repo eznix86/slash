@@ -2,9 +2,10 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test
 import { basename, join } from "node:path";
 import { folderName } from "~/sessions/folder.ts";
 import { sessionNameFile } from "~/sessions/session-name.ts";
+import { askHost } from "~/tasks/protocol.ts";
 import { alertsIn } from "~test/support/alerts.ts";
 import { until } from "~test/support/background.ts";
-import { calls, createJobsProject, endStarted, heardIn, type Project } from "~test/support/jobs.ts";
+import { bash, calls, createJobsProject, endStarted, heardIn, type Project } from "~test/support/jobs.ts";
 import { hostsOver, store } from "~test/support/open-task.ts";
 import { finished } from "~test/support/project.ts";
 import { DAY, passTime, schedule, withClock } from "~test/support/schedules.ts";
@@ -35,6 +36,24 @@ const held = () => ({
 });
 
 const asked = (requests: number) => until(() => (heardIn(project).length >= requests ? true : undefined));
+
+async function watch(call?: [string, object]) {
+  const env = { ...held(), ...(call && calls(call)) };
+  const sent = Bun.spawn([...project.command, "-b", "go"], {
+    cwd: project.folder,
+    env: { ...project.env("report"), ...env },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  await finished(sent);
+  await asked(2);
+  const screen = startInTerminal(project, ["tasks"], env);
+  await screen.shows("↑↓ select");
+  screen.type("\r");
+  await screen.shows("steer");
+  return screen;
+}
 
 const release = (how = "answer") => Bun.write(join(project.folder, "answer"), how);
 
@@ -134,7 +153,76 @@ test("a run sent to the background is told by its task alone", async () => {
 });
 
 test("a background run that the user watches to its end is told once", async () => {
-  const env = held();
+  const screen = await watch();
+  await passTime(project, LONG);
+  await release();
+  await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
+  await screen.shows("Ask anything");
+  screen.type("\x1b");
+  await screen.child.exited;
+  await hostsOver(project);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
+});
+
+test("a watched end is not told again when the last job of the task ends after the screen is gone", async () => {
+  const screen = await watch(bash("sleep 60"));
+  await passTime(project, LONG);
+  await release();
+  await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
+  await screen.shows("Ask anything");
+  screen.child.kill("SIGKILL");
+  await screen.child.exited;
+  await askHost(store(project).socketPath(store(project).read(1)!.socket), { kind: "stopJob", job: 1 }, 5000);
+  await hostsOver(project);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
+});
+
+test("a background run that the user leaves before its end is told once, with its report", async () => {
+  const screen = await watch();
+  await passTime(project, LONG);
+  screen.child.kill("SIGKILL");
+  await screen.child.exited;
+  await release();
+  await hostsOver(project);
+  expect(alertsIn(alerts)).toEqual([{ title: "go", line: "Finished · Started." }]);
+});
+
+async function watchScheduled(env: Record<string, string>) {
+  const sent = Bun.spawn([...project.command, "-b", "go"], {
+    cwd: project.folder,
+    env: { ...project.env("report"), ...env },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  await finished(sent);
+  await until(() => alertsIn(alerts)[0]);
+  const screen = startInTerminal(project, ["tasks"], env);
+  await screen.shows("↑↓ select");
+  screen.type("\r");
+  await screen.shows("Ask anything");
+  return screen;
+}
+
+test("the last scheduled run of a task is told once when the screen is lost before it saw it", async () => {
+  const once = schedule("say hello", new Date(Date.now() + DAY / 2).toISOString().slice(0, 19));
+  const env = { ALERT_FILE: alerts, ...withClock(project, once) };
+  const screen = await watchScheduled(env);
+  screen.child.kill("SIGSTOP");
+  await passTime(project, 2 * DAY);
+  await until(() => alertsIn(alerts)[1]);
+  screen.child.kill("SIGKILL");
+  await screen.child.exited;
+  await hostsOver(project);
+  expect(alertsIn(alerts).map(({ line }) => line.split(" · ")[0])).toEqual([
+    "Waits for its next schedule",
+    "Scheduled run finished",
+  ]);
+  expect(store(project).isSeen(1)).toBe(false);
+});
+
+test("a task that waits for its schedule says so when the screen is lost before it saw the answer", async () => {
+  const env = { ...held(), ...withClock(project, schedule("say hello")), HOLD_ANSWER: "1" };
   const sent = Bun.spawn([...project.command, "-b", "go"], {
     cwd: project.folder,
     env: { ...project.env("report"), ...env },
@@ -148,14 +236,14 @@ test("a background run that the user watches to its end is told once", async () 
   await screen.shows("↑↓ select");
   screen.type("\r");
   await screen.shows("steer");
-  await passTime(project, LONG);
+  screen.child.kill("SIGSTOP");
   await release();
-  await until(() => (alertsIn(alerts).length > 0 ? true : undefined));
-  await screen.shows("Ask anything");
-  screen.type("\x1b");
+  const socket = store(project).socketPath(store(project).read(1)!.socket);
+  await until(async () => ((await askHost(socket, { kind: "ping" })).state === "waiting" ? true : undefined));
+  screen.child.kill("SIGKILL");
   await screen.child.exited;
-  await hostsOver(project);
-  expect(alertsIn(alerts)).toEqual([{ title: "go", line: `Finished · ${basename(project.folder)}` }]);
+  await until(() => alertsIn(alerts)[0]);
+  expect(alertsIn(alerts).map(({ line }) => line.split(" · ")[0])).toEqual(["Waits for its next schedule"]);
 });
 
 test("a long scheduled run in an open chat gives only its own alert", async () => {

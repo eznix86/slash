@@ -1,5 +1,6 @@
 import { type CompactionOutcome, isCompactionOutcome } from "~/agent/compaction-outcome.ts";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
+import type { EntryId } from "~/agent/conversation.ts";
 import type { JobInfo } from "~/agent/jobs/status.ts";
 import type { ScheduleInfo } from "~/agent/schedules/status.ts";
 import { type Call, isJobs, isSchedules, readCall } from "~/agent/conversation-calls.ts";
@@ -54,6 +55,7 @@ export type Request =
   | { kind: "stopJob"; job: number }
   | { kind: "removeSchedule"; id: string }
   | { kind: "attach" }
+  | { kind: "seen"; through: EntryId }
   | { kind: "detach" }
   | { kind: "abandon" }
   | { kind: "call"; call: Call }
@@ -192,6 +194,7 @@ const REQUESTS = {
   output: aboutJob("output"),
   stopJob: aboutJob("stopJob"),
   attach: bare("attach"),
+  seen: ({ through }) => (typeof through === "number" ? { kind: "seen", through: through as EntryId } : undefined),
   removeSchedule: ({ id }) => (isText(id) ? { kind: "removeSchedule", id } : undefined),
   detach: bare("detach"),
   abandon: bare("abandon"),

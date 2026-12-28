@@ -4,16 +4,11 @@ import type { Alert } from "~/support/alert.ts";
 export type TaskAlertsOptions = { alert: (alert: Alert) => Promise<void>; subjectOf: (id: number) => Subject };
 
 export function taskAlerts({ alert, subjectOf }: TaskAlertsOptions) {
-  let isWatched = false;
   let hasSaidWaiting = false;
   let asked: number[] = [];
   const saidAsking = new Set<number>();
 
   return {
-    rest(watched: boolean) {
-      isWatched = watched;
-    },
-    wasWatched: () => isWatched,
     asks(questions: number[]) {
       asked = questions;
     },
@@ -23,10 +18,10 @@ export function taskAlerts({ alert, subjectOf }: TaskAlertsOptions) {
       for (const question of unsaid) saidAsking.add(question);
       if (unsaid.length > 0) void alert(askingTaskAlert(subjectOf(id)));
     },
-    sayWaiting(id: number) {
-      if (hasSaidWaiting) return;
+    sayWaiting(id: number, { isWatched, isSeen }: { isWatched: boolean; isSeen: boolean }) {
+      if (hasSaidWaiting || (isWatched && !isSeen)) return;
       hasSaidWaiting = true;
-      if (!isWatched) void alert(waitingTaskAlert(subjectOf(id)));
+      if (!isSeen) void alert(waitingTaskAlert(subjectOf(id)));
     },
     skipWaiting() {
       hasSaidWaiting = true;

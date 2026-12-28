@@ -30,6 +30,7 @@ export function linkedAgent(app: App, joined: HostLink, linked: Linked): Opened 
     timedBy,
     conversation: withThinkingKey(app, { ...remote, hasUnfinishedRun }, { model, thinking }),
     gone: joined.gone,
+    sawEnd: joined.sawEnd,
     sendAway: {
       send(leaving) {
         joined.background(leaving, wentAway).catch((error: unknown) => {

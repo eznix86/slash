@@ -1,4 +1,5 @@
 import type { Link } from "~/agent/remote-conversation.ts";
+import type { EntryId } from "~/agent/conversation.ts";
 import { Departed } from "~/support/interrupt.ts";
 import { type Connection, Ended, Refused, within } from "~/support/socket-messages.ts";
 import {
@@ -103,6 +104,11 @@ export async function joinHost<Request extends Start | { kind: "attach" }>(
       gone: gone.signal,
       leave,
       depart,
+      sawEnd: (through: EntryId) =>
+        within(ANSWER_WAIT_MS, connection.ask({ kind: "seen", through })).then(
+          () => {},
+          () => {},
+        ),
       abandon: () => void connection.ask({ kind: "abandon" }).catch(() => {}),
       open: (opening: Omit<Open, "kind">) => through(() => askOver<"open">(connection, { kind: "open", ...opening })),
       close: () => through(() => askOver<"close">(connection, { kind: "close" })),

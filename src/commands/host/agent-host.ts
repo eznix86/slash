@@ -54,6 +54,7 @@ export async function agentHost(options: AppOptions, socket: string) {
   function lookAfter() {
     run.stopWatches();
     run.sayAsking();
+    run.sayWaiting();
     run.compactWhileWaiting();
     endWhenLeft();
   }
@@ -148,6 +149,9 @@ export async function agentHost(options: AppOptions, socket: string) {
         await screen.take(peer, update, run.opening());
         return {};
       }
+      case "seen":
+        if (screen.holds(peer)) run.seen(request.through);
+        return {};
       case "detach":
         if (!screen.holds(peer)) return {};
         if (run.task() === undefined) {

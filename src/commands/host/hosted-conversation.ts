@@ -1,8 +1,10 @@
+import type { EntryId } from "~/agent/conversation.ts";
 import { eachChange } from "~/agent/changes.ts";
 import { type Endless, isQuiet } from "~/agent/jobs/status.ts";
 import { ticking } from "~/agent/schedules/status.ts";
 import type { Conversation, RunFailure } from "~/agent/conversation.ts";
 import { failureLine } from "~/agent/run.ts";
+import { newestEntry } from "~/agent/transcript/follow.ts";
 import { isSessionFailure } from "~/agent/session-failure.ts";
 import { type Measurements, measureProcess } from "~/console/measurements.ts";
 import { describeFailure } from "~/support/interrupt.ts";
@@ -21,6 +23,9 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
   let isScheduled = false;
   let isHeeding = false;
   let hasMarked = false;
+  let endedAt: EntryId | undefined;
+  let seenThrough: EntryId | undefined;
+  let isTold = false;
   let since: Measurements | undefined;
   let measured: Measurements | undefined;
   let outcome: Outcome = { kind: "finished" };
@@ -49,7 +54,9 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
 
   async function follow(run: number) {
     await agent.waitUntilIdle().catch(() => {});
+    const end = await newestEntry(agent).catch(() => undefined);
     if (!(await settle(run))) return;
+    endedAt = end;
     isRunning = false;
     onIdle();
     await quiet().catch(() => {});
@@ -75,6 +82,7 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
     const isStarting = !isRunning;
     isRunning = true;
     isBusy = true;
+    isTold = false;
     try {
       if (isStarting) {
         measured = undefined;
@@ -97,6 +105,8 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
 
   function fail(error: Error) {
     latest++;
+    endedAt = undefined;
+    isTold = false;
     outcome = { kind: "failed", reason: describeFailure(error.cause ?? error) };
     isRunning = false;
     isBusy = false;
@@ -150,6 +160,10 @@ export function hostedConversation(agent: Conversation, { measures, thinking, on
     isBusy: () => isBusy,
     isScheduled: () => isScheduled,
     outcome: () => outcome,
+    see: (through: EntryId) => void (seenThrough = through),
+    wasSeen: () => endedAt !== undefined && seenThrough !== undefined && seenThrough >= endedAt,
+    told: () => void (isTold = true),
+    wasTold: () => isTold,
     thinking: () => level,
     followJobs() {
       const run = ++latest;

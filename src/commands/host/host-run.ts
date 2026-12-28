@@ -3,7 +3,7 @@ import { eachChange } from "~/agent/changes.ts";
 import type { ScheduleRun } from "~/agent/schedules/schedules.ts";
 import { ticking } from "~/agent/schedules/status.ts";
 import { closeAfter } from "~/agent/close-after.ts";
-import type { Conversation } from "~/agent/conversation.ts";
+import type { Conversation, EntryId } from "~/agent/conversation.ts";
 import { serveWatches } from "~/agent/serve-conversation.ts";
 import { type AppOptions, openApp } from "~/app.ts";
 import { claimPlace, type PlaceClaim } from "~/commands/run/place-claim.ts";
@@ -107,8 +107,9 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       },
     );
 
-  function sayWaiting({ isBusy, isScheduled }: HostedConversation) {
-    if (task && !isBusy() && isScheduled()) alerts.sayWaiting(task.id);
+  function sayWaiting(runs = resident?.runs) {
+    if (!task || !runs || runs.isBusy() || !runs.isScheduled()) return;
+    alerts.sayWaiting(task.id, { isWatched: screen.isWatched(), isSeen: runs.wasSeen() });
   }
 
   function present<T>(value: T | undefined) {
@@ -150,7 +151,12 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
 
   async function openResident(model: ModelChoice, announce: boolean): Promise<Answers["open"]> {
     const { claim, start } = present(claimed);
-    const isToldByTheEnd = ({ isLast }: ScheduleRun) => isLast && task !== undefined && !screen.isWatched();
+    const isToldByTheEnd = ({ isLast }: ScheduleRun) => {
+      if (!isLast) return false;
+      const isLeftToTheEnd = task !== undefined && !screen.isWatched();
+      if (!isLeftToTheEnd) resident?.runs.told();
+      return isLeftToTheEnd;
+    };
     const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
     const { thinking, conversation: agent } = await openLocal(app, claim, model, how);
     const { levels, chosen, inEffect } = thinking;
@@ -179,7 +185,6 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   }
 
   function rest(runs: HostedConversation) {
-    alerts.rest(screen.isWatched());
     sayWaiting(runs);
     compactWhileWaiting();
     onIdle();
@@ -245,22 +250,23 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   }
 
   async function endTask(owned: OwnedTask, { ending, last, figures }: Shutdown) {
-    if (broken !== undefined) return endBroken(owned, broken);
+    if (broken !== undefined) return endBroken(owned, broken, last);
     if (!last) return;
     const outcome = ending === "stopped" ? ({ kind: "stopped" } as const) : last.runs.outcome();
     await job?.conclude();
-    if (alerts.wasWatched() || ending === "stopped") store.markSeen(owned.id);
+    const wasSeen = last.runs.wasSeen();
+    if (wasSeen || ending === "stopped") store.markSeen(owned.id);
     owned.end({ ...outcome, at: Date.now(), figures });
-    if (!alerts.wasWatched() && outcome.kind !== "stopped") {
+    if (!wasSeen && !last.runs.wasTold() && outcome.kind !== "stopped") {
       const said = plan && outcome.kind === "finished" ? firstReportLine(present(claimed).claim.session.path) : "";
       await app.alert(endedTaskAlert(subjectOf(owned.id), outcome.kind, said));
     }
     owned[Symbol.dispose]();
   }
 
-  async function endBroken(owned: OwnedTask, reason: string) {
+  async function endBroken(owned: OwnedTask, reason: string, last: Resident | undefined) {
     owned.end({ kind: "failed", reason, at: Date.now() });
-    if (!alerts.wasWatched()) await app.alert(endedTaskAlert(subjectOf(owned.id), "failed"));
+    if (!screen.isWatched() && !last?.runs.wasSeen()) await app.alert(endedTaskAlert(subjectOf(owned.id), "failed"));
     owned[Symbol.dispose]();
   }
 
@@ -270,9 +276,11 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
     isBusy: () => resident?.runs.isBusy() === true || job?.isBusy() === true,
     isAsking: alerts.isAsking,
     sayAsking,
+    sayWaiting: () => sayWaiting(),
     compactWhileWaiting,
     notifies: async () => app.notifies && (await app.settings.isOn("notifications")),
     title: titleOf,
+    seen: (through: EntryId) => resident?.runs.see(through),
     isScheduled: () => resident?.runs.isScheduled() === true,
     async work() {
       const status = await resident?.agent.status();

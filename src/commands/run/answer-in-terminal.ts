@@ -70,7 +70,9 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
   const stop = () => pressCtrlC(process.pid);
   using _asked = followQuestions(conversation, terminal, { from: options.askedFrom, stop });
   let unshown = replay;
+  let shownLast: EntryId | undefined;
   function sawThrough(entry: EntryId) {
+    shownLast = entry;
     unshown = { kind: "since", entry };
     shownThrough?.(entry);
   }
@@ -106,7 +108,10 @@ export async function answerInTerminal(opened: Opened, terminal: Terminal, optio
     terminal.standBy(undefined);
     const isHere = !isAway && !goneOf(opened)?.aborted;
     if (waits && isHere) await conversation.stopJobs("end").catch(() => {});
-    if (!ran && ending && isHere) await alertIfLong(ending, prompt);
+    if (ending && isHere) {
+      if (!ran) await alertIfLong(ending, prompt);
+      if (opened.kind === "hosted" && shownLast !== undefined) await opened.sawEnd(shownLast);
+    }
   }
 }
 
