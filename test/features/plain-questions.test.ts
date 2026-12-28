@@ -203,7 +203,7 @@ test("ctrl+c still stops a long step after ctrl+d answered a question", async ()
 });
 
 const inAShell = (script: string) => {
-  const shell = { ...project(), command: ["bash", "-c", script, ...project().command] };
+  const shell = { ...project(), command: ["bash", "--norc", "--noprofile", "-i", "-c", script, ...project().command] };
   return startInTerminal(shell, [doing(push)], DUMB);
 };
 
