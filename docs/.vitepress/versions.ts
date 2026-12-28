@@ -5,17 +5,18 @@ const PAGES_0X = [
     text: "getting started",
     items: [
       page("Quick start", "index"),
-      page("Give it a computer", "give-it-a-computer"),
-      page("Requirements", "limits"),
       page("Installation", "installation"),
       page("Providers and login", "providers"),
       page("Models and thinking", "models"),
+      page("Give it a computer", "give-it-a-computer"),
+      page("Requirements", "limits"),
     ],
   },
   {
     text: "using slash",
     items: [
       page("Working with slash", "working"),
+      page("Read the output", "output"),
       page("Chat", "chat"),
       page("Sessions", "sessions"),
       page("slash asks first", "questions"),
@@ -38,7 +39,7 @@ const PAGES_0X = [
     text: "machines",
     items: [
       page("Machines", "machines"),
-      page("Current machine", "current-machine"),
+      page("Work on a machine", "current-machine"),
       page("Production and auto", "production"),
       page("Terminals", "terminals"),
     ],
@@ -66,14 +67,13 @@ const PAGES_0X = [
     items: [
       page("Troubleshooting", "troubleshooting"),
       page("Usage and costs", "costs"),
-      page("Usage report", "usage"),
       page("Data and privacy", "privacy"),
       page("Develop", "develop"),
     ],
   },
 ];
 
-export const VERSIONS = [{ name: "0.x", groups: PAGES_0X }];
+export const VERSIONS = [{ name: "0.x", groups: PAGES_0X, moved: ["usage"] }];
 
 export const CURRENT = VERSIONS.at(-1)!.name;
 

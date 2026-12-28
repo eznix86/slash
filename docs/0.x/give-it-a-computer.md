@@ -47,7 +47,7 @@ Name the computer as you saved it. slash looks at logins, open ports, programs, 
 └ Ran on web1 · find /etc -type f -mtime -7 · haiku-5-5: safe
 ```
 
-These commands only read, so they run without a question. The end of each row says which model judged the command. For anything else, slash asks first, also for a command that shows keys or passwords.
+The end of each row says which model checked the command. For anything else, slash asks first, also for a command that shows keys or passwords.
 
 ## 3. Read what it found
 
@@ -67,7 +67,7 @@ A clean answer is a good sign, not a proof. An intruder with root can hide from 
 
 ## 4. Decide
 
-Stay in the same folder. The next `/` there goes on with the same conversation, so it knows what it found:
+Stay in the same folder. The next `/` there goes on with the same conversation:
 
 ```bash
 / keep a copy of both files, then stop it
@@ -99,6 +99,6 @@ Stopping the program does not make the server safe again. Close the way in, chan
 
 ## Next
 
-- [Machines](./machines): what the agent does there, and what is stored
+- [Work on a machine](./current-machine): what the agent does there
 - [Production and auto](./production): the exact rules
 - [Terminals](./terminals): when a program on the server asks for a password

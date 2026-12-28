@@ -4,16 +4,17 @@ description: See what slash needs on your computer, what is good to have, and ho
 
 # Requirements
 
+slash is one program. It needs no Node, Bun or Docker.
+
 ## You need
 
 | What                              | Details                                                                                      |
 | --------------------------------- | -------------------------------------------------------------------------------------------- |
 | macOS or Linux                    | Apple and Intel chips on macOS, arm64 and x64 on Linux. On Windows, use WSL (not tested yet) |
+| `bash`                            | slash runs its commands with it                                                              |
 | `curl` or `wget`, and `tar`       | for the [install script](./installation#install-script)                                      |
 | a [model provider](./providers)   | a subscription, an API key, or your own Ollama                                               |
 | on Alpine: `bash` and `libstdc++` | `apk add bash libstdc++`                                                                     |
-
-slash is one program. It needs no Node, Bun or Docker.
 
 ## Good to have
 
@@ -46,12 +47,7 @@ A task whose copy holds changes that were not delivered is kept, also past 50.
 
 ## Good to know
 
-- Screen readers have little support in terminals. With one, pipe slash, for example `/ sessions | cat` or `/ <prompt> | cat`. Piped output is plain text and it is complete.
-- A session takes one run at a time. Use `/ new` for a second one.
-- Schedules run while their chat is open or in the background.
-- Project instructions come from [`AGENTS.md`](./agents-md). `CLAUDE.md` is not read.
-- [Undo](./undo#what-is-covered) covers the files of your project. What leaves it, such as a push or a change on another computer, stays.
-- slash runs with your rights and [asks first](./questions) before a step that is hard to take back. An [experimental sandbox](./questions#sandbox) is there for `bash` commands.
-- An image that is too large for the model, by default over 2000 x 2000 pixels or about 4.5 MB, is made smaller before it is sent. Your file does not change. A model that cannot see images gets a note in its place.
-- `web_read` reads web pages, not PDF files or images.
-- On Linux with `systemd-coredump`, use Ctrl+C to stop. Ctrl+\ can take half a minute, because the system writes a crash dump.
+- An image over 2000 x 2000 pixels, or about 4.5 MB, is made smaller before the model gets it. Your file does not change.
+- Screen readers have little support in terminals. With one, pipe slash, for example `/ <prompt> | cat`. Piped output is complete plain text.
+- slash runs with your rights and [asks first](./questions) before a step that is hard to take back.
+- On Linux with `systemd-coredump`, stop with Ctrl+C. Ctrl+\ can take half a minute, because the system writes a crash dump.

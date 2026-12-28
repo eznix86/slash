@@ -7,7 +7,7 @@ description: Install slash, let it fix a bug, take the fix back, and send work t
 
 # Quick start
 
-In about five minutes you let slash fix a bug, take the fix back, and send work to the background. You need a project with `git` and an account with a model provider. See the [requirements](./limits).
+In about five minutes, slash fixes a bug for you, you take the fix back, and you send work to the background. You need a project with `git` and an account with a model provider. See the [requirements](./limits).
 
 ## 1. Install
 
@@ -15,7 +15,7 @@ In about five minutes you let slash fix a bug, take the fix back, and send work 
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-Open a new terminal. slash runs on macOS and Linux, and is open source under the MIT license. See [Installation](./installation) for what the script changes.
+Open a new terminal. slash runs on macOS and Linux. It is open source under the MIT license. [Installation](./installation) says what the script changes.
 
 ## 2. Connect a model
 
@@ -23,9 +23,7 @@ Open a new terminal. slash runs on macOS and Linux, and is open source under the
 / providers
 ```
 
-Sign in with a subscription, paste an API key, or choose Ollama. Then choose a model. See [Providers and login](./providers). On the first start, `/` alone [guides you through it](./installation#first-start).
-
-At the first start slash also asks [who checks commands](./questions#the-judge-model). Press Enter to take the first row.
+Sign in with a subscription, paste an API key, or choose Ollama. Then choose a model. See [Providers and login](./providers). On the first start, `/` alone [guides you through it](./installation#first-start). It also asks [who checks commands](./questions#the-judge-model). Press Enter to take the first row.
 
 ## 3. Fix something
 

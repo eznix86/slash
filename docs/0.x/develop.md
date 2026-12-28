@@ -4,7 +4,7 @@ description: Build slash from source, run its checks, add a command, and work on
 
 # Develop
 
-slash is built on [Pi Durable](https://pi.dev/durable) and [Bun](https://bun.sh) 1.5.
+Build and change slash from its source. It is built on [Pi Durable](https://pi.dev/durable) and [Bun](https://bun.sh) 1.5.
 
 ```bash
 git clone https://github.com/eznix86/slash
@@ -26,7 +26,7 @@ bun fmt
 
 ## Layout
 
-`bunfig.toml` holds the import rules, and `bun lint` checks them. Always import with `~/`. This is what each folder of `src` contains:
+Always import with `~/`. `bunfig.toml` holds the import rules, and `bun lint` checks them. This is what each folder of `src` contains:
 
 | Path                  | Content                                   |
 | --------------------- | ----------------------------------------- |

@@ -4,8 +4,9 @@ import { docsPath, VERSIONS } from "~root/docs/.vitepress/versions.ts";
 
 function destinations() {
   const newest = new Map<string, string>();
-  for (const { name, groups } of VERSIONS) {
-    for (const { slug } of groups.flatMap((group) => group.items)) newest.set(slug, docsPath(name, slug));
+  for (const { name, groups, moved } of VERSIONS) {
+    const slugs = [...groups.flatMap((group) => group.items.map((item) => item.slug)), ...moved];
+    for (const slug of slugs) newest.set(slug, docsPath(name, slug));
   }
   return newest;
 }

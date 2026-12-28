@@ -4,13 +4,14 @@ description: Keep a todo list per folder that you and the agent share.
 
 # Todos
 
-Each folder has one todo list that you and the agent share. The global conversation has its own. Open items stay for later sessions.
+Each folder has one todo list that you and the agent share. Open items stay for later sessions. The global conversation has its own list.
 
 ```bash
 / todos
+/ todos add write the release notes
 ```
 
-The agent gets the list with your message. It keeps it for work with several steps, and a run shows it:
+The agent gets the list with your message. It uses it for work with several steps, and a run shows it:
 
 ```text
 ● Todos · 2 of 5 done
@@ -22,8 +23,6 @@ The agent gets the list with your message. It keeps it for work with several ste
 ```
 
 `✓` is done, `›` is in work and `·` is open.
-
-During a long run, the program reminds the agent of the items in work, so that it marks the finished ones. The reminder is not saved.
 
 ## The list
 

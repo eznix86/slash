@@ -4,56 +4,52 @@ description: Summarize a long conversation so that each request stays smaller, b
 
 # Compaction
 
-A long conversation is summarized so that each request stays smaller. Older messages stay in the session. The model gets the summary and the latest messages.
-
-```text
-Compacted · 291K → 24K · $0.31
-```
-
-It happens by itself near the end of the context, or from the amount in `compact-at`. A model with less than 8,192 tokens of context cannot summarize. The price is shown when it is known. The size after is an estimate until the next request.
-
-## Do it now
+Compaction summarizes a long conversation, so each request stays smaller. It happens by itself near the end of the context, or earlier with `compact-at`. You can also do it now:
 
 ```bash
 / compact
 / g compact
 ```
 
-In a chat you can say what to keep:
+```text
+Compacted · 291K → 24K · $0.31
+```
+
+Older messages stay in the session. The model gets the summary and the latest messages. The size after is an estimate until the next request, and the price is shown when it is known.
+
+## Say what to keep
+
+In a chat:
 
 ```text
 › /compact keep the test names
 ```
 
-Esc or Ctrl+C stops it and changes nothing. While the agent works, type `/compact`, and the summary is placed at its next step. There, words after it need a second slash, `//compact keep the names`, because `/compact the css` is a message to the agent.
+Esc or Ctrl+C stops it and changes nothing.
 
-A single run waits after its answer for a summary that is still running: `Compacting · esc stops`. Without a terminal it waits too, and says only the result.
+While the agent works, press `/` and type `compact`. The summary is made at its next step. To say what to keep then, type one more slash first: `/compact keep the names`.
 
 ## While idle
 
-Your conversations ask the provider to keep its prompt cache for one hour. Subagents, runs started with `/ b` and tasks that the agent starts keep the short one, which is five minutes with Anthropic. Writing the long cache costs more than the short one, and the price counts it.
-
-An open chat, and a background task that waits, compacts shortly before its cache expires, when the context is over `compact-idle`:
+A chat that you leave open, and a background task that waits, compacts shortly before the provider forgets its prompt cache, when the conversation is over `compact-idle`:
 
 ```text
 Compacted while idle · 291K → 24K · $0.31
 ```
 
-- It does this once per pause, and not during a run, a question, a background command or subagent, with a terminal open, or while you type. A draft stays.
-- A message that you send during the summary is answered at once, and the summary is placed afterwards.
-- It costs money and counts in the price, not in the cost limit of an answer.
-- It happens only for models with a known cache life, at present those of Anthropic, GitHub Copilot and Radius.
-- A closed chat does nothing. When a task compacted while nobody watched, opening it says so. When the computer slept past that time, nothing happens, because the cache is gone already.
+It costs money, but not against the cost limit of an answer. It works with Anthropic, GitHub Copilot and Radius models. A closed chat does nothing.
 
 ## The summary model
 
-Your main model makes the summaries. To use another one, such as a cheaper one, set `summary-model` in [`/ setup`](./installation#run-the-setup-again) or in [settings](./settings):
+Your main model makes the summaries. To use a cheaper one, set `summary-model` in [`/ setup`](./installation#run-the-setup-again) or in [settings](./settings):
 
 ```bash
 / settings summary-model <model>
 ```
 
-The main model makes the summary instead, with one short warning, when the conversation does not fit in the summary model, when that model is not connected, or when its request fails. The price counts the model that ran, and both when both ran.
+The main model is used instead, with a warning, when the summary model is not connected, fails, or cannot hold the conversation. The price counts each model that ran.
+
+A model with less than 8,192 tokens of context cannot summarize.
 
 ## Settings
 
@@ -63,6 +59,6 @@ The main model makes the summary instead, with one short warning, when the conve
 | `compact-at`    | tokens of context at which compaction starts           | `default`      |
 | `compact-idle`  | compaction while idle above this many tokens, or `off` | `150K`         |
 
-An amount in `compact-at` that the instructions and tools nearly fill is not used, and a warning says so.
+A `compact-at` amount that the instructions and tools nearly fill is not used, and a warning says so.
 
-The summary request does not use the prompt cache. It pays the normal input price for the older messages as text, plus the output of the summary.
+A summary request does not use the prompt cache. It pays the normal input price for the older messages, plus the output of the summary.
