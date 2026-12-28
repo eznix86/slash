@@ -63,6 +63,7 @@ import { subagentSandbox } from "~/agent/sandbox-bash.ts";
 import type { Copy } from "~/sandbox/hidden.ts";
 import { RULES_FILE } from "~/sandbox/rule-files.ts";
 import { systemRuntime } from "~/sandbox/runtime.ts";
+import { blockedList } from "~/sandbox/blocked-list.ts";
 import { createSandbox } from "~/sandbox/sandbox.ts";
 import { sandboxNote } from "~/agent/sandbox-note.ts";
 
@@ -136,6 +137,9 @@ export type AgentOptions = {
   guard?: Guard;
   longCache?: boolean;
   job?: JobSetting;
+  taskNumber?: () => number | undefined;
+  isWatched?: () => boolean;
+  blockedFolder?: string;
   isLeftCopy?: (folder: string) => boolean;
   compaction?: { at: () => Promise<number | undefined>; idleAbove: () => Promise<number | "off"> };
 };
@@ -151,6 +155,9 @@ type Confining = {
   isOn: () => Promise<boolean>;
   desk: QuestionDesk;
   warn: (message: string) => void;
+  isWatched: () => boolean;
+  blockedFolder: string | undefined;
+  taskNumber?: () => number | undefined;
 };
 
 function confining({ sandbox }: Guard, folderHome: string | undefined, isJob: boolean) {
@@ -164,15 +171,18 @@ function confining({ sandbox }: Guard, folderHome: string | undefined, isJob: bo
   };
 }
 
-function sandboxFor({ person, sandbox }: Guard, { project, ruleFiles, copy, isOn, desk, warn }: Confining) {
+function sandboxFor({ person, sandbox }: Guard, confining: Confining) {
+  const { project, ruleFiles, copy, isOn, desk, warn, isWatched, blockedFolder, taskNumber } = confining;
   if (!sandbox) return undefined;
+  const list = blockedFolder === undefined ? undefined : blockedList(blockedFolder);
   return createSandbox({
     runtime: systemRuntime(),
     slashHome: sandbox.slashHome,
     project,
     ruleFiles,
     copy,
-    person,
+    person: () => person && isWatched(),
+    noteBlocked: list && ((block) => list.add({ ...block, task: taskNumber?.() })),
     isOn,
     granted: async (context) => [...(await desk.everywhere()).keys, ...(await desk.granted(context))],
     ask: sandboxQuestion(desk),
@@ -232,6 +242,9 @@ export async function openAgent(options: AgentOptions, context: Context) {
     ...confined,
     desk: asking.desk,
     warn,
+    isWatched: options.isWatched ?? (() => true),
+    blockedFolder: options.blockedFolder,
+    taskNumber: options.taskNumber,
   });
   const chosen = options.compaction ?? NO_COMPACTION_SETTINGS;
   let compactAt: number | undefined;
@@ -404,6 +417,7 @@ export async function openAgent(options: AgentOptions, context: Context) {
       desk: asking.desk,
       compactor,
       readCompactAt,
+      blockedCount: () => sandbox?.blockedCount() ?? 0,
       hasUnfinishedRun: live?.run !== undefined,
       [Symbol.asyncDispose]: close,
     };

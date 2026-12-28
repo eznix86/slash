@@ -30,7 +30,7 @@ The list is in groups: General, Models, Safety, and Cost and size. It shows each
 | `ask-first`     | [ask first](./questions) before a step that is hard to take back             | on               |
 | `judge-model`   | the model that [judges commands](./questions#the-judge-model)                | `automatic`      |
 | `web-search`    | the [search services](./web#search-services) that are on                     | all of them      |
-| `sandbox`       | experimental: run commands in a [sandbox](#sandbox)                          | `off`            |
+| `sandbox`       | experimental: run commands in a [sandbox](./sandbox)                         | `off`            |
 | `cost-limit`    | cost limit per answer in dollars. A model without prices never has one       | off              |
 | `compact-at`    | the tokens of context at which [compaction](./compaction) starts             | `default`        |
 | `compact-idle`  | compaction while idle above this many tokens                                 | `150K`           |
@@ -99,20 +99,7 @@ An empty or unknown answer asks again. Text that you typed before the question d
 
 ## Sandbox
 
-`sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./questions#sandbox), and `background` only those of `/ -b` jobs. You can add [your own rules](./questions#your-own-rules) for sites and files.
-
-These work outside the sandbox only:
-
-| Where    | What                                                                   |
-| -------- | ---------------------------------------------------------------------- |
-| anywhere | `docker`                                                               |
-| anywhere | `git clone` into the project, `git config`, `git remote add`           |
-| anywhere | `sed -i` outside the project, `git add` in a subfolder of a repository |
-| macOS    | `ps`                                                                   |
-| Linux    | `git add -A` and `git add .`. Name the files                           |
-| Linux    | reaching a server that an earlier command started                      |
-
-On macOS, a command reaches servers on your own computer without a question. On Linux, a hidden secret looks like a missing file, and what a command writes into a hidden folder is lost.
+`sandbox` is experimental and off by default. `on` runs the `bash` commands of the agent in [the sandbox](./sandbox), and `background` only those of `/ -b` jobs. Enter on the `Sandbox` row opens [its screen](./sandbox#the-screen), with what was blocked and your rules.
 
 ## When a change holds
 

@@ -24,7 +24,7 @@ type Given = {
   timeout?: number;
   platform?: NodeJS.Platform;
   kept?: string[];
-  person?: boolean;
+  person?: boolean | (() => boolean);
 };
 
 function sandboxed(given: Given = {}) {
@@ -37,6 +37,8 @@ function sandboxed(given: Given = {}) {
     person = true,
   } = given;
   const asked: Target[] = [];
+  const noted: string[] = [];
+  const blocks: object[] = [];
   const questions: Question[] = [];
   const confined: Parameters<Runtime["wrap"]>[1][] = [];
   const warned: string[] = [];
@@ -58,7 +60,7 @@ function sandboxed(given: Given = {}) {
     project: folder,
     slashHome: join(folder, "slash"),
     ruleFiles: [join(folder, "all.json"), join(folder, "one.json")],
-    person,
+    person: typeof person === "function" ? person : () => person,
     platform,
     isOn: async () => true,
     granted: async () => kept,
@@ -75,6 +77,13 @@ function sandboxed(given: Given = {}) {
       return given;
     },
     warn: (message) => warned.push(message),
+    async noteBlocked(block) {
+      const { kind, place } = block;
+      blocks.push(block);
+      const isNew = !noted.includes(`${kind} ${place}`);
+      noted.push(`${kind} ${place}`);
+      return isNew;
+    },
   });
   const env = new NodeExecutionEnv({ cwd: folder });
   const argv = (wrapped: string) => ["/bin/bash", "-c", `${wrapped}`];
@@ -93,7 +102,8 @@ function sandboxed(given: Given = {}) {
   const question = (at = 0) => until(() => questions[at]);
   const rules = (stored: object | string, name = "all") =>
     Bun.write(join(folder, `${name}.json`), typeof stored === "string" ? stored : JSON.stringify(stored));
-  return { run, start, rules, asked, question, confined, warned, answers, reach: (host: string) => mayReach(host) };
+  const reach = (host: string) => mayReach(host);
+  return { run, start, rules, asked, noted, blocks, question, confined, warned, answers, reach, sandbox };
 }
 
 const BLOCKED = "echo ran; echo '/srv/a/out: Read-only file system' >&2; exit 1";
@@ -386,4 +396,88 @@ test("a denied connection is noted on every command that runs", async () => {
   expect(await reach("example.org")).toBe(false);
   await Bun.write(join(folder, "go"), "");
   for (const { output } of await Promise.all(both)) expect(output).toContain("no connection to example.org");
+});
+
+const TOLD = "It is noted for the user. Do not try again. Go on with the rest and name it in your answer]";
+
+test("when nobody is there, a block is noted each time and the agent is told once", async () => {
+  const { run, noted, asked, reach, sandbox } = sandboxed({ person: false });
+  const line = `sleep 0.5; ${BLOCKED}`;
+  const first = await run(line, during(reach, "a.test", "a.test"));
+  const second = await run(line, during(reach, "a.test"));
+  expect(first).toContain(`[sandbox: no connection to a.test. ${TOLD}`);
+  expect(first).toContain(`[sandbox: writing /srv/a/out is not allowed. ${TOLD}`);
+  expect(second).not.toContain("[sandbox:");
+  expect(noted.toSorted()).toEqual(["connect a.test", "connect a.test", "write /srv/a/out", "write /srv/a/out"]);
+  expect(sandbox.blockedCount()).toBe(2);
+  expect(asked).toEqual([]);
+});
+
+test.each([
+  [{ kind: "refused" }, ["write /srv/a/out"]],
+  [{ kind: "once" }, []],
+  [{ kind: "dismissed" }, []],
+] satisfies [Reply, string[]][])("the answer %p notes %p", async (reply, expected) => {
+  const { run, noted } = sandboxed({ reply });
+  await run(BLOCKED);
+  expect(noted).toEqual(expected);
+});
+
+test("a no to a site notes it, and a site that the user denied is not noted", async () => {
+  const { run, rules, noted, reach } = sandboxed({ reply: { kind: "refused" } });
+  await rules({ sites: { deny: ["b.test"] } });
+  await run("sleep 0.5", during(reach, "a.test", "b.test"));
+  expect(noted).toEqual(["connect a.test"]);
+});
+
+test("whether a person is there is decided at the moment of each block", async () => {
+  let isThere = false;
+  const { run, asked, noted, reach } = sandboxed({ person: () => isThere, reply: { kind: "once" } });
+  const answers: boolean[] = [];
+  await run("sleep 0.6", async () => {
+    await Bun.sleep(100);
+    answers.push(await reach("a.test"));
+    isThere = true;
+    answers.push(await reach("b.test"));
+    return [];
+  });
+  expect(answers).toEqual([false, true]);
+  expect(asked).toMatchObject([{ value: "b.test" }]);
+  expect(noted).toEqual(["connect a.test"]);
+});
+
+test("a question that is open stays when the person leaves, and a later block is noted at once", async () => {
+  let isThere = true;
+  const { run, question, noted, reach } = sandboxed({ person: () => isThere, reply: "wait" });
+  const answers: boolean[] = [];
+  const ran = run("sleep 0.6", async () => {
+    await Bun.sleep(100);
+    const first = reach("a.test");
+    await question();
+    isThere = false;
+    const again = reach("a.test");
+    answers.push(await reach("b.test"));
+    (await question()).answer({ kind: "once" });
+    answers.push(await first, await again);
+    return [];
+  });
+  await ran;
+  expect(answers).toEqual([false, true, true]);
+  expect(noted).toEqual(["connect b.test"]);
+});
+
+test("a block of a folder is noted as the whole folder", async () => {
+  const { run, blocks } = sandboxed({ person: false });
+  await run("echo 'mkdir: cannot create directory /srv/made: Read-only file system' >&2; exit 1");
+  expect(blocks).toMatchObject([{ place: "/srv/made", isFolder: true, unchecked: true }]);
+});
+
+test("with two commands at once, a site is not put on one of them", async () => {
+  const { start, blocks, reach } = sandboxed({ person: false });
+  const both = [start(waitFor("go"), callerOf(1)), start(waitFor("go"), callerOf(2))];
+  await Bun.sleep(150);
+  await reach("a.test");
+  await Bun.write(join(folder, "go"), "");
+  await Promise.all(both);
+  expect(blocks).toEqual([{ kind: "connect", place: "a.test", command: "", among: 2 }]);
 });

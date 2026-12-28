@@ -28,7 +28,7 @@ import { undoStore } from "~/undo/history.ts";
 import { lastExchangeOf } from "~/sessions/session-summary.ts";
 import { oneLine } from "~/console/rendering/one-line.ts";
 import type { Answers, BecomeTask, Open, Start, WorksIn } from "~/tasks/protocol.ts";
-import { titleOfPrompt } from "~/tasks/record.ts";
+import { type TaskEnd, titleOfPrompt } from "~/tasks/record.ts";
 import { type OwnedTask, openTaskStore } from "~/tasks/store.ts";
 import { taskTitle } from "~/commands/tasks/title.ts";
 
@@ -53,7 +53,7 @@ type Resident = {
 
 type Ending = Exclude<HostEnding, "abandoned">;
 
-type Figures = { cost?: number } | undefined;
+type Figures = TaskEnd["figures"];
 
 type Shutdown = { ending: Ending; last: Resident | undefined; figures: Figures };
 
@@ -159,7 +159,8 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
       return isLeftToTheEnd;
     };
     const how = { session: start.session, announce, person: start.person, isToldByTheEnd, job: plan };
-    const { thinking, conversation: agent } = await openLocal(app, claim, model, how);
+    const hosted = { ...how, taskNumber: () => task?.id, isWatched: screen.isWatched };
+    const { thinking, conversation: agent } = await openLocal(app, claim, model, hosted);
     const { levels, chosen, inEffect } = thinking;
     const offered = { levels, chosen, inEffect };
     let runs: HostedConversation;
@@ -237,8 +238,8 @@ export function createHostRun({ options, screen, socket, onIdle, onBroken }: Hos
   async function costOf({ watches, runs }: Resident) {
     await watches.stopAll().catch(() => {});
     try {
-      const { cost } = await runs.conversation.figures({ card: false });
-      return { cost };
+      const { cost, blockedInAll } = await runs.conversation.figures({ card: false });
+      return { cost, ...(blockedInAll ? { blocked: blockedInAll } : {}) };
     } catch {
       return undefined;
     }

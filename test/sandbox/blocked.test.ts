@@ -17,12 +17,12 @@ test.each([
   ["cp: cannot create regular file '/srv/a b/x': Read-only file system", "/srv/a b/x"],
   ["/bin/bash: line 1: /srv/a/out: Operation not permitted", "/srv/a/out"],
 ])("a write that the shell names is found: %s", (line, path) => {
-  expect(found(line)).toEqual([{ path, access: "write" }]);
+  expect(found(line)).toEqual([{ path, access: "write", unchecked: true }]);
 });
 
 test("a secret that could not be read is found, and another refusal is not ours", () => {
   expect(found(`cat: ${home}/.ssh/id_ed25519: Permission denied`)).toEqual([
-    { path: `${home}/.ssh/id_ed25519`, access: "read" },
+    { path: `${home}/.ssh/id_ed25519`, access: "read", unchecked: true },
   ]);
   expect(found("cat: /etc/shadow: Permission denied")).toEqual([]);
   expect(found(`sh: ${home}/app/locked: Permission denied`)).toEqual([]);

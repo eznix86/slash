@@ -11,6 +11,8 @@ export type Entry = { value: string; written: string; file: string };
 
 export type Lists = { allow: Entry[]; deny: Entry[]; write: Entry[]; hide: Entry[] };
 
+export type ListName = keyof Lists;
+
 export type OwnRules = ({ kind: "read" } & Lists) | { kind: "broken"; say: string };
 
 type Checked = { value: string } | { wrong: string };
@@ -94,6 +96,16 @@ function entries(text: string, file: string, home: string): Lists {
     write: checked(files.write, "files.write", (written) => place(written, home)),
     hide: checked(files.hide, "files.hide", (written) => place(written, home)),
   };
+}
+
+export function wrongRules(text: string) {
+  try {
+    entries(text, "", homedir());
+    return undefined;
+  } catch (error) {
+    if (!(error instanceof Wrong)) throw error;
+    return error.message;
+  }
 }
 
 async function textOf(path: string) {

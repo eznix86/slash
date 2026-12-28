@@ -13,6 +13,7 @@ import type { App } from "~/app.ts";
 import { runInForeground } from "~/commands/run/foreground-command.ts";
 import { sayUndoCoverage } from "~/commands/undo.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
+import { blockedLine } from "~/console/blocked-line.ts";
 import type { PlaceKind } from "~/sessions/place.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 
@@ -42,7 +43,8 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   if (action.kind === "prompt") terminal.heard(action.prompt);
   let shown: EntryId | undefined;
   const undo = `${COMMAND_NAME} undo`;
-  let figures = await withCard(opened, terminal, undo, () =>
+  const blocked = `${COMMAND_NAME} blocked`;
+  let figures = await withCard(opened, terminal, { undo, blocked }, () =>
     answerInTerminal(opened, terminal, {
       unfinished: agent.hasUnfinishedRun ? "resume" : undefined,
       prompt: action.kind === "shell" ? reportOfRan(ran!) : action.prompt,
@@ -57,6 +59,7 @@ export async function promptCommand(app: App, action: Extract<Action, { kind: "p
   if (await finishSummary(terminal, agent, shown)) figures = { ...(await agent.figures()), changed: figures.changed };
   terminal.measurements({ ...figures, model: opened.model.modelId }, { timedBy: timerOf(opened) }, undo);
   await sayUndoCoverage(terminal, claim.place);
+  if (figures.blocked) terminal.showNotice([blockedLine(figures.blocked, blocked)]);
   noteWaitingSchedules(app, await agent.status(), place);
   await terminal.viewsClosed();
 }

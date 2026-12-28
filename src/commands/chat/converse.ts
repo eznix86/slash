@@ -10,7 +10,8 @@ import { goneOf, timerOf } from "~/commands/run/opened.ts";
 import { type Next, nextInput, sendingAway } from "~/commands/chat/idle-prompt.ts";
 import { runInForeground } from "~/commands/run/foreground-command.ts";
 import { backgroundCommand } from "~/commands/tasks/background.ts";
-import { type Chat, reopenedForMachines, runCommand, visitChosen } from "~/commands/chat/chat-switch.ts";
+import { type Chat, openSandbox, reopenedForMachines, runCommand, visitChosen } from "~/commands/chat/chat-switch.ts";
+import { blockedLine } from "~/console/blocked-line.ts";
 import { watchFirstMachine } from "~/commands/chat/first-machine.ts";
 import { createWork } from "~/commands/work/work.ts";
 import { compactNow } from "~/commands/compaction/compact.ts";
@@ -43,6 +44,7 @@ type Step =
 type Talk = Chat & {
   draft: InputDraft;
   compaction: IdleCompaction;
+  blocked?: number;
   isFirstMachineDue: Awaited<ReturnType<typeof watchFirstMachine>>;
 };
 
@@ -71,7 +73,7 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
   stay.seen = printed.seen ?? (await newestEntry(stay.conversation));
   await startSchedules(app, stay);
   const isFirstMachineDue = await watchFirstMachine(app.home);
-  const talk = { app, stay, work, draft, compaction, isFirstMachineDue };
+  const talk: Talk = { app, stay, work, draft, compaction, isFirstMachineDue };
   const sends = command === undefined && prompt !== undefined;
   const first = { ...stay.arrival, ...(printed.replay && { replay: printed.replay }) };
   let step: Step = {
@@ -82,7 +84,8 @@ export async function converse(app: App, stay: Stay, opening: Opening, printed: 
 
   async function input(): Promise<Next> {
     if (typed === undefined) {
-      return nextInput(terminal, stay, { seen: stay.seen, draft, compaction, work }, goneOf(stay));
+      const idle = { seen: stay.seen, draft, compaction, work, blocked: talk.blocked };
+      return nextInput(terminal, stay, idle, goneOf(stay));
     }
     const text = typed;
     typed = undefined;
@@ -113,7 +116,7 @@ async function runTurn(talk: Talk, turn: Pending, noticed: EntryId | undefined):
   const { app, stay, draft } = talk;
   const { before, after } = draft.input;
   const shown = { shownThrough: seeThrough(stay), isDrafting: before + after !== "" };
-  await takeTurn(app, stay, { replay: sinceSeen(stay), ...turn, ...shown });
+  talk.blocked = await takeTurn(app, stay, { replay: sinceSeen(stay), ...turn, ...shown });
   seeThrough(stay)(noticed);
   const reopened = (await talk.isFirstMachineDue(stay.conversation)) && reopenedForMachines(app, stay);
   if (!reopened) return ASK;
@@ -124,6 +127,10 @@ async function runTurn(talk: Talk, turn: Pending, noticed: EntryId | undefined):
 async function act(talk: Talk, next: Next): Promise<Step> {
   const { app, stay, draft } = talk;
   const { terminal } = app;
+  const { blocked } = talk;
+  if (next.kind !== "asked") talk.blocked = undefined;
+  const isShownByPrompt = next.kind === "sent" || next.kind === "left" || next.kind === "asked";
+  if (blocked && !isShownByPrompt) terminal.showNotice([blockedLine(blocked, "/blocked")]);
   switch (next.kind) {
     case "left":
       return LEFT;
@@ -163,6 +170,8 @@ async function send(talk: Talk, typed: TypedLine): Promise<Step> {
       return ASK;
     case "command":
       return stepTo(await runCommand(talk, typed.command));
+    case "sandbox":
+      return stepTo(await openSandbox(talk, typed.atBlocked));
     case "prompt":
       return { kind: "turn", turn: { prompt: typed.prompt } };
     default:
@@ -235,14 +244,17 @@ async function takeTurn({ terminal, clock, alert }: App, stay: Stay, turn: TurnO
   try {
     using _cursor = terminal.hideCursor();
     const options = { ...turn, typeAhead: "kept" as const, askedFrom: askedFrom(stay), clock, alert };
-    const figures = await withCard(stay, terminal, CHAT_UNDO, () => answerInTerminal(stay, terminal, options));
+    const commands = { undo: CHAT_UNDO, blocked: "/blocked" };
+    const figures = await withCard(stay, terminal, commands, () => answerInTerminal(stay, terminal, options));
     const meter = { since: started, timedBy: timerOf(stay) };
     terminal.measurements({ ...figures, model: stay.model.modelId }, meter, CHAT_UNDO);
     await sayUndoCoverage(terminal, stay.present.place);
+    return figures.blocked;
   } catch (error) {
     if (error instanceof Departed || goneOf(stay)?.aborted) throw error;
     terminal.fail(describeFailure(error));
   }
+  return undefined;
 }
 
 async function startInBackground(app: App, { place, options }: Present, prompt: string) {

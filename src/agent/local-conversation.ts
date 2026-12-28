@@ -29,6 +29,8 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
   let clock: RunClock | undefined;
   const readSteps = createStepReader();
   let figuresSinceMark: Awaited<ReturnType<typeof startFigures>> | undefined;
+  let reported = 0;
+  let told = 0;
 
   async function costStopOf(reason: string) {
     const stopped = reason === "aborted" ? await desk.stopped(context) : undefined;
@@ -127,6 +129,7 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
       return (await costStopOf(failure.reason)) ?? { reason: failure.reason, ...detail };
     },
     async markFigures() {
+      told = reported;
       undo.forget();
       figuresSinceMark = await startFigures(agent, contextWindow, context);
     },
@@ -137,7 +140,11 @@ export function localConversation(agent: Agent, { contextWindow, think, warn }: 
         wanted?.card === false
           ? undefined
           : await undo.changes().catch((error: unknown) => void warn(messageOf(error)));
-      return { ...(await figuresSinceMark()), ...(changed && { changed }) };
+      const figures = { ...(await figuresSinceMark()), ...(changed && { changed }) };
+      const blockedInAll = agent.blockedCount();
+      if (blockedInAll === 0) return figures;
+      reported = blockedInAll;
+      return { ...figures, blockedInAll, ...(blockedInAll > told && { blocked: blockedInAll - told }) };
     },
     async setThinking(level) {
       think(level);

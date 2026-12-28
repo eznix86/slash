@@ -14,7 +14,7 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `search-pauses.json`          | the search services that are paused                                   |
 | `allowed.json`                | what you answered [`g`](./questions#your-answer) to                   |
 | `machines.json`               | the [machines](./machines)                                            |
-| `sandbox.json`                | your [sandbox rules](./questions#your-own-rules) for every folder     |
+| `sandbox.json`                | your [sandbox rules](./sandbox#your-own-rules) for every folder       |
 | `updates.json`                | when slash last checked for an [update](./installation#update)        |
 | `programs/<version>/slash`    | the programs in use and the two newest, to go on after an update      |
 | `AGENTS.md`                   | your [instructions](./agents-md); the install script writes a starter |
@@ -27,7 +27,8 @@ Everything is in `~/.slash`. Set `SLASH_HOME` to use another directory.
 | `<directory>/current`         | the chosen session                                                    |
 | `<directory>/todos.json`      | the todo list                                                         |
 | `<directory>/memory.md`       | the notes of the folder                                               |
-| `<directory>/sandbox.json`    | your [sandbox rules](./questions#your-own-rules) for the folder       |
+| `<directory>/sandbox.json`    | your [sandbox rules](./sandbox#your-own-rules) for the folder         |
+| `<directory>/blocked.json`    | what the [sandbox](./sandbox) blocked                                 |
 | `<directory>/undo/`           | the [undo](./undo) store                                              |
 | `_global/memory.md`           | the global notes                                                      |
 | `_tasks/`                     | the background runs and their state                                   |
@@ -66,6 +67,7 @@ The folder name comes from the folder path. `/Users/ada/My Project` becomes `use
 | `machines.json`      | the run stops and names the file         |
 | `allowed.json`       | nothing in it counts, a question says so |
 | `sandbox.json`       | no command runs, only the rules files open |
+| `blocked.json`       | `/ sandbox` names it, the run goes on    |
 | `todos.json`         | the file is named, and the run goes on   |
 | `updates.json`       | it counts as never checked               |
 | `memory.md`          | not UTF-8: a warning, its notes unused   |

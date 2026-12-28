@@ -453,3 +453,18 @@ test.each([12, 16, 17, 24])("a full list with a line under its title stays in %i
   expect(lines.length).toBeLessThanOrEqual(rows);
   expect(plain(lines).join(" ")).toContain("approve");
 });
+
+test("on the end line, another down opens the work list, and esc goes back without leaving", () => {
+  let opened = 0;
+  const end = { line: "1 blocked by the sandbox · /blocked", sends: "/blocked" };
+  const prompt = messagePrompt(palette, () => 24, { end, down: () => ++opened > 0 });
+  const shown = () => Bun.stripANSI(prompt.lines(60).join("\n"));
+  prompt.press({ name: "down" });
+  expect(shown()).toContain("› 1 blocked");
+  expect(prompt.press({ name: "escape" })).toBeUndefined();
+  expect(shown()).not.toContain("› 1 blocked");
+  prompt.press({ name: "down" });
+  prompt.press({ name: "down" });
+  expect(opened).toBe(1);
+  expect(shown()).not.toContain("› 1 blocked");
+});

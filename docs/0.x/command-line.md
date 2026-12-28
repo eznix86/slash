@@ -59,11 +59,12 @@ A `first` word can have a prompt after it. An `alone` word counts only when it i
 | `providers`, `provider`, `p`               | alone | [connect or disconnect a provider](./providers)                        |
 | `setup`                                    | alone | [choose your models, step by step](./installation#run-the-setup-again) |
 | `settings`, `setting`, `config`, `configs` | alone | the [settings](./settings)                                             |
+| `sandbox`, `blocked`                       | alone | the [sandbox](./sandbox): what it blocked, and your rules              |
 | `compact`                                  | alone | [summarize](./compaction) a long conversation                          |
 | `update`                                   | alone | [update slash](./installation#update) now                              |
 | `help`, `h`                                | alone | show the help                                                          |
 
-First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `usage`, `todos`, `undo`, `memory`, `settings` and `compact`. Before another one, the text is a prompt. Case does not matter.
+First words combine: `/ g n fix it`. `/ g s` lists the global sessions and `/ g t` the global todos. Of the `alone` words, `g` goes only before `sessions`, `history`, `usage`, `todos`, `undo`, `memory`, `settings`, `sandbox` and `compact`. Before another one, the text is a prompt. Case does not matter.
 
 Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so put quotes around a prompt that has `'` in it.
 
@@ -71,7 +72,7 @@ Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so 
 
 ## For scripts
 
-`settings`, `sessions`, `todos`, `memory`, `cron`, `tasks`, `providers`, `models`, `machines` and `undo` print plain text when stdin, stdout or stderr is not a terminal.
+`settings`, `sessions`, `todos`, `memory`, `cron`, `tasks`, `providers`, `models`, `machines`, `sandbox` and `undo` print plain text when stdin, stdout or stderr is not a terminal.
 
 | Command                     | Effect                  |
 | --------------------------- | ----------------------- |
@@ -88,6 +89,7 @@ Quotes make a word text: `/ "new login page"`. The shell still reads quotes, so 
 | `/ todos done <id>`         | check off a todo        |
 | `/ todos remove <id>`       | remove a todo           |
 | `/ settings <name> <value>` | change a setting        |
+| `/ sandbox on`              | or `background`, `off`  |
 
 ## Exit codes
 

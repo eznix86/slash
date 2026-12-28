@@ -1,4 +1,4 @@
-import { retiredNote, settingNamed } from "~/config/setting-table.ts";
+import { retiredNote, settingNamed, SETTINGS } from "~/config/setting-table.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
 export type Group = "start" | "look" | "setup" | "keys";
@@ -92,6 +92,14 @@ export const WORDS = {
     inChat: true,
     takesGlobal: true,
     does: "summarize the conversation to make it smaller. In a chat, words after it say what to keep",
+  },
+  sandbox: {
+    group: "look",
+    aliases: ["blocked"],
+    position: "alone",
+    inChat: true,
+    takesGlobal: true,
+    does: "see what the sandbox blocked, and change its rules",
   },
   setup: {
     group: "setup",
@@ -190,7 +198,22 @@ function isSetting(name = "") {
   return retiredNote(name) !== undefined || settingNamed(name) !== undefined;
 }
 
+export const SANDBOX_MODES = SETTINGS.sandbox.values;
+
+export const asksForBlocked = (word: string) =>
+  word
+    .trim()
+    .replace(/^\/[ \t]*/, "")
+    .toLowerCase() === "blocked";
+
+export function sandboxSwitch(mode: string): SettingWords | undefined {
+  const value = SANDBOX_MODES.find((known) => known === mode.toLowerCase());
+  return value && { name: "sandbox", value };
+}
+
 export function settingLineIn(message: string) {
+  const [, word = "", mode = ""] = /^\/[ \t]*([a-z]+)[ \t]+([a-z]+)$/i.exec(message.trim()) ?? [];
+  if (wordNamed(word) === "sandbox") return asksForBlocked(word) ? undefined : sandboxSwitch(mode);
   const [, line = ""] = /^\/[ \t]*([a-z]+(?:[ \t]+\S+)+)$/i.exec(message.trim()) ?? [];
   const words = line.split(/[ \t]+/);
   return isSetting(words[1]) ? settingWordsIn(words) : undefined;
@@ -259,7 +282,8 @@ export type TypedLine =
   | { kind: "background"; prompt: string }
   | { kind: "setting"; setting: SettingWords }
   | { kind: "compact"; instructions: string | undefined }
-  | { kind: "command"; command: Exclude<SlashCommand, "compact" | "exit"> }
+  | { kind: "command"; command: Exclude<SlashCommand, "compact" | "exit" | "sandbox"> }
+  | { kind: "sandbox"; atBlocked: boolean }
   | { kind: "prompt"; prompt: string };
 
 export function typedLine(message: string): TypedLine {
@@ -272,6 +296,7 @@ export function typedLine(message: string): TypedLine {
   const compaction = compactionIn(message);
   if (compaction) return { kind: "compact", ...compaction };
   const command = slashCommandIn(message);
+  if (command === "sandbox") return { kind: "sandbox", atBlocked: asksForBlocked(message) };
   if (command && command !== "compact" && command !== "exit") return { kind: "command", command };
   return { kind: "prompt", prompt: message };
 }

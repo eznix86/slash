@@ -20,6 +20,7 @@ const PAGES_0X = [
       page("Chat", "chat"),
       page("Sessions", "sessions"),
       page("slash asks first", "questions"),
+      page("Sandbox", "sandbox"),
       page("Undo", "undo"),
       page("Your own commands (!)", "your-commands"),
       page("Todos", "todos"),

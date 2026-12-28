@@ -1,10 +1,12 @@
 import {
   type AloneWord,
+  asksForBlocked,
   DELETE_SESSION,
   type FirstWord,
   isAloneWord,
   MACHINE_VERBS,
   REMOVE_SCHEDULE,
+  sandboxSwitch,
   settingWordsIn,
   takesGlobal,
   TASK_VERBS,
@@ -36,6 +38,10 @@ const IN_SCRIPTS: Partial<Record<AloneWord, ScriptReader>> = {
     const undo = undoChange(args);
     return undo && { kind: "undo", place, ...undo };
   },
+  sandbox([mode = "", ...more]) {
+    const setting = more.length === 0 ? sandboxSwitch(mode) : undefined;
+    return setting && { kind: "settings", setting };
+  },
   settings(args) {
     const setting = settingWordsIn(["settings", ...args]);
     return setting && { kind: "settings", setting };
@@ -57,9 +63,9 @@ export function wordAction(rest: string[], first: Set<FirstWord>, place: PlaceKi
   const name = wordNamed(word);
   if (!isAloneWord(name)) return undefined;
   const isAsked = standsAlone(name, first);
-  if (args.length === 0) return isAsked ? wordAlone(name, place) : undefined;
+  if (args.length === 0) return isAsked ? wordAlone(name, place, word) : undefined;
   if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) return { kind: "help" };
-  return isAsked ? IN_SCRIPTS[name]?.(args, place) : undefined;
+  return isAsked && !asksForBlocked(word) ? IN_SCRIPTS[name]?.(args, place) : undefined;
 }
 
 function standsAlone(name: AloneWord, first: Set<FirstWord>) {
@@ -84,8 +90,12 @@ function todoChange([verb, ...more]: string[]): Change | undefined {
   return verb === "remove" ? { kind: "remove", id: Number(id) } : undefined;
 }
 
-function wordAlone(word: AloneWord, place: PlaceKind): Action {
+function wordAlone(word: AloneWord, place: PlaceKind, typed: string): Action {
   switch (word) {
+    case "sandbox":
+      return { kind: "sandbox", place, atBlocked: asksForBlocked(typed) };
+    case "settings":
+      return { kind: word, ...(place === "global" && { place }) };
     case "sessions":
       return { kind: "sessions", place };
     case "history":
@@ -107,7 +117,6 @@ function wordAlone(word: AloneWord, place: PlaceKind): Action {
     case "providers":
     case "setup":
     case "update":
-    case "settings":
     case "help":
       return { kind: word };
   }

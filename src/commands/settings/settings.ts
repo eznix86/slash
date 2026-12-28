@@ -13,6 +13,7 @@ import {
   thinkingOfDefault,
   tokensIn,
 } from "~/commands/settings/setting-values.ts";
+import { showSandbox } from "~/commands/sandbox/sandbox.ts";
 import { searchLines, showSearch } from "~/commands/settings/search-services.ts";
 import type { SettingWords } from "~/commands/command-line/words.ts";
 import {
@@ -33,6 +34,7 @@ import type { SettingRow, SettingsAnswer } from "~/console/prompts/settings-list
 import { clean } from "~/console/rendering/clean.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
+import { describePlace, type Place } from "~/sessions/place.ts";
 import { modelNames } from "~/models/model-names.ts";
 import { modelOptions } from "~/models/model-options.ts";
 import { chooseJudge } from "~/auth/choose-judge.ts";
@@ -53,7 +55,7 @@ const REMOVE_TITLE = "Always allowed in every project. Enter removes one";
 
 type RowName = SettingName | "allowed";
 
-export async function settingsCommand(app: App, { setting }: Extract<Action, { kind: "settings" }>) {
+export async function settingsCommand(app: App, { setting, place: kind }: Extract<Action, { kind: "settings" }>) {
   const retired = setting && retiredNote(setting.name);
   if (retired) return app.terminal.note(retired);
   if (setting?.value !== undefined) {
@@ -65,7 +67,10 @@ export async function settingsCommand(app: App, { setting }: Extract<Action, { k
     for (const line of await searchLines(app)) process.stdout.write(`${line}\n`);
     return;
   }
-  if (!setting && app.terminal.opensScreens) return void (await showSettings(app));
+  if (!setting && app.terminal.opensScreens) {
+    const place = kind && (await describePlace(kind, process.cwd(), app.home));
+    return void (await showSettings(app, undefined, place));
+  }
   if (!setting) await askDefaultModel(app);
   const rows = setting ? [await shownSetting(app, setting.name)] : await settingRows(app);
   for (const { name, value } of rows) process.stdout.write(`${name}\t${clean(value)}\n`);
@@ -98,6 +103,8 @@ export async function settingInChat(app: App, { name, value }: SettingWords, cha
   }
 }
 
+const folderPlace = ({ home }: App) => describePlace("folder", process.cwd(), home);
+
 const allowedOf = ({ home }: App) => openAllowed(home.allowedFile, home.allowedLockFile);
 
 type ScreenRow = SettingRow<RowName> & { group: Group };
@@ -108,7 +115,8 @@ async function screenRows(app: App): Promise<SettingRow<RowName>[]> {
   const rows: ScreenRow[] = await Promise.all(
     settings.map(async (row) => {
       const value = await screenValue(app, row, nameOf);
-      return { ...row, group: SETTINGS[row.name].group, value };
+      const kind = row.name === "sandbox" ? ("choice" as const) : row.kind;
+      return { ...row, kind, group: SETTINGS[row.name].group, value };
     }),
   );
   const count = (await allowedOf(app).list()).length;
@@ -127,7 +135,7 @@ async function removeAllowed(app: App) {
   await allowed.remove(await app.terminal.choose(REMOVE_TITLE, options));
 }
 
-export async function showSettings(app: App, chatModel?: ModelChoice) {
+export async function showSettings(app: App, chatModel?: ModelChoice, place?: Place) {
   await askDefaultModel(app);
   const before = await settingRows(app);
   let rows = await screenRows(app);
@@ -156,6 +164,7 @@ export async function showSettings(app: App, chatModel?: ModelChoice) {
     at = answer.name;
     try {
       if (at === "allowed") await removeAllowed(app);
+      else if (at === "sandbox") await showSandbox(app, place ?? (await folderPlace(app)));
       else await openChoice(app, at, chatModel);
     } catch (error) {
       if (error instanceof Interrupted) problem = undefined;

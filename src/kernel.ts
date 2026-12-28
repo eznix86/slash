@@ -13,6 +13,7 @@ import { machinesCommand } from "~/commands/machines.ts";
 import { memoryCommand } from "~/commands/stored/memory.ts";
 import { startedFirst } from "~/commands/first-start.ts";
 import { modelsCommand } from "~/commands/models.ts";
+import { sandboxCommand } from "~/commands/sandbox/sandbox.ts";
 import { settingsCommand } from "~/commands/settings/settings.ts";
 import { readPipedText } from "~/commands/command-line/piped-text.ts";
 import { promptCommand } from "~/commands/run/prompt.ts";
@@ -123,6 +124,8 @@ function readsKeys(action: Exclude<Action, { kind: "version" | "misused" }>) {
       return true;
     case "settings":
       return action.setting === undefined;
+    case "sandbox":
+      return true;
     case "todos":
     case "machines":
       return action.change === undefined;
@@ -159,6 +162,8 @@ function runCommand(app: App, action: Exclude<Action, { kind: "help" | "version"
       return compactCommand(app, action);
     case "settings":
       return settingsCommand(app, action);
+    case "sandbox":
+      return sandboxCommand(app, action);
     case "sessions":
       return sessionsCommand(app, action);
     case "history":

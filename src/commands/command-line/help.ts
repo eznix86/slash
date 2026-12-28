@@ -6,6 +6,7 @@ import {
   listedWords,
   MACHINE_VERBS,
   REMOVE_SCHEDULE,
+  SANDBOX_MODES,
   TASK_VERBS,
   UNDO_BACK,
   UNDO_OLDER,
@@ -65,6 +66,8 @@ const SCRIPTS: readonly Entry[] = [
   { name: "todos done <id>", does: "check off a todo" },
   { name: "todos remove <id>", does: "remove a todo" },
   { name: "settings <name> [value]", does: "change a setting, or print it without a value" },
+  { name: "sandbox, blocked", does: "print the rules and what was blocked" },
+  { name: `sandbox ${SANDBOX_MODES.join("|")}`, does: "turn the sandbox on or off" },
 ];
 
 export function helpPage({ columns, palette }: Sheet) {

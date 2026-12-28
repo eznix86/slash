@@ -34,7 +34,7 @@ async function running(project: string, slashHome: string, more: Partial<Sandbox
     project,
     slashHome,
     ruleFiles: [join(slashHome, "sandbox.json")],
-    person: false,
+    person: () => false,
     isOn: async () => true,
     granted: async () => [],
     ask: async () => ({ kind: "nobody" }),

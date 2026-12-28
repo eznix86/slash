@@ -37,7 +37,7 @@ In a short window, long parts are cut and `ctrl+o` shows them all. When the titl
 
 The question waits for you. It stays open when you send the run to the [background](./background-runs) or close the terminal, and the other work goes on.
 
-To take back a `g`, open `/ settings`, choose `Always allowed` and press Enter on the entry. Production is always asked about, so `g` is not offered there.
+To take back a `g`, open `/ settings`, choose `Always allowed` and press Enter on the entry. For a site or file of the [sandbox](./sandbox), `/ sandbox` does it too. Production is always asked about, so `g` is not offered there.
 
 ## What it does on its own
 
@@ -117,61 +117,11 @@ The judge gets the command, the folder and a few facts, not the conversation. Se
 A model is right most of the time, not always. To decide each command yourself, choose `Always ask me`.
 :::
 
+<a id="your-own-rules"></a><a id="in-the-sandbox"></a>
+
 ## Sandbox
 
-The sandbox is experimental and off by default. `/ settings sandbox on` runs the `bash` commands of the agent in it. `background` does it only for `/ -b` jobs.
-
-In the sandbox, a command writes in the project, the temporary folders and the usual caches. It reads everything but places with secrets, and it reaches the sites that you allow:
-
-```text
-⚠ Allow this?
-
-  registry.npmjs.org
-
-  The sandbox holds a connection to a new site.
-
-y once · a in this session · g everywhere · n no
-```
-
-| Key | Answer                                 |
-| --- | -------------------------------------- |
-| `y` | allow it once                          |
-| `a` | allow it for the rest of the session   |
-| `g` | allow it in every project, from now on |
-| `n` | keep it blocked                        |
-
-A connection waits for your answer. A blocked file makes the command fail, and after a yes it runs again from the beginning. A yes covers the site or file that the question names, never the command. Take back a `g` with `Always allowed` in `/ settings`.
-
-macOS needs nothing more. Linux needs `bubblewrap`, `socat` and `ripgrep`. See [what works outside the sandbox only](./settings#sandbox).
-
-### Your own rules
-
-Write what you always want to open or shut into `~/.slash/sandbox.json`, for every folder. A folder can have its own file, `~/.slash/<folder name>/sandbox.json`, see [folder names](./files#folder-names). slash never reads such a file from the project.
-
-```json
-{
-  "sites": { "allow": ["api.github.com", "*.npmjs.org"], "deny": ["*.example.com"] },
-  "files": { "write": ["~/Projects/shared"], "hide": ["~/Documents/private"] }
-}
-```
-
-- The lists of both files are added together, and every part is optional.
-- `allow` and `write` open without a question, also in scripts and jobs.
-- `deny` and `hide` block without a question. They win over everything, also over an earlier `a` or `g`.
-
-A site is a host name or an IP address. `*.npmjs.org` covers all names below `npmjs.org`, not `npmjs.org` itself. `*` alone works in `deny` only. An entry covers the whole site, reading and writing. A file or folder is a full path or starts with `~/`, and a folder covers all under it.
-
-Some places stay shut even when `write` names them: `~/.ssh` and other places with secrets, the slash home, git hooks and settings (those of submodules too), editor folders, Claude commands, agents, hooks and settings, and shell profiles. slash warns about such an entry.
-
-You can ask the agent to write a rule, such as "always allow api.github.com in the sandbox". With the sandbox on, it asks for your yes each time, also with [`ask-first`](./settings) off. With a mistake in a file, slash runs no command and uses no file, search or web tool. It can still read and repair the rules files themselves. The error names the file and the mistake. Changes count from the next command.
-
-With the sandbox on, `hide` also holds for the `read`, `write`, `edit`, `grep` and `find` tools of the agent and its subagents, and `deny` for `web_read`, each redirect included. Web search is not affected. Nothing here covers commands on [machines](./machines) or your own `!` commands.
-
-The `terminal` tool runs outside the sandbox, where your rules do not hold. With any `hide` or `deny`, slash asks before it opens a terminal and before it types into one, also with `ask-first` off. `a` allows it for the session.
-
-A [background job](./background-runs#its-own-copy) hides the same places. Its copy does not hold them, files that git tracks included, and a commit there keeps them as they were. A job delivers nothing into a hidden place. With any `hide`, sandboxed commands also cannot read the copies of other jobs or the [undo](./undo) stores. `hide` does not cover git history: `git show` can still give a file that was committed.
-
-On Linux a hidden folder looks empty, so git takes its files for deleted. When a repository has tracked files in a hidden place, slash does not run a command that calls `git commit`, `git add` or `git stash` in it. Run those yourself with `!`. A script or a git alias that calls them is not caught. Also on Linux, a folder from `write` that has no repository cannot get one with `git init` in the sandbox, because hooks and settings stay shut there.
+The [sandbox](./sandbox) limits which files and sites the commands of the agent can use, and asks before a new one. It is off by default, and you can [write your own rules](./sandbox#your-own-rules) for it.
 
 ## Stop at a question
 
@@ -185,7 +135,7 @@ With a [`cost-limit`](./settings), slash asks before the next model request once
 
 ## When nobody can answer
 
-A background task waits for the answer and is `waiting for you`. With notifications on, you are told. Without a terminal, in a script or a pipe, nothing waits: an action that needs your yes is not done, a question gets an error, and a run over the cost limit fails.
+A background task waits for the answer and is `waiting for you`, but the [sandbox](./sandbox#when-something-is-blocked) does not wait. With notifications on, you are told. Without a terminal, in a script or a pipe, nothing waits: an action that needs your yes is not done, a question gets an error, and a run over the cost limit fails.
 
 ## Details
 
@@ -252,16 +202,3 @@ It also asks when it cannot tell what a command deletes. It follows the shell: a
 ### Other machines
 
 It asks before `ssh`, `ssh-copy-id`, `sftp`, `scp` or `rsync` connects to a machine that is marked as [production](./production). In a container or over `ssh`, a write or a delete outside `/tmp` is asked. With a `machine`, every delete and every change outside `/tmp` and `/var/tmp` is asked. Changes in its [start folder](./machines#the-start-folder) are free, but deletes there are still asked. Git on a machine is taken to hold work that is not committed.
-
-### In the sandbox
-
-- Secret places are `~/.ssh` keys, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.npmrc`, `~/.pypirc`, `~/.cargo/credentials.toml`, `~/.config/op`, `~/.slash/auth.json`, `~/.slash/search-keys.json` and the like. `ssh` and `git` still use your SSH agent. In the global conversation, your home folder is not writable.
-- A yes for a file does not cover its folder. When the name is a folder, the question says that the yes covers all of it. Reading and writing are allowed apart. On Linux, a new `.lock` file is never asked about.
-- A command is run four times at most. A yes to a site counts for all commands that run at that moment. A time limit does not count the time that a question waits.
-- Without a terminal, a block is an error for the agent. Nothing in the slash home is ever asked about.
-- Your own `!` commands, terminals, `write`, `edit` and commands on [machines](./machines) run outside it. The questions about risky actions come first, and a yes to one of them does not open the sandbox.
-- On Linux, `hide` cannot cover a file or folder that appears while a command runs. It counts from the next command. On macOS it holds at once.
-- On macOS, `deny` does not cover a server on your own computer.
-- When the sandbox cannot run, slash says so and runs commands without it. In a container, `bubblewrap` often needs more rights, for Docker `--security-opt seccomp=unconfined --security-opt systempaths=unconfined`.
-- On Linux, a blocked write is asked about when the error names the file. A yes for a new file makes it empty before the command starts again, so a plain `mkdir` then says that the folder exists.
-- On Linux, your SSH agent needs Unix sockets, so they stay open. These are hidden: `/run`, the sockets of running tasks, those of `tmux`, `screen`, `ssh`, X11, Emacs, Neovim, VS Code, kitty and Docker in their usual places, and every socket up to two folders deep in the temporary folders. A socket anywhere else, or one made after a command starts, stays open to the command.

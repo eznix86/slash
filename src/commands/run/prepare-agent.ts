@@ -32,13 +32,15 @@ type Preparation = {
   person: boolean;
   isToldByTheEnd?: (run: ScheduleRun) => boolean;
   job?: JobPlan;
+  taskNumber?: () => number | undefined;
+  isWatched?: () => boolean;
 };
 
 export async function openLocal(
   app: App,
   claim: PlaceClaim,
   model: ModelChoice,
-  { session, announce, person, isToldByTheEnd, job }: Preparation,
+  { session, announce, person, isToldByTheEnd, job, taskNumber, isWatched }: Preparation,
 ) {
   const { terminal } = app;
   const { place } = claim;
@@ -55,6 +57,9 @@ export async function openLocal(
       job: job && jobSettingOf(job),
       isLeftCopy: (folder) => isCopyFolder(app.home.directory, folder),
       folderHome: place.kind === "global" ? undefined : place.sessions,
+      blockedFolder: place.sessions,
+      taskNumber,
+      isWatched,
       copy: job?.kind === "copy" ? { original: job.original, copy: job.copy } : undefined,
       todos: openTodoList(place.sessions),
       memory: memoryFor(place, app.home),

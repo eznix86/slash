@@ -27,7 +27,7 @@ async function place() {
     project,
     slashHome,
     ruleFiles: [file],
-    person: false,
+    person: () => false,
     isOn: async () => true,
     granted: async () => [],
     ask: async () => ({ kind: "nobody" }),

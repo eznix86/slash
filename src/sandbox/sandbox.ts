@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import { type Context, withAbortSignal } from "@earendil-works/chord/context";
+import type { Block } from "~/sandbox/blocked-list.ts";
 import { type Blocked, blockedFiles, hiddenFiles } from "~/sandbox/blocked.ts";
 import { countdown } from "~/sandbox/countdown.ts";
 import { type Entry, named, type OwnRules, readOwnRules } from "~/sandbox/own-rules.ts";
@@ -10,6 +11,7 @@ import { rulesFor } from "~/sandbox/rules.ts";
 import type { Runtime } from "~/sandbox/runtime.ts";
 import { siteRuling } from "~/sandbox/sites.ts";
 import { type Ask, type Caller, grantKey, type Grants, GRANTS_OF, isYes, type Target } from "~/sandbox/types.ts";
+import { messageOf } from "~/support/message-of.ts";
 import type { Reply } from "~/support/question.ts";
 
 export type SandboxOptions = {
@@ -18,20 +20,23 @@ export type SandboxOptions = {
   slashHome: string;
   ruleFiles: readonly string[];
   copy?: Copy;
-  person: boolean;
+  person: () => boolean;
   isOn: () => Promise<boolean>;
   granted: (context: Context) => Promise<string[]>;
   ask: Ask;
   warn: (message: string) => void;
+  noteBlocked?: (block: Omit<Block, "task">) => Promise<boolean>;
   platform?: NodeJS.Platform;
 };
 
 type Running = {
+  line: string;
   caller: Caller;
   context: Context;
   over: AbortSignal;
   once: Set<string>;
   refused: Set<string>;
+  unattended: Set<string>;
   own: Extract<OwnRules, { kind: "read" }>;
   denied: Map<string, Entry>;
 };
@@ -47,6 +52,8 @@ function whyNot(reply: Reply) {
 }
 
 const doing = (access: Blocked["access"]) => (access === "write" ? "writing" : "reading");
+
+const NOTED = "It is noted for the user. Do not try again. Go on with the rest and name it in your answer";
 
 const isOver = ({ over, context }: Running) => over.aborted || context.abortSignal?.aborted === true;
 
@@ -74,6 +81,16 @@ export function createSandbox(options: SandboxOptions) {
   let queue: Promise<unknown> = Promise.resolve();
   let hasWarned = false;
   const warnedOf = new Set<string>();
+  const told = new Set<string>();
+  let newlyBlocked = 0;
+
+  async function noteDown(block: Omit<Block, "task">) {
+    try {
+      if (await options.noteBlocked?.(block)) newlyBlocked++;
+    } catch (error) {
+      warn(messageOf(error));
+    }
+  }
 
   function warnIgnored(entry: Entry) {
     const text = `${named(entry, "files.write")} has no effect: the sandbox always keeps it shut.`;
@@ -132,18 +149,24 @@ export function createSandbox(options: SandboxOptions) {
     }
     if (siteRuling(caller.own, host).kind === "allowed") return true;
     if (await isGranted({ kind: "site", value: host }, caller.context)) return true;
-    if (!person || caller.refused.has(host)) {
-      caller.refused.add(host);
-      return false;
-    }
     const known = held.get(host);
     if (known) {
       for (const one of running) known.waiting.add(one);
       return known.answer;
     }
+    if (caller.refused.has(host)) return false;
+    const of = running.size > 1 ? { command: "", among: running.size } : { command: caller.line };
+    const block = { kind: "connect" as const, place: host, ...of };
+    if (!person()) {
+      caller.refused.add(host);
+      caller.unattended.add(host);
+      await noteDown(block);
+      return false;
+    }
     const waiting = new Set(running);
-    const answer = asked({ kind: "site", value: host }, newest).then((reply) => {
+    const answer = asked({ kind: "site", value: host }, newest).then(async (reply) => {
       for (const one of running) (isYes(reply) ? one.once : one.refused).add(host);
+      if (!isYes(reply) && reply.kind !== "dismissed") await noteDown(block);
       return isYes(reply);
     });
     held.set(host, { answer, waiting });
@@ -175,8 +198,13 @@ export function createSandbox(options: SandboxOptions) {
       return command.refused(`[sandbox: the command did not run. On Linux, ${why}. Run git yourself, with !]`);
     }
     const ended = new AbortController();
-    const marks = { once: new Set<string>(), refused: new Set<string>(), denied: new Map<string, Entry>() };
-    const shared = { caller, context, own, ...marks };
+    const marks = {
+      once: new Set<string>(),
+      refused: new Set<string>(),
+      unattended: new Set<string>(),
+      denied: new Map<string, Entry>(),
+    };
+    const shared = { line, caller, context, own, ...marks };
     const one: Running = { ...shared, over: ended.signal };
     const extra: Record<Blocked["access"], string[]> = { read: [], write: [] };
     const tried = new Set<string>();
@@ -188,6 +216,16 @@ export function createSandbox(options: SandboxOptions) {
       if (!said.has(text)) say(text);
       said.add(text);
     };
+
+    function sayNoted(key: string, text: string) {
+      if (!told.has(key)) say(`${text}. ${NOTED}`);
+      told.add(key);
+    }
+
+    function sayRefused(host: string) {
+      if (shared.unattended.has(host)) sayNoted(host, `no connection to ${host}`);
+      else say(`no connection to ${host} was allowed`);
+    }
 
     async function attempt() {
       const { reads, writes } = await grants(context);
@@ -224,13 +262,16 @@ export function createSandbox(options: SandboxOptions) {
       }
     }
 
-    async function isAllowed({ access, path, isFolder }: Blocked) {
+    async function isAllowed({ access, path, isFolder, unchecked }: Blocked) {
       const whole = isFolder || (await isDirectory(path));
       const target = { kind: access, value: path, ...(whole && { isFolder: true }) };
       if (await isGranted(target, context)) return true;
-      const reply = person ? await asked(target, () => (isOver(one) ? undefined : one)) : undefined;
+      const reply = person() ? await asked(target, () => (isOver(one) ? undefined : one)) : undefined;
       if (reply && isYes(reply)) return true;
-      say(`${doing(access)} ${path} is blocked. ${whyNot(reply ?? { kind: "nobody" })}`);
+      const found = { ...(whole && { isFolder: true }), ...(unchecked && { unchecked }) };
+      if (reply?.kind !== "dismissed") await noteDown({ kind: access, place: path, command: line, ...found });
+      if (reply) say(`${doing(access)} ${path} is blocked. ${whyNot(reply)}`);
+      else sayNoted(`${doing(access)} ${path}`, `${doing(access)} ${path} is not allowed`);
       return false;
     }
 
@@ -254,7 +295,7 @@ export function createSandbox(options: SandboxOptions) {
       for (let round = 1; ; round++) {
         const { result, failed, violations, output, rules } = await attempt();
         for (const [host, by] of shared.denied) sayOnce(`no connection to ${host}: ${named(by, "sites.deny")}`);
-        for (const host of shared.refused) say(`no connection to ${host} was allowed`);
+        for (const host of shared.refused) sayRefused(host);
         if (!failed) return result;
         const seen = { violations, output, cwd, rules };
         for (const { path, access, by } of hiddenFiles(seen)) {
@@ -273,6 +314,7 @@ export function createSandbox(options: SandboxOptions) {
   return {
     isActive: async () => (await options.isOn()) && (await available()),
     run,
+    blockedCount: () => newlyBlocked,
     close: () => runtime.stop(),
   };
 }

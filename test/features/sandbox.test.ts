@@ -78,7 +78,7 @@ test.skipIf(!canSandbox)("without a terminal a block is an error for the agent a
   await using place = await outside();
   const { stdout, exitCode } = await ran([doing(bash(`echo hi > ${place.file}`))]);
   expect(exitCode).toBe(0);
-  expect(stdout).toContain("Nobody can allow it here");
+  expect(stdout).toContain(`writing ${place.file} is not allowed. It is noted for the user.`);
   expect(existsSync(place.file)).toBe(false);
 });
 

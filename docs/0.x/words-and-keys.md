@@ -9,6 +9,7 @@ Words you can type after `/` are on [Command line](./command-line#words). Words 
 | Word                   | Effect                                                    |
 | ---------------------- | --------------------------------------------------------- |
 | `/ usage`, `/ insight` | show the [usage report](./usage): context, cache and cost |
+| `/ sandbox`, `/ blocked` | see what the [sandbox](./sandbox) blocked, and its rules |
 
 ## During a run
 
@@ -28,6 +29,8 @@ Words you can type after `/` are on [Command line](./command-line#words). Words 
 | `Ctrl+\`        | works as usual                                                             |
 
 In a single run, other keys are ignored.
+
+In a chat, after a run that the sandbox blocked, ↓ on the empty line selects `blocked by the sandbox`. Enter opens it, another ↓ opens the list of work, and Esc goes back.
 
 ## Editing a line
 
@@ -50,7 +53,7 @@ In a single run, other keys are ignored.
 
 Type to filter a list. Each word is matched, and small typos are forgiven. What you typed shows above the list.
 
-Each list has more keys: [sessions](./sessions#the-list), [tasks](./background-runs#the-list-of-tasks), [todos](./todos#the-list), [memory](./memory#your-notes), [schedules](./schedules#list-and-remove), [undo](./undo), [settings](./settings).
+Each list has more keys: [sessions](./sessions#the-list), [tasks](./background-runs#the-list-of-tasks), [todos](./todos#the-list), [memory](./memory#your-notes), [schedules](./schedules#list-and-remove), [undo](./undo), [settings](./settings), [sandbox](./sandbox#the-screen).
 
 ## At a question
 

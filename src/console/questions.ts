@@ -3,6 +3,7 @@ import type { Keyboard } from "~/console/prompts/keyboard.ts";
 import type { Option } from "~/console/prompts/list.ts";
 import { type MemorySource, memoryPrompt } from "~/console/prompts/memory-prompt.ts";
 import { type MessageQuestion, messagePrompt } from "~/console/prompts/message.ts";
+import { sandboxPrompt, type SandboxSource } from "~/console/prompts/sandbox-list.ts";
 import { settingsPrompt, type SettingsSource } from "~/console/prompts/settings-list.ts";
 import { taskListPrompt, type TaskSource } from "~/console/prompts/task-list.ts";
 import { type Prompt, runPrompt } from "~/console/prompts/prompt.ts";
@@ -73,6 +74,9 @@ export function createQuestions({
     },
     editSettings<Name extends string>(source: SettingsSource<Name>, at: Name, watch: (repaint: () => void) => void) {
       return watched(settingsPrompt(source, at, palette, rows, around), watch);
+    },
+    editSandbox(source: SandboxSource, at: string | undefined, watch: (repaint: () => void) => void) {
+      return watched(sandboxPrompt(source, at, palette, rows, around), watch);
     },
     listTasks(source: TaskSource, watch: (repaint: () => void) => void) {
       return watched(taskListPrompt(source, palette, rows, around), watch);

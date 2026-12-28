@@ -3,7 +3,7 @@ import { isOptionalText, isRecord } from "~/support/guards.ts";
 
 export type Outcome = { kind: "finished" } | { kind: "failed"; reason: string } | { kind: "stopped" };
 
-export type TaskEnd = Outcome & { at: number; figures?: { cost?: number } };
+export type TaskEnd = Outcome & { at: number; figures?: { cost?: number; blocked?: number } };
 
 export type Starter = { session: string; call: number };
 

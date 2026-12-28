@@ -33,9 +33,9 @@ const ROWS_AROUND_SETTINGS = 3;
 
 type Width = { widest: number; columns: number };
 
-type Line = { text: string; row?: number; isHeading?: true };
+export type Line = { text: string; row?: number; isHeading?: true };
 
-function inView(lines: Line[], selected: number, most: number): Line[] {
+export function inView(lines: Line[], selected: number, most: number): Line[] {
   const from = lines.findIndex((line) => line.row === selected);
   const size = lines.findLastIndex((line) => line.row === selected) - from + 1;
   const above = Math.floor(Math.max(0, most - size) / 2);

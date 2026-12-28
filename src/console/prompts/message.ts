@@ -35,6 +35,7 @@ export type MessageQuestion = {
   around?: () => number;
   isExit?: (sent: string) => boolean;
   refusal?: (sent: string) => { text: string; sendsAgain: boolean } | undefined;
+  end?: { line: string; sends: string };
 };
 
 export function messagePrompt(palette: Palette, rows: () => number, question: MessageQuestion = {}): Prompt<string> {
@@ -46,8 +47,10 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
     isExit,
     refusal,
     follows,
+    end,
     around = nothingAround,
   } = question;
+  let isOnEnd = false;
   const apart = () => (follows ? gap(rows()) : []);
   let warned: string | undefined;
   let refused: { line: string; text: string } | undefined;
@@ -75,6 +78,23 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
     return note ? [keyed(cut(note, columns), palette)] : [];
   }
 
+  function endLines(columns: number) {
+    if (!end) return [];
+    if (!isOnEnd) return [palette.dim(cut(end.line, columns))];
+    return [keyed(cut(`› ${end.line} · enter opens`, columns), palette, palette.strong)];
+  }
+
+  function over(columns: number) {
+    const shown = endLines(columns);
+    return shown.length === 0 ? apart() : [...shown, ...gap(rows())];
+  }
+
+  function pressOnEnd(key: Key) {
+    if (key.name === "enter") return { answer: end!.sends };
+    isOnEnd = key.name === "down" && !down?.();
+    return undefined;
+  }
+
   return {
     takesEscape: true,
     lines(columns) {
@@ -82,25 +102,33 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
         draft.input,
         palette,
         columns,
-        rows() - ROWS_AROUND_MESSAGE - around() - apart().length,
+        rows() - ROWS_AROUND_MESSAGE - around() - over(columns).length,
         PLACEHOLDER,
       );
       const isShellLine = shellLineIn(draft.input.before + draft.input.after) !== undefined;
       const hint = isShellLine ? [keyed(cut(SHELL_HINT, columns), palette)] : [];
-      return [...apart(), ...statusLines(columns), typed, ...hint];
+      return [...over(columns), ...statusLines(columns), typed, ...hint];
     },
     press(key) {
       const before = refused;
       refused = undefined;
+      const isEmpty = !draft.input.before && !draft.input.after;
+      if (isOnEnd && ["enter", "down", "up", "escape"].includes(key.name)) return pressOnEnd(key);
+      isOnEnd = false;
+      if (key.name === "down" && isEmpty && end) return void (isOnEnd = true);
       if (key.name === "escape") return asked("Esc", "");
       if (key.name === "endOfInput") return asked("Ctrl+D", "");
       if (key.name === "enter") return entered(before);
       warned = undefined;
-      if (key.name === "down" && !draft.input.before && !draft.input.after && down?.()) return undefined;
+      if (key.name === "down" && isEmpty && down?.()) return undefined;
       draft.input = editDraft(draft.input, key);
       return undefined;
     },
-    leaves: (sent) => (sent ? [...apart(), sentMessage(sent, palette)] : []),
+    leaves(sent) {
+      isOnEnd = false;
+      if (!sent) return end ? [palette.dim(end.line)] : [];
+      return [...over(Infinity), sentMessage(sent, palette)];
+    },
   };
 }
 

@@ -140,7 +140,9 @@ const visiting = (args: unknown[]): args is [job: number, step: VisitStep] =>
 
 const isFigures = (value: unknown): value is ConversationFigures =>
   isRecord(value) &&
-  [value.tokens, value.contextWindow, value.cacheShare, value.cost].every(isOptionalNumber) &&
+  [value.tokens, value.contextWindow, value.cacheShare, value.cost, value.blocked, value.blockedInAll].every(
+    isOptionalNumber,
+  ) &&
   (value.measured === undefined || isRecord(value.measured));
 
 export function readCard({ changed, ...figures }: ConversationFigures): ConversationFigures {

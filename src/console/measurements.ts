@@ -9,6 +9,8 @@ export type ConversationFigures = {
   cost?: number;
   measured?: Measurements;
   changed?: ChangedFiles;
+  blocked?: number;
+  blockedInAll?: number;
 };
 
 export type ClosingFigures = ConversationFigures & { model?: string };

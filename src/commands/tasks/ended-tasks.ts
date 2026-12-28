@@ -1,5 +1,6 @@
 import { stateName } from "~/commands/tasks/task-words.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
+import { blockedLine } from "~/console/blocked-line.ts";
 import type { Home } from "~/config/home.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
@@ -20,7 +21,10 @@ export function announceEnded(home: Home, terminal: Terminal) {
       .list()
       .reverse()
       .flatMap((record) => newsOf(store, record) ?? []);
-    for (const line of lines.slice(0, MOST_LINES)) terminal.note(line);
+    for (const { line, blocked } of lines.slice(0, MOST_LINES)) {
+      terminal.note(line);
+      if (blocked) terminal.showNotice([blockedLine(blocked, `${COMMAND_NAME} blocked`)]);
+    }
     if (lines.length > MOST_LINES) terminal.note(`and ${lines.length - MOST_LINES} more`);
   } catch (error) {
     terminal.warn(describeFailure(error));
@@ -34,5 +38,6 @@ function newsOf(store: TaskStore, { id, announces }: TaskRecord) {
   if (!record || (!record.end && isAlive)) return undefined;
   if (!store.markSeen(id) || record.end?.kind === "stopped") return undefined;
   const how = stateName(record.end ?? { kind: "interrupted" });
-  return `Task ${id} ${how}: ${cut(oneLine(clean(taskTitle(record))), LONGEST_TITLE)} · ${COMMAND_NAME} tasks`;
+  const line = `Task ${id} ${how}: ${cut(oneLine(clean(taskTitle(record))), LONGEST_TITLE)} · ${COMMAND_NAME} tasks`;
+  return { line, blocked: record.end?.figures?.blocked };
 }

@@ -10,6 +10,7 @@ import { listedBy, showWorkList } from "~/commands/work/list.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
 import { visitFor } from "~/commands/tasks/task-visit.ts";
 import { showMachines } from "~/commands/machines.ts";
+import { showSandbox } from "~/commands/sandbox/sandbox.ts";
 import { showMemory } from "~/commands/stored/memory.ts";
 import { showTodos } from "~/commands/stored/todos.ts";
 import { showUndo } from "~/commands/undo.ts";
@@ -43,7 +44,8 @@ const SLASH_COMMANDS = {
   machines: async ({ app, stay }) => ((await showMachines(app)) ? reopenedForMachines(app, stay) : undefined),
   undo: ({ app, stay }) => showUndo(app, stay.present.place),
   memory: ({ app, stay }) => showMemory(app, stay.present.place),
-  settings: async ({ app, stay }) => noteWhatCounts(app, stay.model, await showSettings(app, stay.model)),
+  settings: async ({ app, stay }) =>
+    noteWhatCounts(app, stay.model, await showSettings(app, stay.model, stay.present.place)),
   history: ({ app, stay }) => showHistory(app.terminal, stay),
   usage: ({ app, stay }) => showUsage(app, stay),
   update: ({ app }) => updateCommand(app),
@@ -54,10 +56,14 @@ const SLASH_COMMANDS = {
   cron: openSchedule,
   tasks: ({ app, work }) => showWorkList(app, work),
   b: ({ app, work }) => showWorkList(app, work),
-} satisfies Record<Exclude<SlashCommand, "compact" | "exit">, (chat: Chat) => Promise<Visit | void>>;
+} satisfies Record<Exclude<SlashCommand, "compact" | "exit" | "sandbox">, (chat: Chat) => Promise<Visit | void>>;
 
 export function runCommand(chat: Chat, command: keyof typeof SLASH_COMMANDS) {
   return reported(chat.app, async () => (await SLASH_COMMANDS[command](chat)) || undefined);
+}
+
+export function openSandbox({ app, stay }: Chat, atBlocked: boolean) {
+  return reported(app, async () => void (await showSandbox(app, stay.present.place, { atBlocked })));
 }
 
 export function visitChosen({ app, stay, work }: Chat, chosen: Chosen) {

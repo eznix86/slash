@@ -13,7 +13,8 @@ export type Action =
   | { kind: "models" }
   | { kind: "update" }
   | { kind: "compact"; place: PlaceKind }
-  | { kind: "settings"; setting?: SettingWords }
+  | { kind: "settings"; setting?: SettingWords; place?: "global" }
+  | { kind: "sandbox"; place: PlaceKind; atBlocked: boolean }
   | { kind: "sessions"; place: PlaceKind }
   | { kind: "history"; place: PlaceKind }
   | { kind: "todos"; place: PlaceKind; change?: Change }

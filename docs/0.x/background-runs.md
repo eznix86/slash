@@ -23,7 +23,7 @@ slash tells you when each one ends, and `/ tasks` shows what it answered.
 
 ## A job works alone
 
-A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still [asks first](./questions) where a run would, and when a choice matters much.
+A run started with `-b` is a job. The agent knows that nobody watches. It does the whole task without asking for a go, checks its work with the checks of the project, and ends with a short report. It still [asks first](./questions) where a run would, and when a choice matters much. While you do not have it open, what the [sandbox](./sandbox) blocks does not stop it.
 
 ```text
 Task 4 works in its own copy of the project: fix the login test
@@ -117,6 +117,8 @@ The next `/` on a terminal says once which runs have finished, failed or were in
 ```text
 Task 3 finished: fix the login test · / tasks
 ```
+
+When the [sandbox](./sandbox) blocked something new, a second line says how much, such as `2 blocked by the sandbox · / blocked`.
 
 You also get a system notification, also when a task waits for your answer. Turn `notifications` off in [settings](./settings) when you do not want it.
 

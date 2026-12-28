@@ -1,3 +1,4 @@
+import { typedLine } from "~/commands/command-line/words.ts";
 import { expect, test } from "bun:test";
 import { readAction } from "~/commands/command-line/command-line.ts";
 import { compactionIn, steeredCompaction, isOwnLine } from "~/commands/command-line/words.ts";
@@ -125,7 +126,7 @@ test("-b and b start a background run, b alone lists the tasks, and tasks takes 
 test("settings has four spellings, one set for every place, and takes a name and a value", async () => {
   for (const word of ["settings", "setting", "config", "configs", "Config"]) {
     expect(await read(word)).toEqual({ kind: "settings" });
-    expect(await read(`g ${word}`)).toEqual({ kind: "settings" });
+    expect(await read(`g ${word}`)).toEqual({ kind: "settings", place: "global" });
     expect(await read(`${word} chat on`)).toEqual({ kind: "settings", setting: { name: "chat", value: "on" } });
   }
   expect(await read("g settings chat on")).toEqual({ kind: "settings", setting: { name: "chat", value: "on" } });
@@ -160,4 +161,11 @@ test("in a chat the words after /compact are instructions, and during a run the 
 
 test("/history typed while a run that started by itself works waits at the prompt", () => {
   expect(isOwnLine("/history")).toBe(true);
+});
+
+test("sandbox with a mode is the switch, and blocked with a mode goes to the agent", async () => {
+  expect(await read("sandbox off")).toEqual({ kind: "settings", setting: { name: "sandbox", value: "off" } });
+  expect(await read("blocked off")).toEqual({ kind: "prompt", prompt: "blocked off", ...run });
+  expect(typedLine("/sandbox off")).toMatchObject({ kind: "setting" });
+  expect(typedLine("/blocked off")).toMatchObject({ kind: "prompt" });
 });

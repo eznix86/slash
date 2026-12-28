@@ -10,7 +10,7 @@ const QUOTED = /'([^']+)'|"([^"]+)"/g;
 const BEFORE = /([^\s:'"]+): (?:read-only file system|permission denied|operation not permitted|no such file)/i;
 const UNSEEN = /read-only file system|permission denied|operation not permitted|no such file/i;
 
-export type Blocked = { path: string; access: Access; isFolder?: boolean };
+export type Blocked = { path: string; access: Access; isFolder?: boolean; unchecked?: true };
 
 type Seen = { violations: readonly string[]; output: string; cwd: string; rules: Rules };
 
@@ -60,7 +60,10 @@ export function hiddenFiles({ violations, output, cwd, rules }: Seen) {
 }
 
 export function blockedFiles({ violations, output, cwd, rules }: Seen): Blocked[] {
-  const found = violations.length > 0 ? fromViolations(violations, output) : fromOutput(output, cwd, rules);
+  const found =
+    violations.length > 0
+      ? fromViolations(violations, output)
+      : fromOutput(output, cwd, rules).map((file): Blocked => ({ ...file, unchecked: true }));
   const isOurs = ({ path, access }: Blocked) =>
     access === "read"
       ? isInside(path, rules.secret) && !isInside(path, rules.open)

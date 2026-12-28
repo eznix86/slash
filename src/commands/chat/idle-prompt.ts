@@ -3,6 +3,7 @@ import { type CompactionOutcome, isUnsaid } from "~/agent/compaction-outcome.ts"
 import type { EntryId } from "~/agent/conversation.ts";
 import type { ConversationStatus } from "~/agent/jobs/status.ts";
 import type { IdleCompaction } from "~/commands/compaction/idle-compaction.ts";
+import { blockedLine } from "~/console/blocked-line.ts";
 import { hasWork, leaveQuestion, type LeftWork, workIn } from "~/commands/chat/leaving.ts";
 import type { Chosen, Work } from "~/commands/work/work.ts";
 import { refusedLine } from "~/commands/chat/refused-line.ts";
@@ -12,7 +13,13 @@ import type { Draft, LeaveKey } from "~/console/prompts/message.ts";
 import type { Terminal } from "~/console/terminal.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 
-export type Idle = { seen: EntryId | undefined; draft: Draft; compaction: IdleCompaction; work: Work };
+export type Idle = {
+  seen: EntryId | undefined;
+  draft: Draft;
+  compaction: IdleCompaction;
+  work: Work;
+  blocked?: number;
+};
 
 export type Next =
   | { kind: "sent"; text: string }
@@ -117,6 +124,7 @@ export async function nextInput(terminal: Terminal, stay: Stay, idle: Idle, gone
     above: watched.onMachine,
     isExit: isExitLine,
     refusal: refusedLine,
+    ...(idle.blocked && { end: { line: blockedLine(idle.blocked, "/blocked"), sends: "/blocked" } }),
     leaveWarning: (key: LeaveKey, sent: string) => leaveWarning(stay, watched.work(), key, sent),
   };
   try {
