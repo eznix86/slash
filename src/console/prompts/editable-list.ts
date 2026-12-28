@@ -7,6 +7,8 @@ import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 
 export type Editor = {
   keep: () => void;
@@ -44,6 +46,7 @@ export function editableListPrompt<Item>(
   list: EditableList<Item>,
   palette: Palette,
   rows: () => number,
+  around: () => number = nothingAround,
 ): Prompt<"closed"> {
   let mode: Mode = { kind: "list" };
   const cursor = createCursor(list.items, list.idOf);
@@ -101,11 +104,11 @@ export function editableListPrompt<Item>(
     return list.line(item, { isSelected, hint, columns });
   }
 
-  function itemLines(columns: number) {
+  function itemLines(columns: number, taken: number) {
     const { items, index } = cursor.selected();
     if (items.length === 0) return [emptyRow(list.empty, columns, palette)];
     const line = (item: Item, isSelected: boolean) => itemLine(item, isSelected, columns);
-    return itemRows({ items, index, columns, rows: rows(), palette, line, whole: list.whole });
+    return itemRows({ items, index, columns, rows: rows(), palette, line, whole: list.whole, taken });
   }
 
   return {
@@ -119,13 +122,17 @@ export function editableListPrompt<Item>(
       const typed =
         mode.kind === "list" ? [] : renderInput({ label: mode.label, input: mode.input, isSecret: false }, palette);
       const warning = marks.marked() === CLEAR_TARGET ? list.clearing?.warning : undefined;
+      const apart = gap(rows());
+      const help = keyLines(mode.kind === "list" ? list.help : INPUT_HELP, columns, keyRoom(rows()));
       return [
         `${palette.text(list.title)}${palette.dim(` · ${list.tally()}`)}`,
-        ...itemLines(columns),
+        ...apart,
+        ...itemLines(columns, apart.length * 2 + around() + typed.length + help.length - 1),
         ...typed,
         ...(problem ? [palette.text(cut(clean(problem).split("\n")[0]!, columns))] : []),
         ...(warning ? [palette.dim(cut(warning, columns))] : []),
-        keyed(cut(mode.kind === "list" ? list.help : INPUT_HELP, columns), palette),
+        ...apart,
+        ...help.map((line) => keyed(line, palette)),
       ];
     },
     press(key) {

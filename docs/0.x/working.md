@@ -107,6 +107,7 @@ A run that changed files ends with a short list, just above the line of figures:
   src/cart.ts +22 -8
   test/cart.test.ts new +40
   README.md +2 -4
+
 48s · 17 MB · 3% CPU · haiku-5-5 · 13K/1M · CH 66%
 ```
 
@@ -133,6 +134,8 @@ While the agent works, the line shows `Thinking`, `Working` while tools run, or 
 ```
 
 In a narrow terminal the arrows are left out first, then the size.
+
+Long lines wrap between words, under the text they belong to, and a list breaks its key row between keys. A window of fewer than 16 rows leaves out the extra blank lines of questions, lists and chats.
 
 A successful run ends with one line of figures:
 

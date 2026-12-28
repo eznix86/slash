@@ -1,3 +1,4 @@
+import { forStream } from "~/console/rendering/rows.ts";
 import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { getPromptCacheTtlMs, type Message } from "@earendil-works/pi-ai";
@@ -24,7 +25,7 @@ export async function usageCommand(app: App, { place: kind }: { place: PlaceKind
   if (id === undefined) return app.terminal.note(noSessions(place));
   const isStyled = app.terminal.streamsAnswers;
   const page = await pageOf(app, join(place.sessions, id), isStyled ? process.env : { NO_COLOR: "1" });
-  if (page !== undefined) process.stdout.write(`${page}\n`);
+  if (page !== undefined) process.stdout.write(forStream(`${page}\n`, process.stdout));
 }
 
 export async function showUsage(app: App, { present }: Stay) {

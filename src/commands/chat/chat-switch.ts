@@ -20,6 +20,7 @@ import { sayFailure } from "~/commands/say-failure.ts";
 import type { RunOptions } from "~/commands/command-line/action.ts";
 import { type SlashCommand, slashCommandTable } from "~/commands/command-line/words.ts";
 import type { App } from "~/app.ts";
+import { fittedTable } from "~/console/rendering/table.ts";
 import { chooseDefaultModel } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
 import { modelKey } from "~/config/settings.ts";
@@ -32,7 +33,9 @@ export type Chat = { app: App; stay: Stay; work: Work };
 type SessionVisit = Extract<Visit, { kind: "session" }>;
 
 const SLASH_COMMANDS = {
-  help: async ({ app }) => app.terminal.print(slashCommandTable()),
+  help: async ({ app }) => {
+    app.terminal.print(fittedTable(slashCommandTable().join("\n"), app.terminal.columns()).split("\n"));
+  },
   todos: ({ app, stay }) => showTodos(app, stay.present.place),
   machines: async ({ app, stay }) => ((await showMachines(app)) ? reopenedForMachines(app, stay) : undefined),
   undo: ({ app, stay }) => showUndo(app, stay.present.place),

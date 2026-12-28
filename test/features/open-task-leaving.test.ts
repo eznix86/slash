@@ -62,7 +62,7 @@ test("steering and queued messages work, then the task waits for you until Esc",
   await run.shows("› now · queued");
   await release(project);
   await run.shows("Ask anything");
-  expect(run.display()).toContain("› after\n› now\n");
+  expect(run.display()).toContain("› after\n\n\n› now\n");
   expect(await listed(project)).toBe("waiting for you");
   run.type("more\r");
   await run.shows("small has seen 4: more");

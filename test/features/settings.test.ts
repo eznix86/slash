@@ -123,6 +123,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
   expect(run.display()).toBe(
     [
       "Settings",
+      "",
       "› Chat by default        off",
       "    / <prompt> stays open as a chat. --once runs once",
       "  Default model          alpha/small",
@@ -138,6 +139,7 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "  Compact at             default",
       "  Compact when idle      150K",
       "  Updates                automatic",
+      "",
       "↑↓ select · enter or space change · esc close",
     ].join("\n"),
   );

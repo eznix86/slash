@@ -18,8 +18,7 @@ export type RunViewOptions = {
 
 export function createRunView(options: RunViewOptions) {
   const { palette, details, size, repaint, kept, height = () => size().rows } = options;
-  const columns = () => size().columns;
-  const paged = createPagedScreen({ columns, repaint, kept });
+  const paged = createPagedScreen({ size, repaint, kept });
   const { screen } = paged;
   const activity = createActivity({ repaint, palette });
   const tools = createToolGroup(palette, { details, height });

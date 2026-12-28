@@ -34,8 +34,9 @@ test("a chat opened in a folder with a session prints the whole conversation fir
   const run = chat();
   await run.shows(ASKS);
   expect(run.display()).toMatch(
-    /^\/ in \S+ · alpha\/small\n\n› first question\n\nsmall has seen 1: first question\n\n› second question\n\nsmall has seen 2: second question\n\n/,
+    /^\/ in \S+ · alpha\/small\n\n› first question\n\nsmall has seen 1: first question\n\n\n› second question\n\nsmall has seen 2: second question\n\n/,
   );
+  expect(run.display()).toContain("small has seen 2: second question\n\n\n› Ask anything");
   expect(run.display()).not.toContain("Earlier");
   await leave(run);
 });
@@ -51,7 +52,7 @@ test("a session chosen in the list is printed whole", async () => {
   run.type("\x1b[B\r");
   await run.shows(ASKS, 2);
   expect(run.display()).toContain(
-    "› older question\n\nsmall has seen 1: older question\n\n› and one more\n\nsmall has seen 2: and one more\n\n",
+    "› older question\n\nsmall has seen 1: older question\n\n\n› and one more\n\nsmall has seen 2: and one more\n\n",
   );
   await leave(run);
 });
@@ -291,7 +292,7 @@ test("a long conversation is cut at a message of yours, says how much is before,
   run.type("/history\r");
   await run.shows(ASKS, 2);
   const whole = run.display();
-  expect(whole).toContain("› earlier\n\nsmall has seen 1: earlier\n\n› question 0\n\nreply 0");
+  expect(whole).toContain("› earlier\n\nsmall has seen 1: earlier\n\n\n› question 0\n\nreply 0");
   expect(occurrences(whole, "› question 699\n")).toBe(2);
   await leave(run);
 });
@@ -355,7 +356,7 @@ test("a task that still works shows the conversation before it, and goes on live
   await Bun.write(join(project.folder, "go"), "");
   await opened.shows(ASKS);
   const screen = opened.display();
-  expect(screen).toMatch(/› before\n\nsmall has seen 1: before\n\n› hello\n\n● Ran while/);
+  expect(screen).toMatch(/› before\n\nsmall has seen 1: before\n\n\n› hello\n\n● Ran while/);
   expect(occurrences(screen, "› before")).toBe(1);
   expect(occurrences(screen, "› hello")).toBe(1);
   expect(occurrences(screen, "● Ran while")).toBe(1);

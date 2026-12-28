@@ -11,7 +11,7 @@ export function promptPage<T>(prompt: Prompt<T>, answered: (answer: T) => Move |
   }
 
   return {
-    lines: ({ columns }) => prompt.lines(columns),
+    lines: ({ columns }, news) => prompt.lines(columns, news),
     takesEscape: prompt.takesEscape,
     press: (key) => take(prompt.press(key)),
     open(given) {

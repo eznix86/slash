@@ -69,9 +69,9 @@ const plain = createPalette({ NO_COLOR: "1" });
 test("a list shows ten rows around the chosen one, and says how many more there are", () => {
   const list = createList(options, "alpha/model-15");
   const lines = renderList("Choose", options, list, 60, plain);
-  expect(lines.slice(0, 3)).toEqual(["Choose", "Filter: ", "  Model 10  alpha/model-10"]);
+  expect(lines.slice(0, 4)).toEqual(["Choose", "", "Filter: ", "  Model 10  alpha/model-10"]);
   expect(lines).toContain("› Model 15  alpha/model-15  current");
-  expect(lines.slice(-2)).toEqual(["  … 12 more", "↑↓ select · enter confirm · esc cancel"]);
+  expect(lines.slice(-3)).toEqual(["  … 12 more", "", "↑↓ select · enter confirm · esc cancel"]);
 });
 
 test("typing filters, and up and down wrap around what is left", () => {
@@ -106,17 +106,17 @@ test("Alt+b and Alt+f move by word and Alt+Backspace deletes one", () => {
 });
 
 test("a list fits in the window, with its title, filter, chosen row and help", () => {
-  for (const [rows, shown] of [
-    [5, 1],
-    [8, 4],
-    [14, 10],
-    [40, 10],
-    [1, 1],
+  for (const [rows, shown, blanks] of [
+    [5, 1, 0],
+    [8, 4, 0],
+    [14, 10, 0],
+    [40, 10, 2],
+    [1, 1, 0],
   ] as const) {
     const lines = renderList("Choose", options, createList(options, "alpha/model-15"), 60, plain, rows);
-    expect(lines).toHaveLength(shown + 4);
+    expect(lines).toHaveLength(shown + 4 + blanks);
     expect(lines).toContain("› Model 15  alpha/model-15  current");
-    expect([lines[0], lines[1], lines.at(-1)]).toEqual([
+    expect([lines[0], lines[blanks ? 2 : 1], lines.at(-1)]).toEqual([
       "Choose",
       "Filter: ",
       "↑↓ select · enter confirm · esc cancel",

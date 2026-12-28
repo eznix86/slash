@@ -3,7 +3,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { closeOpenSyntax, openFence } from "~/console/rendering/close-syntax.ts";
 import { renderMarkdown } from "~/console/rendering/markdown.ts";
 import { createPacer } from "~/console/rendering/pacer.ts";
-import { type Row, toRows } from "~/console/rendering/rows.ts";
+import { answerRows, type Row } from "~/console/rendering/rows.ts";
 import type { Block } from "~/console/rendering/screen.ts";
 
 export const FRAME_MS = 16;
@@ -33,7 +33,7 @@ export function createMessage({ palette, details = { shown: false }, now, write 
     if (shown <= frozen) return [];
     const visible = text.slice(above, shown);
     const source = isComplete ? visible : closeOpenSyntax(visible);
-    return toRows(renderMarkdown(source, { columns, palette }), columns);
+    return answerRows(renderMarkdown(source, { columns, palette }), columns);
   }
 
   const hasText = () => text.length > 0 || thoughtRows(80).length > 0;

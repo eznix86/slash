@@ -116,7 +116,7 @@ async function open(args: string[]) {
 test("an empty list says how notes come to be", async () => {
   const run = await open(["memory"]);
   expect(run.display()).toContain(
-    "Memory · empty\n  Nothing remembered yet. Tell the agent to remember something, or correct it.",
+    "Memory · empty\n\n  Nothing remembered yet. Tell the agent to remember something, or correct it.",
   );
   await run.close();
 });
@@ -124,7 +124,7 @@ test("an empty list says how notes come to be", async () => {
 test("enter edits a note and x twice removes one, and other lines stay", async () => {
   await write(folderNotes(), "# Head\n- one\n- two\n");
   const run = await open(["memory"]);
-  expect(run.display()).toContain("Memory · 2 notes\n› one\n  two");
+  expect(run.display()).toContain("Memory · 2 notes\n\n› one\n  two");
   await run.press("\r", "Edit note");
   await run.press(" more", "one more");
   await run.press("\r", HELP);
@@ -141,7 +141,7 @@ test("enter edits a note and x twice removes one, and other lines stay", async (
 test("/memory in a chat opens the list, and / g memory shows the global notes", async () => {
   await write(globalNotes(), "- everywhere\n");
   const global = await open(["g", "memory"]);
-  expect(global.display()).toContain("Global memory · 1 note\n› everywhere");
+  expect(global.display()).toContain("Global memory · 1 note\n\n› everywhere");
   await global.close();
 
   const chat = startInTerminal(project, ["-i"]);

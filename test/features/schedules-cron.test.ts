@@ -73,7 +73,7 @@ test("the list opens the conversation of a schedule, and x twice removes it", as
   await first.child.exited;
   const list = startInTerminal(project, ["cron"], { ...alone, ...withClock(project) });
   await list.shows("esc close");
-  expect(list.display()).toMatch(/Schedules\n› \w{6} {2}check the build {2}every day at 09:00 · paused · \S+/);
+  expect(list.display()).toMatch(/Schedules\n\n› \w{6} {2}check the build {2}every day at 09:00 · paused · \S+/);
   expect(list.display()).toContain("↑↓ select · enter open · x remove · esc close");
   await press(list, "\r");
   await shown(list, /› go[\s\S]*Started\.[\s\S]*1 schedule active · next/);

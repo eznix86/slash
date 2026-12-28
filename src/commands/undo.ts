@@ -1,3 +1,4 @@
+import { forStream } from "~/console/rendering/rows.ts";
 import type { App } from "~/app.ts";
 import { age } from "~/commands/sessions/session-list.ts";
 import { UNDO_OLDER, UNDO_YES } from "~/commands/command-line/words.ts";
@@ -52,6 +53,8 @@ function undoWords(kind: PlaceKind, direction: Direction) {
 const olderCommand = (kind: PlaceKind, past: number) =>
   `${undoWords(kind, "undo")} ${UNDO_YES}${` ${UNDO_OLDER}`.repeat(past + 1)}`;
 
+const say = (text: string) => process.stdout.write(forStream(`${text}\n`, process.stdout));
+
 export async function undoCommand(app: App, { place: kind, direction, isConfirmed, past }: Request) {
   const place = await describePlace(kind, process.cwd(), app.home);
   if (app.terminal.isInteractive && !isConfirmed) return showUndo(app, place, direction, past);
@@ -60,16 +63,14 @@ export async function undoCommand(app: App, { place: kind, direction, isConfirme
   const listing = await listUndo(store, place.cwd, { isGlobal: kind === "global", past });
   const offer = listing.offers[direction];
   if (listing.busy || !offer) {
-    process.stdout.write(
-      `${listing.busy ? working(listing.busy, kind, direction) : nothing(direction, listing, past)}\n`,
-    );
+    say(listing.busy ? working(listing.busy, kind, direction) : nothing(direction, listing, past));
     return;
   }
   if (isConfirmed) {
     const outcome = await applyUndo(store, offer, { includesChanged: false });
     const isStuck = outcome.kind === "done" && outcome.restored.length === 0 && offer.hasOlder;
     const older = isStuck ? [`${olderCommand(kind, past)} goes to the run before`] : [];
-    process.stdout.write(`${[...report(kind, direction, outcome, offer), ...older].join("\n")}\n`);
+    say([...report(kind, direction, outcome, offer), ...older].join("\n"));
     return;
   }
   const { title, rows, notes } = pageOf(offer, listing, place);
@@ -86,7 +87,7 @@ export async function undoCommand(app: App, { place: kind, direction, isConfirme
       : offer.hasOlder
         ? `Nothing to put back here: ${olderCommand(kind, past)} goes to the run before`
         : "Nothing to put back here";
-  process.stdout.write(`${[title, ...lines.map((line) => line.trimEnd()), ...notes, footer].join("\n")}\n`);
+  say([title, ...lines.map((line) => line.trimEnd()), ...notes, footer].join("\n"));
 }
 
 export async function showUndo(app: App, place: Place, start: Direction = "undo", past = 0): Promise<void> {

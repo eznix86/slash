@@ -1,13 +1,13 @@
 import { Interrupted } from "~/support/interrupt.ts";
 import { HIDE_CURSOR, SHOW_CURSOR } from "~/console/rendering/escapes.ts";
-import { toRows } from "~/console/rendering/rows.ts";
+import { blockRows } from "~/console/rendering/rows.ts";
 import type { Block, Screen } from "~/console/rendering/screen.ts";
 import type { Keyboard } from "~/console/prompts/keyboard.ts";
 import type { Key } from "~/console/prompts/keys.ts";
 import { restoreOnExit } from "~/support/restore-on-exit.ts";
 
 export type Prompt<T> = {
-  lines: (columns: number) => string[];
+  lines: (columns: number, news?: string) => string[];
   press: (key: Key) => { answer: T } | undefined;
   leaves?: (answer: T) => string[];
   takesEscape?: boolean;
@@ -31,7 +31,7 @@ export async function runPrompt<T>(
   let shown = lines;
   const block: Block = {
     kind: "prompt",
-    rows: (columns) => shown(columns).flatMap((line) => toRows(line, columns)),
+    rows: (columns) => blockRows(shown(columns), columns),
     canMoveDown: () => true,
     freeze() {},
   };

@@ -32,7 +32,7 @@ test("in the chat the open session cannot be deleted, and another one can", asyn
   run.type("/sessions\r");
   await run.shows("esc cancel");
   await press(run, "x");
-  expect(run.display()).toContain("› two  open now  current");
+  expect(run.display()).toContain("› two  open now\n");
   await press(run, "x", "x");
   expect(await left()).toHaveLength(2);
   await press(run, DOWN, "x", "x");

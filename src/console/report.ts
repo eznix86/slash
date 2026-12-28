@@ -11,6 +11,7 @@ export type Report = {
   aside: (text: string) => void;
   print: (text: string) => void;
   note: (text: string) => void;
+  verbatim: (text: string) => void;
   warn: (text: string) => void;
   fail: (text: string) => void;
   tool: (call: ToolCall) => void;

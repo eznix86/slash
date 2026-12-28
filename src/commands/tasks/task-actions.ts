@@ -57,7 +57,8 @@ async function printJob(app: App, listed: Listed, id: number, job: number) {
   if (!task) return;
   const title = jobsIn(task.state).find((one) => one.id === job)?.title ?? `job ${job}`;
   const output = (await askHost(socketOf(listed, task), { kind: "output", job })).text;
-  app.terminal.print([`● ${title}`, ...output.split("\n")]);
+  app.terminal.print([`● ${title}`]);
+  app.terminal.verbatim(output);
 }
 
 function printSchedule(app: App, listed: Listed, id: number, schedule: string) {

@@ -26,7 +26,7 @@ function spent(host: Measurements | undefined, { since, timedBy }: Meter) {
 }
 
 export function createAnnouncements({ report, rest, showAllText, cardStyle }: AnnouncementsOptions) {
-  function status(kind: "print" | "note" | "warn" | "fail", text: string) {
+  function status(kind: "print" | "note" | "verbatim" | "warn" | "fail", text: string) {
     showAllText();
     report[kind](text);
   }
@@ -46,6 +46,9 @@ export function createAnnouncements({ report, rest, showAllText, cardStyle }: An
     },
     note(text: string) {
       status("note", clean(text));
+    },
+    verbatim(text: string) {
+      status("verbatim", clean(text));
     },
     warn(text: string) {
       status("warn", oneLine(clean(text)));

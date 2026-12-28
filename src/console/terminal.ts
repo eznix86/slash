@@ -73,6 +73,7 @@ export function createTerminal() {
       overlay.paint();
     },
     isTyping: () => steering.draft() !== "" || keyboard.hasTypedAhead(),
+    windowRows: () => size().rows,
   });
   const live = createLiveStatus({
     palette,
@@ -189,6 +190,7 @@ export function createTerminal() {
     drawnOn,
     write: toStderr,
     rows: () => size().rows,
+    around: () => screen.rowsAbove() + (bar(size().columns) === undefined ? 0 : 2),
     before: rest,
     down: openWork,
   });
@@ -250,8 +252,8 @@ export function createTerminal() {
 
   function toggleDetails() {
     if (questionPanel.expand()) {
-      const tall = questionPanel.tooTallFor(size());
-      if (tall) printed.aside(tall);
+      const tall = questionPanel.tooTall();
+      if (tall) printed.verbatim(tall);
       return;
     }
     if (overlay.isOpen()) return overlay.close();
@@ -333,11 +335,13 @@ export function createTerminal() {
     belongsTo: journal.belongsTo,
     recorded: () => recordingSurface(journal),
     dim: palette.dim,
+    columns: () => (decorated ? size().columns : Infinity),
     wholePage: () => createRunView({ palette, details: { shown: false }, size, repaint() {}, kept: Infinity }),
     showLogo: () => screen.print("past", drawLogo(process.env).trimEnd()),
     printPast(text: string) {
       rest();
       screen.print("past", text);
+      screen.hasSentMessage();
     },
     isViewing: () => isViewing,
     showWork(source: WorkSource): Disposable {

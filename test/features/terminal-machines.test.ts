@@ -106,7 +106,8 @@ test("while ssh to a production machine is in front, each typed line is asked, a
   await settings(false, { host: "alpha", name: "web1", production: true });
   const written = join(project.root, "written");
   const run = asked([opened(sshTo(`tee ${written}`)), typed("first\n"), typed("second\n")]);
-  const offered = (question: string) => until(() => run.display().includes(`${question}\ny once · n no`) || undefined);
+  const offered = (question: string) =>
+    until(() => run.display().includes(`${question}\n\ny once · n no`) || undefined);
   await run.shows("y once");
   expect(run.display()).toContain("Run this? reaches web1, a production machine");
   run.type("y");

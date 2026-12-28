@@ -28,6 +28,7 @@ import { usageCommand } from "~/commands/sessions/usage.ts";
 import { openHome } from "~/config/home.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { drawLogo } from "~/console/logo.ts";
+import { fittedTable } from "~/console/rendering/table.ts";
 import { createTerminal } from "~/console/terminal.ts";
 import type { Notifier } from "~/support/alert.ts";
 import { CLOSED_PIPE_EXIT, endQuietlyOnClosedPipe, isPipeClosed } from "~/support/closed-pipe.ts";
@@ -49,6 +50,8 @@ export type CliOptions = {
   release?: string;
 };
 
+const helpFor = ({ isTTY, columns }: NodeJS.WriteStream) => (isTTY ? fittedTable(HELP, columns || 80) : HELP);
+
 export async function runCli(options: CliOptions): Promise<number> {
   const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
   const { judgeTable, offeredJudges, mainTable } = options;
@@ -66,7 +69,7 @@ export async function runCli(options: CliOptions): Promise<number> {
     const action = await readAction(argv, { readPiped, stdinIsTerminal: process.stdin.isTTY === true });
     if (action.kind === "misused") {
       if (action.reason) terminal.fail(action.reason);
-      else process.stderr.write(HELP);
+      else process.stderr.write(helpFor(process.stderr));
       return 1;
     }
     if (action.kind === "version") {
@@ -79,7 +82,8 @@ export async function runCli(options: CliOptions): Promise<number> {
     const app = () => openApp({ home, providers, defaultModel, ...judging, terminal, clock, notifier, release });
     if (action.kind === "help") {
       if (argv.length === 0 && (await startedFirst(app()))) return 0;
-      process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n${HELP}` : HELP);
+      const banner = process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n` : "";
+      process.stdout.write(`${banner}${helpFor(process.stdout)}`);
       return 0;
     }
 

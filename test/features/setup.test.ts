@@ -349,7 +349,7 @@ test("on 30 columns every step and every closing line is readable", async () => 
   expect(await run.child.exited).toBe(0);
   const shown = run.display();
   expect(shown.split("\n").every((line) => Bun.stringWidth(line) <= 30)).toBe(true);
-  expect(shown.replaceAll("\n", "")).toContain("chat, notifications, cost limit and more");
+  expect(shown.replaceAll("\n", " ")).toContain("chat, notifications, cost limit and more");
 });
 
 test("on 30 columns the recommended judge is still the first row", async () => {

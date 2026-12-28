@@ -4,6 +4,8 @@ import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { counted } from "~/support/counted.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 
 export type UndoRow = { what: string; path: string; detail: string } & (
   { kind: "ready" | "leftAlone" } | { kind: "doubted"; effect: string }
@@ -21,7 +23,12 @@ const isReady = (row: UndoRow) => row.kind === "ready";
 const MOST_ROWS = 15;
 const ROWS_AROUND_FILES = 8;
 
-export function undoPrompt(pages: UndoPages, palette: Palette, rows: () => number): Prompt<UndoAnswer> {
+export function undoPrompt(
+  pages: UndoPages,
+  palette: Palette,
+  rows: () => number,
+  around: () => number = nothingAround,
+): Prompt<UndoAnswer> {
   let shown = pages.start;
   let includesChanged = false;
   let first = 0;
@@ -30,7 +37,7 @@ export function undoPrompt(pages: UndoPages, palette: Palette, rows: () => numbe
   const readyCount = () =>
     page()?.rows.filter((row) => row.kind === "ready" || (includesChanged && row.kind === "doubted")).length ?? 0;
   const offersOlder = () => page()?.hasOlder === true && !page()!.passes && !page()!.rows.some(isReady);
-  const most = () => Math.max(1, Math.min(MOST_ROWS, rows() - ROWS_AROUND_FILES));
+  const most = () => Math.max(1, Math.min(MOST_ROWS, rows() - ROWS_AROUND_FILES - gap(rows()).length * 2 - around()));
 
   function detailOf(row: UndoRow) {
     switch (row.kind) {
@@ -95,14 +102,17 @@ export function undoPrompt(pages: UndoPages, palette: Palette, rows: () => numbe
     press,
     lines(columns) {
       const current = page();
+      const apart = gap(rows());
       const body = current
         ? [
             palette.text(cut(current.title, columns)),
+            ...apart,
             ...fileLines(current.rows, columns),
             ...current.notes.map((note) => palette.dim(cut(note, columns))),
           ]
         : [palette.text(cut(pages.empty, columns))];
-      return [...body, keyed(cut(footer(), columns), palette)];
+      const help = keyLines(footer(), columns, keyRoom(rows()));
+      return [...body, ...apart, ...help.map((line) => keyed(line, palette))];
     },
   };
 }

@@ -24,6 +24,7 @@ export type QuestionsOptions = {
   drawnOn: NodeJS.WriteStream;
   write: (escape: string) => void;
   rows: () => number;
+  around: () => number;
   before: () => void;
   down: () => boolean;
   sent: (text: string) => void;
@@ -36,6 +37,7 @@ export function createQuestions({
   drawnOn,
   write,
   rows,
+  around,
   before,
   down,
   sent,
@@ -53,34 +55,39 @@ export function createQuestions({
 
   return {
     async askMessage(signal?: AbortSignal, question?: MessageQuestion) {
-      const text = await ask(messagePrompt(palette, rows, { ...question, down }), signal);
-      if (text) sent(clean(text));
+      before();
+      const follows = screen.isAfterMessage();
+      const text = await ask(messagePrompt(palette, rows, { ...question, down, follows, around }), signal);
+      if (text) {
+        screen.hasSentMessage();
+        sent(clean(text));
+      }
       return text;
     },
     editTodos(source: TodoSource, watch: (repaint: () => void) => void) {
-      return watched(todoPrompt(source, palette, rows), watch);
+      return watched(todoPrompt(source, palette, rows, around), watch);
     },
     editMemory(source: MemorySource, watch: (repaint: () => void) => void) {
-      return watched(memoryPrompt(source, palette, rows), watch);
+      return watched(memoryPrompt(source, palette, rows, around), watch);
     },
     editSettings<Name extends string>(source: SettingsSource<Name>, at: Name, watch: (repaint: () => void) => void) {
-      return watched(settingsPrompt(source, at, palette), watch);
+      return watched(settingsPrompt(source, at, palette, rows, around), watch);
     },
     listTasks(source: TaskSource, watch: (repaint: () => void) => void) {
-      return watched(taskListPrompt(source, palette, rows), watch);
+      return watched(taskListPrompt(source, palette, rows, around), watch);
     },
-    confirmUndo: (pages: UndoPages) => ask(undoPrompt(pages, palette, rows)),
+    confirmUndo: (pages: UndoPages) => ask(undoPrompt(pages, palette, rows, around)),
     choose<T extends string>(title: string, options: Option<T>[], initialValue?: string, signal?: AbortSignal) {
-      return ask(listPrompt({ title, options, initialValue, rows }, palette), signal);
+      return ask(listPrompt({ title, options, initialValue, rows, around }, palette), signal);
     },
     chooseOrFirst<T extends string>(title: string, options: Option<T>[], { note, keeps }: Kept<T> = {}) {
       const words = keeps === undefined ? "esc takes the first" : "esc keeps it";
       const escape = { answer: keeps ?? options[0]!.value, words };
-      return ask(listPrompt({ title, options, initialValue: keeps, rows, note, escape }, palette));
+      return ask(listPrompt({ title, options, initialValue: keeps, rows, around, note, escape }, palette));
     },
     async chooseOrBack<T extends string>(title: string, options: Option<T>[], initialValue?: string) {
       const escape = { answer: BACK, words: "esc goes back" };
-      const answer = await ask(listPrompt<string>({ title, options, initialValue, rows, escape }, palette));
+      const answer = await ask(listPrompt<string>({ title, options, initialValue, rows, around, escape }, palette));
       return answer === BACK ? undefined : (answer as T);
     },
     chooseOrDelete<T extends string>(
@@ -89,7 +96,7 @@ export function createQuestions({
       initialValue: string | undefined,
       remove: Remove<T>,
     ) {
-      return ask(deletableListPrompt({ title, options, initialValue, rows, remove }, palette));
+      return ask(deletableListPrompt({ title, options, initialValue, rows, around, remove }, palette));
     },
     ask(label: string, { signal, ...question }: Omit<TextQuestion, "label"> & { signal?: AbortSignal }) {
       return ask(inputPrompt({ label, ...question }, palette), signal);

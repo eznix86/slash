@@ -9,6 +9,7 @@ slash works on its own, and checks with you before a step that is hard to take b
 ```text
 ● Run this? pushes to a remote
   git push origin main
+
 y once · a always in this session: git push origin main · g everywhere · n no
 ```
 
@@ -71,6 +72,7 @@ At the first start, slash asks who checks commands. With a chat model of OpenRou
 
 ```text
 Who checks commands before they run?
+
 › jev 1.16               recommended · made for this
   Claude Haiku 5.5       tested · through OpenRouter
   GPT-6 Luna             through OpenRouter
@@ -111,6 +113,7 @@ In the sandbox, a command writes in the project, the temporary folders and the u
 ```text
 ● Allow this? the sandbox holds a connection to a new site
   registry.npmjs.org
+
 y once · a this session · g everywhere · n no
 ```
 

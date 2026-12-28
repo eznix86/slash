@@ -6,6 +6,7 @@ import { createPressAgain } from "~/console/prompts/press-again.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { cleanOption, type ListQuestion } from "~/console/prompts/questions.ts";
 import { clean } from "~/console/rendering/clean.ts";
+import { nothingAround } from "~/console/rendering/spacing.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 
 type Removal<T extends string> = { options: Option<T>[]; note: string };
@@ -16,8 +17,13 @@ export type DeletableAnswer<T extends string> = { kind: "chosen"; value: T } | {
 
 const CONFIRM = "press x again to delete";
 
+function asking<T extends string>(option: Option<T>): Option<T> {
+  const hint = option.cannotDelete ?? CONFIRM;
+  return { ...option, hint, tag: undefined, keepsHint: true, column: 0, asks: true };
+}
+
 export function deletableListPrompt<T extends string>(
-  { title, options, initialValue, rows, remove }: ListQuestion<T> & { remove: Remove<T> },
+  { title, options, initialValue, rows, around = nothingAround, remove }: ListQuestion<T> & { remove: Remove<T> },
   palette: Palette,
 ): Prompt<DeletableAnswer<T>> {
   const heading = clean(title);
@@ -29,10 +35,7 @@ export function deletableListPrompt<T extends string>(
   let take: (result: { answer: DeletableAnswer<T> } | undefined) => void = () => {};
 
   const selected = () => matching(shown, list)[list.selected];
-  const marked = () =>
-    shown.map((option) =>
-      option.value === marks.marked() ? { ...option, hint: option.cannotDelete ?? CONFIRM } : option,
-    );
+  const marked = () => shown.map((option) => (option.value === marks.marked() ? asking(option) : option));
 
   function confirm(value: T) {
     const removal = remove(value);
@@ -64,7 +67,10 @@ export function deletableListPrompt<T extends string>(
   }
 
   return {
-    lines: (columns) => renderList(heading, marked(), list, columns, palette, rows(), { note, keys: "x delete" }),
+    lines: (columns) => {
+      const footer = { note, keys: "x delete", around: around() };
+      return renderList(heading, marked(), list, columns, palette, rows(), footer);
+    },
     opens(taken) {
       take = taken;
       return marks;

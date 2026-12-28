@@ -29,6 +29,7 @@ export function plainReport(write: (text: string) => void): Report {
     aside: line,
     print: line,
     note: line,
+    verbatim: line,
     warn: (text) => line(`warning: ${text}`),
     fail: (text) => line(`${COMMAND_NAME}: ${text}`),
     tool(call) {

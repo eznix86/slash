@@ -37,7 +37,7 @@ test("a full run on a terminal draws no Clack frame, and reads as one block per 
     );
     expect(screen.text()).not.toContain("\n\n\n");
     expect(screen.text()).toMatch(
-      /\n\n● note\.txt new \+1 · \/ undo takes it back\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K · CH \d+%$/,
+      /\n\n● note\.txt new \+1 · \/ undo takes it back\n\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K · CH \d+%$/,
     );
   } finally {
     await project.remove();

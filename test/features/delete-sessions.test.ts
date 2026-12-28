@@ -23,7 +23,7 @@ test.each([
   await press(run, second);
   await run.shows("Deleted: two");
   expect(run.display()).toContain("› one  just now · 2 messages");
-  expect(run.display()).toContain("Deleted: two\n" + FOOTER);
+  expect(run.display()).toContain("Deleted: two\n\n" + FOOTER);
   expect(run.display()).not.toContain(AGAIN);
   expect(await left()).toEqual([one!, three!]);
   expect(await readdir(directory())).not.toContainEqual(expect.stringContaining(".deleted"));

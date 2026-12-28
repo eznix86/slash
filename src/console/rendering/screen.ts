@@ -1,9 +1,10 @@
 import { synchronized } from "~/console/rendering/escapes.ts";
 import { redraw } from "~/console/rendering/redraw.ts";
 import { eraseAfterResize } from "~/console/rendering/reflow.ts";
-import { joinRows, type Row, toRows } from "~/console/rendering/rows.ts";
+import { BLANK, exactRows, joinRows, partRows, type Row, toRows } from "~/console/rendering/rows.ts";
+import { gap } from "~/console/rendering/spacing.ts";
 
-export type BlockKind = "intro" | "text" | "tools" | "note" | "measurements" | "prompt" | "past";
+export type BlockKind = "intro" | "text" | "tools" | "note" | "code" | "changes" | "measurements" | "prompt" | "past";
 
 export type Block = {
   kind: BlockKind;
@@ -17,12 +18,27 @@ export type Block = {
 export type ScreenOptions = {
   write: (frame: string) => void;
   size: () => { columns: number; rows: number };
-  status?: (columns: number, { isQuiet }: { isQuiet: boolean }) => string | undefined;
+  status?: (columns: number, { isQuiet }: { isQuiet: boolean }) => string | Row[] | undefined;
   keepsStatus?: () => boolean;
   isLive?: () => boolean;
 };
 
-const BLANK: Row = { text: "", continued: false };
+export function printedRows(kind: BlockKind, text: string, columns: number) {
+  if (kind === "code" || kind === "past") return exactRows(text, columns);
+  return kind === "measurements" ? partRows(text, columns) : toRows(text, columns);
+}
+
+const spacedAs = (kind: BlockKind) => (kind === "code" ? "note" : kind);
+
+export function linesBetween(above: BlockKind | undefined, kind: BlockKind, { rows, isAfterMessage }: Spacing) {
+  if (above === undefined) return 0;
+  const [extra] = gap(rows);
+  if (kind === "prompt" && isAfterMessage && extra !== undefined) return 2;
+  if (above === "changes" && kind === "measurements") return gap(rows).length;
+  return spacedAs(above) === spacedAs(kind) ? 0 : 1;
+}
+
+type Spacing = { rows: number; isAfterMessage: boolean };
 
 export function createScreen(options: ScreenOptions) {
   const { write, size, status = () => undefined, keepsStatus = () => false, isLive = () => true } = options;
@@ -32,13 +48,18 @@ export function createScreen(options: ScreenOptions) {
   let drawnColumns = 0;
   let above: BlockKind | undefined;
   let held: Timer | undefined;
+  let hasMessage = false;
 
   function compose(columns: number, withStatus: boolean) {
     const body = block?.rows(columns) ?? [];
     const rows = body.length > 0 && above ? [BLANK, ...body] : body;
     const line = withStatus ? status(columns, { isQuiet: held !== undefined }) : undefined;
     if (line === undefined) return rows;
-    return [...rows, ...(above || rows.length > 0 ? [BLANK] : []), ...toRows(line, columns)];
+    return [
+      ...rows,
+      ...(above || rows.length > 0 ? [BLANK] : []),
+      ...(typeof line === "string" ? toRows(line, columns) : line),
+    ];
   }
 
   const writeFrame = (output: string) => {
@@ -136,6 +157,11 @@ export function createScreen(options: ScreenOptions) {
     clear,
     suspend: () => writeFrame(erase()),
     shows: (candidate: Block) => block === candidate,
+    isAfterMessage: () => hasMessage,
+    rowsAbove: () => (above ? 1 : 0),
+    hasSentMessage() {
+      hasMessage = true;
+    },
     overflows: (candidate: Block) => block === candidate && (scrolledOff.length > 0 || drawn.length > size().rows),
     open(next: Block) {
       if (block === next) return;
@@ -152,9 +178,11 @@ export function createScreen(options: ScreenOptions) {
       if (isKept && drawn.length > 0) output = settle();
       else if (drawn.length > 0) output = erase();
       else if (staysAbove) block!.freeze();
-      const gap = above && above !== kind ? "\n" : "";
+      const { columns, rows } = size();
+      const blank = "\n".repeat(linesBetween(above, kind, { rows, isAfterMessage: hasMessage }));
       above = kind;
-      const printed = `${output}${gap}${text}\n`;
+      if (kind === "prompt") hasMessage = true;
+      const printed = `${output}${blank}${joinRows(printedRows(kind, text, columns)) || text}\n`;
       if (block?.write || !isLive()) {
         write(synchronized(printed));
         paint();

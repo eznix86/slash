@@ -15,7 +15,7 @@ const { list, saved, add, open, until } = todosOf(() => project);
 
 test("an empty list offers to add the first item, and keeps it", async () => {
   const run = await open(["t"]);
-  expect(run.display()).toContain("Todos · empty\n  No todos yet. Press a to add the first one.");
+  expect(run.display()).toContain("Todos · empty\n\n  No todos yet. Press a to add the first one.");
   await run.press("a", "New todo");
   run.type("write the test\r");
   await until(["open write the test"]);

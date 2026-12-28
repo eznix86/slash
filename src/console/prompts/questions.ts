@@ -2,6 +2,7 @@ import { editInput, emptyInput, renderInput } from "~/console/prompts/input.ts";
 import { createList, editList, matching, type Option, renderList } from "~/console/prompts/list.ts";
 import type { Prompt } from "~/console/prompts/prompt.ts";
 import { clean } from "~/console/rendering/clean.ts";
+import { nothingAround } from "~/console/rendering/spacing.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 
 export type ListQuestion<T extends string> = {
@@ -9,12 +10,13 @@ export type ListQuestion<T extends string> = {
   options: Option<T>[];
   initialValue?: string;
   rows: () => number;
+  around?: () => number;
   note?: string;
   escape?: { answer: T; words: string };
 };
 
 export function listPrompt<T extends string>(
-  { title, options, initialValue, rows, note, escape }: ListQuestion<T>,
+  { title, options, initialValue, rows, around = nothingAround, note, escape }: ListQuestion<T>,
   palette: Palette,
 ): Prompt<T> {
   const heading = clean(title);
@@ -23,7 +25,7 @@ export function listPrompt<T extends string>(
   const footer = { note: note && clean(note), ...(escape ? { escape: escape.words } : {}) };
   return {
     takesEscape: escape !== undefined,
-    lines: (columns) => renderList(heading, shown, list, columns, palette, rows(), footer),
+    lines: (columns) => renderList(heading, shown, list, columns, palette, rows(), { ...footer, around: around() }),
     press(key) {
       if (key.name === "escape") return escape && { answer: escape.answer };
       list = editList(shown, list, key);
@@ -59,12 +61,14 @@ export function cleanOption<T extends string>({
   keepsHint,
   column,
   cannotDelete,
+  asks,
 }: Option<T>): Option<T> {
   return {
     value,
     keepsHint,
     column,
     cannotDelete,
+    asks,
     label: clean(label),
     hint: hint === undefined ? undefined : clean(hint),
     tag: tag === undefined ? undefined : clean(tag),

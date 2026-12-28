@@ -7,7 +7,8 @@ import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
-import { toRows } from "~/console/rendering/rows.ts";
+import { exactRows, partRows, type Row, toRows } from "~/console/rendering/rows.ts";
+import { gap } from "~/console/rendering/spacing.ts";
 import type { FormRow, Question, Reply } from "~/support/question.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 
@@ -36,6 +37,7 @@ type Open = {
   isCut?: boolean;
   isLong?: boolean;
   isWhole?: boolean;
+  hidesCommand?: boolean;
   pause?: Timer;
 };
 
@@ -67,6 +69,7 @@ export type QuestionPanelOptions = {
   palette: Palette;
   repaint: () => void;
   isTyping: () => boolean;
+  windowRows: () => number;
 };
 
 const identityOf = (question: Question) => JSON.stringify(question);
@@ -74,7 +77,9 @@ const identityOf = (question: Question) => JSON.stringify(question);
 const startOf = (question: Question): State =>
   question.kind === "choice" ? { kind: "list", selected: 0, marked: new Set() } : { kind: "keys" };
 
-export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPanelOptions) {
+const commandLines = (subject: string) => subject.split("\n").map((line) => `  ${clean(line)}`);
+
+export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: QuestionPanelOptions) {
   let waiting: Question[] = [];
   let open: Open | undefined;
   let respond: Respond = () => {};
@@ -231,14 +236,16 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
   function head(title: string, columns: number) {
     const left = pending();
     const count = left > 1 ? ` · 1 of ${left}` : "";
-    return toRows(`● ${title}${count}`, columns).map((row) => palette.text(row.text));
+    return toRows(`● ${title}${count}`, columns).map((row) => prose(palette.text(row.text)));
   }
 
-  const help = (text: string, columns: number) => toRows(text, columns).map((row) => keyed(row.text, palette));
+  const prose = (text: string): Row => ({ text, continued: false });
+  const help = (text: string, columns: number) => partRows(text, columns).map((row) => prose(keyed(row.text, palette)));
+  const apart = () => gap(windowRows()).map(prose);
 
   function keyRows(keys: AnswerKey[], columns: number) {
     const shown = keys.map(({ key, does, tone = "strong" }) => `${palette[tone](key)} ${palette.text(does)}`);
-    return toRows(shown.join(palette.dim(" · ")), columns).map((row) => row.text);
+    return partRows(shown.join(palette.dim(" · ")), columns).map((row) => prose(row.text));
   }
 
   function answerKeys(keys: AnswerKey[], columns: number) {
@@ -247,19 +254,20 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
   }
 
   const input = (label: string, typed: Input, columns: number) =>
-    toRows(`${label} ${draftText(typed, palette, columns, 1)}`, columns).map((row) => row.text);
+    toRows(`${label} ${draftText(typed, palette, columns, 1)}`, columns);
 
   function commandRows(subject: string, columns: number) {
-    const lines = subject.split("\n").map((line) => `  ${clean(line)}`);
-    return toRows(lines.join("\n"), columns).map((row) => row.text);
+    const lines = commandLines(subject);
+    return exactRows(lines.join("\n"), columns);
   }
 
-  function fitted(rows: string[], room: number, isWhole?: boolean) {
-    if (rows.length <= room) return rows.map(palette.muted);
+  function fitted(rows: Row[], room: number, isWhole?: boolean) {
+    const muted = (row: Row) => ({ ...row, text: palette.muted(row.text) });
+    if (rows.length <= room) return rows.map(muted);
     const kept = Math.max(1, room - 1);
     const hidden = rows.length - kept;
     const hint = isWhole ? "shown above" : "ctrl+o shows all";
-    return [...rows.slice(0, kept).map(palette.muted), keyed(`  … ${hidden} more lines · ${hint}`, palette)];
+    return [...rows.slice(0, kept).map(muted), prose(keyed(`  … ${hidden} more lines · ${hint}`, palette))];
   }
 
   function approvalKeys({ verb, machine, covers, lasting }: Approval, columns: number): AnswerKey[] {
@@ -291,12 +299,13 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
     ];
     const bottom =
       state.kind === "reason"
-        ? [...input("Why not?", state.input, columns), ...keyRows(WRITING, columns)]
-        : answerKeys(approvalKeys(question, columns), columns);
+        ? [...apart(), ...input("Why not?", state.input, columns), ...apart(), ...keyRows(WRITING, columns)]
+        : [...apart(), ...answerKeys(approvalKeys(question, columns), columns)];
     const room = Math.max(1, height - top.length - bottom.length);
     const command = commandRows(question.subject, columns);
     shown.isLong = command.length > Math.min(room, COMMAND_ROWS);
     const most = shown.isWhole ? room : Math.min(room, COMMAND_ROWS);
+    shown.hidesCommand = shown.isWhole && command.length > most;
     return [...top, ...fitted(command, most, shown.isWhole), ...bottom];
   }
 
@@ -306,18 +315,18 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
     return form.flatMap(({ value }, at) => {
       const label = `  ${labels[at]!.padEnd(widest)}  `;
       const under = " ".repeat(label.length);
-      return toRows(flatten(clean(value)), Math.max(1, columns - label.length)).map(
-        ({ text }, line) => `${palette.dim(line === 0 ? label : under)}${palette.text(text)}`,
+      return toRows(flatten(clean(value)), Math.max(1, columns - label.length)).map(({ text }, line) =>
+        prose(`${palette.dim(line === 0 ? label : under)}${palette.text(text)}`),
       );
     });
   }
 
-  function cutForm(title: string[], form: string[], columns: number, height: number) {
+  function cutForm(title: Row[], form: Row[], columns: number, height: number) {
     const hint = help("make the window taller to choose · esc no answer", columns);
-    const room = Math.max(1, height - title.length - hint.length - 1);
+    const room = Math.max(1, height - title.length - hint.length - apart().length - 1);
     const hidden = form.length - room;
-    const more = hidden > 0 ? [palette.dim(`  … ${hidden} more lines`)] : [];
-    return [...title, ...form.slice(0, room), ...more, ...hint];
+    const more = hidden > 0 ? [prose(palette.dim(`  … ${hidden} more lines`))] : [];
+    return [...title, ...form.slice(0, room), ...more, ...apart(), ...hint];
   }
 
   function choiceRows(shown: Open, question: Choosing, columns: number, height: number) {
@@ -330,15 +339,15 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
       const name = cut(`${box}${label}`, columns - 4);
       const marked = at === selected ? palette.strong(`  › ${name}`) : palette.muted(`    ${name}`);
       const room = columns - Bun.stringWidth(name) - 7;
-      return explanation && room > 1 ? `${marked}${palette.dim(` · ${cut(explanation, room)}`)}` : marked;
+      return prose(explanation && room > 1 ? `${marked}${palette.dim(` · ${cut(explanation, room)}`)}` : marked);
     };
     const listed = choices.map(({ label, explanation }, at) =>
       row(at, flatten(clean(label)), flatten(clean(explanation))),
     );
     const bottom =
       state.kind === "other"
-        ? [...input(`  › ${OTHER}:`, state.input, columns), ...keyRows(WRITING, columns)]
-        : [row(choices.length, OTHER, ""), ...answerKeys(several ? CHOOSING_SEVERAL : CHOOSING, columns)];
+        ? [...input(`  › ${OTHER}:`, state.input, columns), ...apart(), ...keyRows(WRITING, columns)]
+        : [row(choices.length, OTHER, ""), ...apart(), ...answerKeys(several ? CHOOSING_SEVERAL : CHOOSING, columns)];
     const title = head(flatten(clean(question.question)), columns);
     const form = formRows(question.form ?? [], columns);
     const all = [...title, ...form, ...listed, ...bottom];
@@ -356,6 +365,7 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
       case "cost":
         return [
           ...head(`This answer has cost ${dollars(question.spent)}. Go on?`, columns),
+          ...apart(),
           ...answerKeys(
             [
               { ...YES_ONCE, does: `go on, up to ${dollars(question.next)}` },
@@ -393,11 +403,10 @@ export function createQuestionPanel({ palette, repaint, isTyping }: QuestionPane
     },
     isShown: () => open !== undefined,
     isArmed: takesKeys,
-    rows: (columns: number, height: number) => (open ? rowsOf(open, columns, height).slice(-height) : []),
-    tooTallFor({ columns, rows }: { columns: number; rows: number }) {
-      if (!open?.isWhole || open.question.kind !== "approval") return undefined;
-      const command = commandRows(open.question.subject, columns);
-      return command.length > rows - 8 ? command.join("\n") : undefined;
+    rows: (columns: number, height: number): Row[] => (open ? rowsOf(open, columns, height).slice(-height) : []),
+    tooTall() {
+      if (!open?.hidesCommand || open.question.kind !== "approval") return undefined;
+      return commandLines(open.question.subject).join("\n");
     },
   };
 }

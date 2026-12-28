@@ -188,6 +188,7 @@ test("in 30 columns the press and its line still work", async () => {
   await pid("pid");
   await run.shows("Running");
   run.type(ESCAPE);
-  await run.shows("again stops");
+  await run.shows("again");
   await finished(run);
+  expect(run.display().replace(/\s+/g, " ")).toContain(STOPPED);
 });

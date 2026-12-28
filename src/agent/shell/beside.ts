@@ -23,7 +23,7 @@ export function createBeside(terminal: Terminal) {
 
   function start(command: string) {
     if (running.size >= MOST_BESIDE) {
-      terminal.note(`${MOST_BESIDE} commands of yours already run. Not started: ${asTyped(command)}`);
+      terminal.verbatim(`${MOST_BESIDE} commands of yours already run. Not started: ${asTyped(command)}`);
       return;
     }
     const written = createTranscription();

@@ -15,7 +15,7 @@ export type PageControls = {
 };
 
 export type Page = {
-  lines: (size: PageSize) => string[];
+  lines: (size: PageSize, news?: string) => string[];
   press: (key: Key) => void;
   takesEscape?: boolean;
   closesOnDetails?: boolean;

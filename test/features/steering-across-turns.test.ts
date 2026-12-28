@@ -13,7 +13,7 @@ test("in a chat, a follow-up is answered before the next prompt", async () => {
   run.type("\r");
   const screen = await finished(run);
   expect(screen).toMatch(
-    /› go\n\nsmall has seen 1: go\n\n› and then\n\nsmall has seen 2: and then\n\n\S+ · \d+ MB · \d+% CPU/,
+    /› go\n\nsmall has seen 1: go\n\n\n› and then\n\nsmall has seen 2: and then\n\n\S+ · \d+ MB · \d+% CPU/,
   );
   expect(count(screen, "and then")).toBe(2);
 });
@@ -80,7 +80,7 @@ test("a queued message of a killed process is taken by the resumed run, which ca
   await release();
   const screen = await finished(run);
   expect(screen).toMatch(
-    /Resuming the unfinished run[\s\S]*small has seen 1: go\n\n› kept\n› also\n\nsmall has seen 3: also\n/,
+    /Resuming the unfinished run[\s\S]*small has seen 1: go\n\n› kept\n\n\n› also\n\nsmall has seen 3: also\n/,
   );
   expect(screen).not.toContain("queued");
   expect(screen).toContain(": next");

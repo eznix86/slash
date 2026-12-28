@@ -5,6 +5,7 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
 import { joinRows, toRows } from "~/console/rendering/rows.ts";
+import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 import { shellLineIn } from "~/support/user-command.ts";
 
 const PLACEHOLDER = "Ask anything";
@@ -30,12 +31,24 @@ export type MessageQuestion = {
   above?: () => string | undefined;
   leaveWarning?: (key: LeaveKey, sent: string) => string | undefined;
   down?: () => boolean;
+  follows?: boolean;
+  around?: () => number;
   isExit?: (sent: string) => boolean;
   refusal?: (sent: string) => { text: string; sendsAgain: boolean } | undefined;
 };
 
 export function messagePrompt(palette: Palette, rows: () => number, question: MessageQuestion = {}): Prompt<string> {
-  const { draft = { input: emptyInput }, above, leaveWarning, down, isExit, refusal } = question;
+  const {
+    draft = { input: emptyInput },
+    above,
+    leaveWarning,
+    down,
+    isExit,
+    refusal,
+    follows,
+    around = nothingAround,
+  } = question;
+  const apart = () => (follows ? gap(rows()) : []);
   let warned: string | undefined;
   let refused: { line: string; text: string } | undefined;
 
@@ -65,10 +78,16 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
   return {
     takesEscape: true,
     lines(columns) {
-      const typed = draftText(draft.input, palette, columns, rows() - ROWS_AROUND_MESSAGE, PLACEHOLDER);
+      const typed = draftText(
+        draft.input,
+        palette,
+        columns,
+        rows() - ROWS_AROUND_MESSAGE - around() - apart().length,
+        PLACEHOLDER,
+      );
       const isShellLine = shellLineIn(draft.input.before + draft.input.after) !== undefined;
       const hint = isShellLine ? [keyed(cut(SHELL_HINT, columns), palette)] : [];
-      return [...statusLines(columns), typed, ...hint];
+      return [...apart(), ...statusLines(columns), typed, ...hint];
     },
     press(key) {
       const before = refused;
@@ -81,7 +100,7 @@ export function messagePrompt(palette: Palette, rows: () => number, question: Me
       draft.input = editDraft(draft.input, key);
       return undefined;
     },
-    leaves: (sent) => (sent ? [sentMessage(sent, palette)] : []),
+    leaves: (sent) => (sent ? [...apart(), sentMessage(sent, palette)] : []),
   };
 }
 

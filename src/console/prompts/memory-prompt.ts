@@ -18,7 +18,12 @@ const LIST_HELP = "enter edit · x remove · esc close";
 
 const shownText = (text: string) => clean(text).replace(/\s+/g, " ");
 
-export function memoryPrompt(source: MemorySource, palette: Palette, rows: () => number): Prompt<"closed"> {
+export function memoryPrompt(
+  source: MemorySource,
+  palette: Palette,
+  rows: () => number,
+  around?: () => number,
+): Prompt<"closed"> {
   const idOf = (note: Note) => {
     const notes = source.notes();
     const earlier = notes.slice(0, notes.indexOf(note)).filter((other) => other.text === note.text).length;
@@ -55,5 +60,6 @@ export function memoryPrompt(source: MemorySource, palette: Palette, rows: () =>
     },
     palette,
     rows,
+    around,
   );
 }

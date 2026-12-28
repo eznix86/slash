@@ -34,7 +34,7 @@ test("a chat asks, answers in one session, and an empty line ends it", async () 
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.display()).toMatch(
-    /^\/ in \S+ · alpha\/small\n\n› first\n\nsmall has seen 1: first\n\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K\n\n› second\n\nsmall has seen 2: second\n\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K · CH \d+%$/,
+    /^\/ in \S+ · alpha\/small\n\n› first\n\nsmall has seen 1: first\n\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K\n\n\n› second\n\nsmall has seen 2: second\n\n\S+ · \d+ MB · \d+% CPU · small · \d+K?\/128K · CH \d+%$/,
   );
   expect(await project.sessions()).toHaveLength(1);
 });

@@ -3,6 +3,8 @@ import type { Palette } from "~/console/rendering/palette.ts";
 import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import type { Key } from "~/console/prompts/keys.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { gap } from "~/console/rendering/spacing.ts";
 import { allowedEdits, editsBetween } from "~/support/spelling.ts";
 
 export type Option<T extends string = string> = {
@@ -13,12 +15,15 @@ export type Option<T extends string = string> = {
   keepsHint?: boolean;
   column?: number;
   cannotDelete?: string;
+  asks?: boolean;
 };
 
 export type List = { filter: Input; selected: number };
 
 const MOST_ROWS = 10;
 const SHORTEST_TYPO = 4;
+const SHORTEST_NAME = 10;
+const SHORTEST_ASKED_NAME = 3;
 const ROWS_AROUND_OPTIONS = 4;
 
 export function windowAt(selected: number, length: number, most: number) {
@@ -68,7 +73,7 @@ export function editList(options: Option[], list: List, key: Key): List {
   return { filter, selected: isSameText ? list.selected : 0 };
 }
 
-export type ListFooter = { keys?: string; note?: string; escape?: string };
+export type ListFooter = { keys?: string; note?: string; escape?: string; around?: number };
 
 export function renderList(
   title: string,
@@ -77,11 +82,15 @@ export function renderList(
   columns: number,
   palette: Palette,
   rows = Infinity,
-  { keys, note, escape = "esc cancel" }: ListFooter = {},
+  { keys, note, escape = "esc cancel", around = 0 }: ListFooter = {},
 ) {
   const found = matching(options, list);
   const heading = Bun.wrapAnsi(Bun.stripANSI(title).replace(/\p{Cc}+/gu, " "), columns, { hard: true }).split("\n");
-  const taken = ROWS_AROUND_OPTIONS + heading.length - 1 + (note ? 1 : 0);
+  const hint = [`↑↓ select · enter confirm · ${escape}`, keys].filter(Boolean).join(" · ");
+  const footer = keyLines(hint, columns, keyRoom(rows));
+  const apart = gap(rows);
+  const fixed = ROWS_AROUND_OPTIONS + heading.length - 1 + (note ? 1 : 0) + footer.length - 1;
+  const taken = fixed + apart.length * 2 + around;
   const most = Math.max(1, Math.min(MOST_ROWS, rows - taken));
   const first = windowAt(list.selected, found.length, most);
   const window = found.slice(first, first + most);
@@ -89,25 +98,33 @@ export function renderList(
   const shown = window.map((option, index) => renderOption(option, first + index === list.selected, columns, palette));
   return [
     ...heading.map((line) => palette.text(line)),
+    ...apart,
     `${palette.dim("Filter:")} ${cut(list.filter.before + list.filter.after, columns - 8)}`,
     ...(found.length > 0 ? shown : [palette.dim("  no match")]),
     ...(hidden > 0 ? [palette.dim(`  … ${hidden} more`)] : []),
     ...(note ? [palette.dim(cut(note, columns))] : []),
-    keyed(cut([`↑↓ select · enter confirm · ${escape}`, keys].filter(Boolean).join(" · "), columns), palette),
+    ...apart,
+    ...footer.map((line) => keyed(line, palette)),
   ];
 }
 
 function renderOption(
-  { label, hint, tag, keepsHint, column = 0 }: Option,
+  { label, hint, tag, keepsHint, column = 0, asks }: Option,
   isSelected: boolean,
   columns: number,
   palette: Palette,
 ) {
-  const shownTag = tag ? `  ${tag}` : "";
-  const reserved = keepsHint && hint ? Bun.stringWidth(hint) + 2 : 0;
-  const name = cut(label, columns - 2 - shownTag.length - reserved);
-  const gap = " ".repeat(Math.max(0, column - Bun.stringWidth(name)));
-  const room = columns - 4 - Bun.stringWidth(name) - gap.length - shownTag.length;
+  const space = columns - 2;
+  const least = Math.min(asks ? SHORTEST_ASKED_NAME : SHORTEST_NAME, Bun.stringWidth(label));
+  const tagRoom = space - least - 2;
+  const shownTag = tag && tagRoom > 1 ? `  ${cut(tag, tagRoom)}` : "";
+  const wanted = keepsHint && hint ? Bun.stringWidth(hint) + 2 : 0;
+  const reserved = Math.min(wanted, Math.max(0, space - Bun.stringWidth(shownTag) - least));
+  const name = cut(label, space - Bun.stringWidth(shownTag) - reserved);
+  const taken = 4 + Bun.stringWidth(name) + Bun.stringWidth(shownTag);
+  const padding = Math.max(0, Math.min(column - Bun.stringWidth(name), columns - taken - 2));
+  const gap = " ".repeat(padding);
+  const room = columns - taken - gap.length;
   const shownHint = hint && room > 1 ? `${gap}  ${cut(hint, room)}` : "";
   const marked = isSelected ? palette.strong(`› ${name}`) : palette.muted(`  ${name}`);
   return `${marked}${palette.dim(shownHint)}${palette.dim(shownTag)}`;

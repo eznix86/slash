@@ -3,6 +3,7 @@ import { type Key, typed } from "~/console/prompts/keys.ts";
 import { draftText, editDraft, sendable } from "~/console/prompts/message.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { toRows } from "~/console/rendering/rows.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
@@ -130,7 +131,11 @@ export function createSteering({ palette, repaint, isTypingAhead }: SteeringOpti
     rows(columns: number, height: number) {
       const input = state.kind === "drafting" ? state.input : undefined;
       const isShellLine = input !== undefined && shellLineIn(input.before + input.after) !== undefined;
-      const help = input && height > 1 ? [keyed(cut(isShellLine ? SHELL_HELP : HELP, columns), palette)] : [];
+      const most = Math.min(keyRoom(height * 2), height - 1);
+      const help =
+        input && height > 1
+          ? keyLines(isShellLine ? SHELL_HELP : HELP, columns, most).map((line) => keyed(line, palette))
+          : [];
       const room = Math.max(0, height - help.length - (input ? 1 : 0));
       const marked = (text: string, mark: string) => {
         const shown = cut(text, columns - mark.length);

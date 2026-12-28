@@ -53,11 +53,11 @@ export function createSteeringControls(options: SteeringControlsOptions) {
     },
     countRun: steering.countRun,
     notSent(texts: string[]) {
-      report.note(clean(texts.map((text) => `Not sent: ${text}`).join("\n")));
+      report.verbatim(clean(texts.map((text) => `Not sent: ${text}`).join("\n")));
     },
     giveBack(text: string) {
       const notRun = keyboard.giveBack(text);
-      if (notRun !== undefined) report.note(clean(`Not run: ${notRun}`));
+      if (notRun !== undefined) report.verbatim(clean(`Not run: ${notRun}`));
     },
   };
 }

@@ -44,7 +44,7 @@ test("a file changed since is left alone until i includes it", () => {
 
 test("esc closes and enter does nothing when no file is left to put back", () => {
   const list = prompt({ start: "undo", empty: "Nothing to undo" });
-  expect(list.shown()).toBe("Nothing to undo\nesc closes");
+  expect(list.shown()).toBe("Nothing to undo\n\nesc closes");
   expect(list.press({ name: "enter" })).toBeUndefined();
   expect(list.press({ name: "escape" })).toEqual({ answer: { kind: "close" } });
 });

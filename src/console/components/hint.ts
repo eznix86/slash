@@ -1,6 +1,4 @@
-import { cut } from "~/console/rendering/cut.ts";
-
-const BETWEEN = " · ";
+import { packed } from "~/console/rendering/key-rows.ts";
 
 export function createHint(repaint: () => void) {
   let parts: readonly string[] | undefined;
@@ -13,14 +11,4 @@ export function createHint(repaint: () => void) {
       repaint();
     },
   };
-}
-
-function packed(parts: readonly string[], columns: number) {
-  const rows: string[] = [];
-  for (const part of parts) {
-    const longer = `${rows.at(-1)}${BETWEEN}${part}`;
-    if (rows.length > 0 && Bun.stringWidth(longer) <= columns) rows[rows.length - 1] = longer;
-    else rows.push(part);
-  }
-  return rows.map((row) => cut(row, columns));
 }

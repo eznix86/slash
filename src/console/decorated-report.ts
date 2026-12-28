@@ -21,10 +21,11 @@ export function decoratedReport({ screen, activity, palette, tools, beforeTool }
     intro: (text) => screen.print("intro", introLine(text, palette)),
     sent: (text) => screen.print("prompt", sentMessage(text, palette)),
     measurements: (text) => screen.print("measurements", palette.dim(text)),
-    changes: (card) => screen.print("measurements", card),
+    changes: (card) => screen.print("changes", card),
     aside: (text) => note(palette.dim(text)),
     print: note,
     note: (text) => note(palette.muted(text)),
+    verbatim: (text) => screen.print("code", palette.muted(text)),
     warn: (text) => note(`⚠ ${text}`),
     fail: (text) => note(`✗ ${text}`),
     tool(call) {

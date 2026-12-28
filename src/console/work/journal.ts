@@ -9,7 +9,7 @@ import type { RunView } from "~/console/work/run-view.ts";
 
 export const KEPT_SIZE = 1_000_000;
 
-type Way = "intro" | "sent" | "measurements" | "changes" | "aside" | "print" | "note" | "warn" | "fail";
+type Way = "intro" | "sent" | "measurements" | "changes" | "aside" | "print" | "note" | "verbatim" | "warn" | "fail";
 
 type Entry =
   | { kind: "said"; way: Way; text: string }
@@ -32,7 +32,7 @@ function sizeOf(entry: Entry) {
 function play(view: RunView, entry: Entry) {
   switch (entry.kind) {
     case "said": {
-      const goesOn = entry.way === "print" || entry.way === "note" || entry.way === "warn";
+      const goesOn = entry.way === "print" || entry.way === "note" || entry.way === "verbatim" || entry.way === "warn";
       if (goesOn) view.surface.showAllText();
       else view.finish();
       return view.report[entry.way](entry.text);
@@ -172,6 +172,7 @@ export function journalled(report: Report, journal: Journal): Report {
     aside: said("aside"),
     print: said("print"),
     note: said("note"),
+    verbatim: said("verbatim"),
     warn: said("warn"),
     fail: said("fail"),
     tool(call) {

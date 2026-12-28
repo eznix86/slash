@@ -46,17 +46,19 @@ type Rows<Item> = {
   palette: Palette;
   line: (item: Item, isSelected: boolean) => string;
   whole: (item: Item) => string;
+  taken: number;
 };
 
-export function itemRows<Item>({ items, index, columns, rows, palette, line, whole }: Rows<Item>) {
-  const most = Math.max(1, Math.min(MOST_ROWS, rows - ROWS_AROUND_ITEMS));
+export function itemRows<Item>({ items, index, columns, rows, palette, line, whole, taken }: Rows<Item>) {
+  const fixed = ROWS_AROUND_ITEMS + taken;
+  const most = Math.max(1, Math.min(MOST_ROWS, rows - fixed));
   const first = windowAt(index, items.length, most);
   const lines = items.slice(first, first + most).map((item, at) => line(item, first + at === index));
   if (items.length > most) lines.push(palette.dim(`  … ${items.length - most} more`));
   const text = whole(items[index]!);
   if (Bun.stringWidth(text) > columns - 4) {
     const full = toRows(text, columns - 4).map((row) => `    ${palette.dim(row.text)}`);
-    if (lines.length + full.length <= rows - ROWS_AROUND_ITEMS) lines.push(...full);
+    if (lines.length + full.length <= rows - fixed) lines.push(...full);
   }
   return lines;
 }

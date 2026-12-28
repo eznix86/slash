@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
-import { createQuestionPanel, type Answer } from "~/console/question-panel.ts";
+import { createQuestionPanel, type QuestionPanel, type Answer } from "~/console/question-panel.ts";
 import { createPalette } from "~/console/rendering/palette.ts";
 import { isQuestions, type Question } from "~/support/question.ts";
 
@@ -17,6 +17,9 @@ const approval = (id: number, covers?: string): Question => ({
   ...(covers === undefined ? {} : { covers }),
 });
 
+const texts = (panel: QuestionPanel, columns: number, height: number) =>
+  panel.rows(columns, height).map((row) => row.text);
+
 function screen(...questions: Question[]) {
   const answers: [number, Answer][] = [];
   const user = { isTyping: false, isUnreachable: false };
@@ -24,6 +27,7 @@ function screen(...questions: Question[]) {
     palette: createPalette({ NO_COLOR: "1" }),
     repaint: () => {},
     isTyping: () => user.isTyping,
+    windowRows: () => 24,
   });
   questionPanel.show(questions, async (question, answer) => {
     answers.push([question.id, answer]);
@@ -32,7 +36,7 @@ function screen(...questions: Question[]) {
   const press = (text: string) =>
     [...text].map((char) => questionPanel.press({ name: "text", text: char })).every((taken) => taken);
   const pause = () => jest.advanceTimersByTime(PAUSE_MS);
-  const rows = () => Bun.stripANSI(questionPanel.rows(80, 20).join("\n"));
+  const rows = () => Bun.stripANSI(texts(questionPanel, 80, 20).join("\n"));
   return { questionPanel, answers, press, pause, rows, user };
 }
 
@@ -179,7 +183,7 @@ test("an own answer typed key by key keeps its spaces, and shows each one", () =
   questionPanel.press({ name: "down" });
   questionPanel.press({ name: "enter" });
   press("my ");
-  expect(questionPanel.rows(80, 20).join("\n")).toContain("› my \x1b[7m");
+  expect(texts(questionPanel, 80, 20).join("\n")).toContain("› my \x1b[7m");
   press("own db");
   expect(rows()).toContain("› my own db");
   questionPanel.press({ name: "enter" });
@@ -197,10 +201,10 @@ test("a reason typed key by key keeps its spaces", () => {
 
 test("the answer keys stand out from their words, and yes from no", () => {
   const palette = createPalette({});
-  const asking = createQuestionPanel({ palette, repaint: () => {}, isTyping: () => false });
+  const asking = createQuestionPanel({ palette, repaint: () => {}, isTyping: () => false, windowRows: () => 24 });
   asking.show([approval(1)], async () => {});
   jest.advanceTimersByTime(PAUSE_MS);
-  const keys = asking.rows(80, 20).at(-1);
+  const keys = texts(asking, 80, 20).at(-1);
   expect(keys).toContain(`${palette.yes("y")} ${palette.text("once")}`);
   expect(keys).toContain(`${palette.no("n")} ${palette.text("no")}`);
 });
@@ -220,7 +224,7 @@ test("a form shows aligned rows between the title and the choices, wrapped under
     { label: "Folder", value: "one\ntwo\u001b[2J" },
   ];
   const { questionPanel } = screen(choiceOf(form));
-  const rows = questionPanel.rows(30, 20).map(Bun.stripANSI);
+  const rows = texts(questionPanel, 30, 20).map(Bun.stripANSI);
   expect(rows.slice(0, 6)).toEqual([
     "● Add this machine?",
     "  Host    root@very-long-very-",
@@ -233,10 +237,11 @@ test("a form shows aligned rows between the title and the choices, wrapped under
 
 test("a choice without a form has its choices right under the title", () => {
   const { questionPanel } = screen(choiceOf());
-  expect(questionPanel.rows(80, 20).map(Bun.stripANSI)).toEqual([
+  expect(texts(questionPanel, 80, 20).map(Bun.stripANSI)).toEqual([
     "● Add this machine?",
     "  › Add it · a normal machine",
     "    Something else",
+    "",
     "answer keys work after a short pause",
   ]);
 });
@@ -253,7 +258,7 @@ test("a form that does not fit takes no yes, keeps the host in view, and takes o
     { label: "Folder", value: "/very/long".repeat(25) },
   ];
   const { questionPanel, answers, pause } = screen(choiceOf(form));
-  const small = questionPanel.rows(40, 8).map(Bun.stripANSI);
+  const small = texts(questionPanel, 40, 8).map(Bun.stripANSI);
   expect(small).toContain("  Host    root@example.com");
   expect(small.join("\n")).toContain("make the window taller");
   expect(small.join("\n")).not.toContain("Add it ·");

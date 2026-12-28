@@ -16,7 +16,12 @@ const EMPTY = "No todos yet. Press a to add the first one.";
 const LIST_HELP = "space check · a add · e edit · x remove · c clear done · esc close";
 const CLEAR_AGAIN = "press c again to clear the done items";
 
-export function todoPrompt(source: TodoSource, palette: Palette, rows: () => number): Prompt<"closed"> {
+export function todoPrompt(
+  source: TodoSource,
+  palette: Palette,
+  rows: () => number,
+  around?: () => number,
+): Prompt<"closed"> {
   function add(editor: Editor) {
     editor.edit("New todo", "", (text) => {
       editor.toEnd();
@@ -61,5 +66,6 @@ export function todoPrompt(source: TodoSource, palette: Palette, rows: () => num
     },
     palette,
     rows,
+    around,
   );
 }

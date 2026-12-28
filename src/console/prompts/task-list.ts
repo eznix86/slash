@@ -7,6 +7,8 @@ import { clean } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 import { keyed } from "~/console/rendering/key-names.ts";
+import { keyLines, keyRoom } from "~/console/rendering/key-rows.ts";
+import { gap, nothingAround } from "~/console/rendering/spacing.ts";
 
 export type RowTarget =
   | { kind: "task"; id: number }
@@ -114,7 +116,12 @@ function labelOf({ target, label }: TaskRow) {
 
 const canContinue = ({ target, state }: TaskRow) => target.kind === "task" && state === "ended";
 
-export function taskListPrompt(source: TaskSource, palette: Palette, rows: () => number): Prompt<TaskAnswer> {
+export function taskListPrompt(
+  source: TaskSource,
+  palette: Palette,
+  rows: () => number,
+  around: () => number = nothingAround,
+): Prompt<TaskAnswer> {
   const cursor = createCursor(
     () => source.rows(),
     (row) => keyOf(row.target),
@@ -139,12 +146,12 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
     });
   }
 
-  function taskLines(columns: number) {
+  function taskLines(columns: number, taken: number) {
     const { items: tasks, index } = selected();
     if (tasks.length === 0) return [palette.dim(`  ${source.empty}`)];
     const headings = tasks.filter((task) => task.heading !== undefined).length;
-    const room = rows() - ROWS_AROUND_A_SCREEN - headings - (source.footnote?.() ? 1 : 0);
-    const most = Math.max(1, source.fillsScreen ? room : Math.min(MOST_ROWS, rows() - ROWS_AROUND_TASKS));
+    const room = rows() - ROWS_AROUND_A_SCREEN - taken - headings;
+    const most = Math.max(1, source.fillsScreen ? room : Math.min(MOST_ROWS, rows() - ROWS_AROUND_TASKS - taken));
     const first = windowAt(index, tasks.length, most);
     const widest = (texts: string[]) => Math.max(...texts.map((text) => Bun.stringWidth(text)));
     const numbers = widest(tasks.map(labelOf));
@@ -196,19 +203,26 @@ export function taskListPrompt(source: TaskSource, palette: Palette, rows: () =>
       repaint = () => take(undefined);
       return marks;
     },
-    lines(columns) {
+    lines(columns, news) {
       const problem = source.problem();
       const { item: task } = selected();
       const footnote = source.footnote?.();
       const isLosing = task?.losesChanges && marks.marked() === removalMark(task);
-      return [
-        ...(source.title ? [palette.text(source.title)] : []),
-        ...taskLines(columns),
+      const apart = gap(rows());
+      const help = keyLines(keysFor(task), columns, keyRoom(rows()));
+      const notes = [
         ...(footnote ? [palette.dim(cut(footnote, columns))] : []),
         ...(problem ? [palette.text(cut(problem, columns))] : []),
         ...(warned ? [palette.text(cut(warned.question, columns))] : []),
         ...(isLosing ? [palette.text(cut(LOSING, columns))] : []),
-        keyed(cut(keysFor(task), columns), palette),
+      ];
+      return [
+        ...(source.title ? [palette.text(source.title), ...apart] : []),
+        ...taskLines(columns, apart.length * 2 + around() + notes.length + help.length - 1),
+        ...notes,
+        ...apart,
+        ...(news ? [news] : []),
+        ...help.map((line) => keyed(line, palette)),
       ];
     },
     press(key) {
