@@ -183,6 +183,18 @@ body {
   padding: 12px 0;
 }
 
+.vp-doc div[class*="language-"] > button.copy {
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  background-size: 16px;
+}
+
+.vp-doc div[class*="language-"] > button.copy.copied::before {
+  height: 32px;
+}
+
 .vp-doc table {
   font-size: 13px;
   border-collapse: collapse;
