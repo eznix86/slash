@@ -240,8 +240,9 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     return toRows(`● ${title}${counted()}`, columns).map((row) => prose(palette.text(row.text)));
   }
 
-  function warned(title: string, production: boolean | undefined, columns: number) {
-    const mark = production ? `  ${palette.warning("production")}` : "";
+  function warned(title: string, production: boolean | undefined, columns: number, found?: string) {
+    const marks = [production ? "production" : undefined, found].filter((word) => word !== undefined);
+    const mark = marks.map((word) => `  ${palette.warning(word)}`).join("");
     const line = `${palette.warning("⚠")} ${palette.text(title)}${mark}${palette.text(counted())}`;
     return toRows(line, columns).map((row) => prose(row.text));
   }
@@ -298,7 +299,7 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
 
   function headRows({ by, folder, ...question }: Approval, columns: number) {
     return [
-      ...warned(titleOf(question), question.production, columns),
+      ...warned(titleOf(question), question.production, columns, question.mark),
       ...(by === undefined ? [] : help(`  asked by ${exposed(by)}`, columns)),
       ...(folder === undefined ? [] : help(`  in ${exposed(folder)}`, columns)),
     ];
@@ -316,7 +317,9 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     const isWriting = state.kind === "reason";
     const head = headRows(question, columns);
     const command = commandRows(question.subject, columns);
-    const reasons = reasonRows(question.reason, columns);
+    const { reason, more } = question;
+    const reasons = reasonRows(more && isWhole ? `${reason}\n${more}` : reason, columns);
+    if (more && !isWhole) reasons.push(prose(hintFor(more.split("\n").length, columns)));
     const rule = isWriting ? [] : ruleRows(question, columns);
     const field = isWriting ? input("Why not?", state.input, columns) : [];
     const keys = isWriting ? keyRows(WRITING, columns) : answerKeys(approvalKeys(question), columns);
@@ -338,7 +341,7 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     const isTooShort = over > 0 && !isWriting;
     const isCut = room.command < command.length || room.reasons < reasons.length || room.rule < rule.length;
     shown.isAnswerable = !isTooShort;
-    shown.isLong = isWhole || isCut || isTooShort;
+    shown.isLong = isWhole || isCut || isTooShort || more !== undefined;
     shown.hidesSome = isWhole && (isCut || isTooShort);
     if (isTooShort) return tooShort(head, columns, height);
     const gapped = isSpaced ? apart() : [];
@@ -447,7 +450,8 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     rows: (columns: number, height: number): Row[] => (open ? rowsOf(open, columns, height).slice(-height) : []),
     tooTall() {
       if (!open?.hidesSome || open.question.kind !== "approval") return undefined;
-      const { subject, reason } = open.question;
+      const { subject, more } = open.question;
+      const reason = [open.question.reason, ...(more ? [more] : [])].join("\n");
       const rule = ruleLine(open.question);
       const rules = rule === undefined ? [] : [rule];
       return [...commandLines(subject), "", ...reasonLines(reason), ...rules].join("\n");

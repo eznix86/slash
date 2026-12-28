@@ -45,6 +45,7 @@ export function plainReport(write: (text: string) => void): Report {
       const { on, target } = onMachine(call.name, call.args, mainArgument(call.args));
       const where = on && ` ${oneLine(clean(on))}`;
       const which = `${name}${where.replace(/ ·$/, "")}`;
+      if (call.inspected) line(oneLine(clean(call.inspected)));
       if (call.state === "running") line(`tool ${name}${where} ${oneLine(clean(target))}`);
       if (call.state === "stopped") line(`${which} stopped`);
       if (call.state === "failed") line(`${which} failed: ${oneLine(clean(call.reason ?? ""))}`);

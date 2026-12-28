@@ -21,6 +21,7 @@ const PAGES_0X = [
       page("Sessions", "sessions"),
       page("slash asks first", "questions"),
       page("The judge model", "judge-model"),
+      page("Packages and scripts", "inspect"),
       page("Sandbox", "sandbox"),
       page("Undo", "undo"),
       page("Your own commands (!)", "your-commands"),

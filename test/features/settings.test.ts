@@ -20,7 +20,7 @@ const open = (args: string[], env: Record<string, string> = {}) =>
 test("without a terminal the settings are a name and a value per line, and notifications need a sender", async () => {
   const { stdout } = await project.run("report", ["settings"]);
   expect(stdout).toBe(
-    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\nweb-search\t5 services\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\nmotion\ton\n",
+    "chat\toff\nmodel\talpha/small\nthinking\toff\nexplore-model\tconversation\nworker-model\tconversation\nsummary-model\tconversation\nask-first\ton\njudge-model\tautomatic\ninspect\ton\ninspect-model\tautomatic\nweb-search\t5 services\nsandbox\toff\ncost-limit\toff\ncompact-at\tdefault\ncompact-idle\t150K\nupdates\tautomatic\nmotion\ton\n",
   );
   const env = { ...project.env("report"), ALERT_FILE: join(project.root, "alerts") };
   const sender = Bun.spawn([...project.command, "g", "config"], {
@@ -67,10 +67,13 @@ test("a script sets each setting by name and value", async () => {
   expect((await saved()).workerModel).toBeNull();
 });
 
-test.each(["inspect", "inspect-model"])("the setting %s is not offered yet", async (name) => {
-  const { stderr, exitCode } = await project.run("report", ["settings", name, "on"]);
-  expect(stderr).toContain(`No setting ${name}.`);
-  expect(exitCode).not.toBe(0);
+test("inspect is switched, and the model that reads is a chat model, ask or automatic", async () => {
+  const set = async (name: string, value: string) => (await project.run("report", ["settings", name, value])).stderr;
+  expect(await set("inspect", "off")).toBe("inspect: off\n");
+  expect(await set("inspect-model", "ask")).toBe("inspect-model: ask\n");
+  expect(await set("inspect-model", "alpha/big")).toBe("inspect-model: alpha/big\n");
+  expect(await set("inspect-model", "alpha/judge")).toContain("No connected model alpha/judge");
+  expect((await saved()).inspectModel).toEqual({ provider: "alpha", modelId: "big" });
 });
 
 test("the old name risky-actions sets ask-first, and the judge model can be chosen and unset", async () => {
@@ -87,7 +90,7 @@ test("the screen lists what is always allowed, and enter removes it", async () =
   await Bun.write(join(project.home, "allowed.json"), JSON.stringify(allowed));
   const run = open(["config"]);
   await run.shows("Always allowed");
-  run.type(DOWN.repeat(12) + "\r");
+  run.type(DOWN.repeat(14) + "\r");
   await run.shows("git push origin main");
   run.type("\r");
   await run.shows("esc close", 2);
@@ -100,11 +103,11 @@ test("the screen lists what is always allowed, and enter removes it", async () =
 test.each([
   [
     ["colour", "red"],
-    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
+    "No setting colour. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, inspect, inspect-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
   ],
   [
     ["notifications", "on"],
-    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
+    "No setting notifications. The settings are chat, model, thinking, explore-model, worker-model, summary-model, ask-first, judge-model, inspect, inspect-model, web-search, sandbox, cost-limit, compact-at, compact-idle, updates, motion.",
   ],
   [["chat", "yes"], "chat is on or off, not yes."],
   [["model", "none"], "No connected model none. The connected models are alpha/small, alpha/big, alpha/shared."],
@@ -147,6 +150,8 @@ test("the screen shows every value, changes a switch with enter and space, and c
       "Safety",
       "  Ask first              on",
       "  Judge model            automatic",
+      "  Inspect installs       on",
+      "  Inspect model          automatic",
       "  Sandbox                off",
       "",
       "Cost and size",

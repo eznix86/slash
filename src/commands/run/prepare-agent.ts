@@ -16,6 +16,7 @@ import { underHome } from "~/config/home.ts";
 import { COMMAND_NAME } from "~/config/name.ts";
 import { type ModelChoice, modelKey } from "~/config/settings.ts";
 import { chosenJudge } from "~/models/judge-models.ts";
+import { chosenInspector } from "~/models/inspect-models.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import { saveCurrentSession } from "~/sessions/current-session.ts";
@@ -87,7 +88,7 @@ export async function openLocal(
         place: place.kind,
         projectFolder: job?.kind === "copy" ? (folder) => projectFolderOf(job, folder) : undefined,
       }),
-      guard: guardOf(app, person, model.provider),
+      guard: guardOf(app, person, model),
       compaction: compactionSettingsOf(app),
       longCache: session.kind !== "aside",
     },
@@ -111,9 +112,19 @@ export async function openLocal(
 const jobSettingOf = (plan: JobPlan) =>
   plan.kind === "copy" ? { kind: plan.kind, original: plan.inOriginal, work: plan.work } : { kind: plan.kind };
 
-const guardOf = ({ settings, catalog, home, judgeTable }: App, person: boolean, provider: string) => ({
+const guardOf = (
+  { settings, catalog, home, judgeTable, inspectFrom }: App,
+  person: boolean,
+  { provider }: ModelChoice,
+) => ({
   person,
   judging: () => chosenJudge({ catalog, settings, judgeTable }, provider),
+  inspect: {
+    home: home.directory,
+    isOn: () => settings.isOn("inspect"),
+    inspector: () => chosenInspector({ catalog, settings, judgeTable }, provider),
+    from: inspectFrom,
+  },
   allowed: openAllowed(home.allowedFile, home.allowedLockFile),
   sandbox: { mode: () => settings.optionOf("sandbox"), slashHome: home.directory },
   asksBeforeRisky: () => settings.isOn("ask-first"),

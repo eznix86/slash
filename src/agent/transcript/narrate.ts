@@ -139,8 +139,9 @@ export function narrate(start: ConversationView, terminal: Surface, options: Nar
       const details = detailsOf(message.details);
       const progress = message.toolName === AGENT_TOOL ? details.progress : undefined;
       const subject = NAMED_BY_RESULT.includes(message.toolName) ? details.title : undefined;
-      const { judged, tried } = details;
-      const call = { id: message.toolCallId, name: message.toolName, args, output, progress, subject, judged, tried };
+      const { judged, tried, inspected } = details;
+      const found = { output, progress, subject, judged, tried, inspected };
+      const call = { id: message.toolCallId, name: message.toolName, args, ...found };
       terminal.tool({ ...call, ...outcomeOf(entry) });
     }
     if (message?.role !== "assistant") return;

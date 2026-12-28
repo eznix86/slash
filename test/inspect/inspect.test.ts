@@ -32,6 +32,9 @@ test("bun add reads each new package once, reports how far it is and what it cos
     read: 2,
     unread: 0,
     isReportMissing: false,
+    fresh: 2,
+    readNow: 2,
+    by: "faux/reader",
   });
   expect(world.progress).toEqual([
     { done: 0, total: 2 },

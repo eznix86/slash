@@ -1,6 +1,7 @@
 import { type EntryRecord, ToolResultEntry } from "@earendil-works/pi-durable";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { exchangeStart } from "~/agent/exchange-start.ts";
+import type { Inspecting } from "~/agent/questions/inspection-words.ts";
 import { AGENT_TOOL, type AgentProgress } from "~/console/components/agent-progress.ts";
 import type { ToolOutcome } from "~/console/components/tool-group.ts";
 import { isRecord } from "~/support/guards.ts";
@@ -38,13 +39,15 @@ function answeredCall(entry: EntryRecord) {
 }
 
 export function detailsOf(details: unknown) {
-  const { title, items, diff, judged, tried } = isRecord(details) ? details : {};
+  const { title, items, diff, judged, tried, inspected, inspecting } = isRecord(details) ? details : {};
   return {
     title: typeof title === "string" ? title : undefined,
     todos: Array.isArray(items) ? (items as ShownTodo[]) : undefined,
     changes: typeof diff === "string" ? changedLines(diff) : undefined,
     progress: isProgress(details) ? details : undefined,
     judged: typeof judged === "string" ? judged : undefined,
+    inspected: typeof inspected === "string" ? inspected : undefined,
+    inspecting: isRecord(inspecting) ? (inspecting as Inspecting) : undefined,
     tried: Array.isArray(tried) ? tried.filter((one) => typeof one === "string") : undefined,
   };
 }

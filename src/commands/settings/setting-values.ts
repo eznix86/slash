@@ -9,7 +9,6 @@ import {
   SETTINGS,
   type Setting,
   type TokensName,
-  UNSHOWN,
 } from "~/config/setting-table.ts";
 import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts";
 import { spelled } from "~/config/name.ts";
@@ -26,8 +25,7 @@ type Listed = { key: string; choice: ModelChoice };
 const UNITS: Record<string, number> = { "": 1, k: 1000, m: 1_000_000 };
 
 function offeredSettings({ notifies }: App) {
-  const shown = settingNames.filter((name) => !UNSHOWN.has(name));
-  return shown.filter((name) => notifies || !("needsNotifier" in SETTINGS[name]));
+  return settingNames.filter((name) => notifies || !("needsNotifier" in SETTINGS[name]));
 }
 
 export async function defaultModelOf({ settings, defaultModel }: App) {
@@ -140,7 +138,8 @@ export async function setFromText(given: App, typed: string, value: string) {
       break;
     case "judge": {
       const isWord = value === "ask" || value === "automatic";
-      await app.settings.saveJudge(isWord ? value : await judgeNamed(app, value), setting.name);
+      const named = setting.name === "judge-model" ? judgeNamed : chatNamed;
+      await app.settings.saveJudge(isWord ? value : await named(app, value), setting.name);
       break;
     }
     case "thinking":
@@ -161,6 +160,8 @@ export async function setFromText(given: App, typed: string, value: string) {
   }
   return rowOf(app, name);
 }
+
+const chatNamed = async (app: App, value: string) => connectedModel(await listModels(app), value);
 
 async function judgeNamed(app: App, value: string) {
   const models = await judgeModels(app);

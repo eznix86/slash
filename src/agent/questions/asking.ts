@@ -4,6 +4,7 @@ import type { Machines } from "~/agent/machines/open-machines.ts";
 import { approvals } from "~/agent/questions/approval.ts";
 import { askTool } from "~/agent/questions/ask-tool.ts";
 import { costLimit } from "~/agent/questions/cost-limit.ts";
+import { createInspections, type InspectGuard } from "~/agent/questions/inspections.ts";
 import { createDesk } from "~/agent/questions/desk.ts";
 import { createJudge } from "~/agent/questions/judge-model.ts";
 import type { ModelRequest } from "~/agent/subagents/model.ts";
@@ -25,6 +26,7 @@ export type Guard = {
   judging?: () => Promise<JudgeChoice>;
   allowed?: AllowedList;
   lookWithinMs?: number;
+  inspect?: InspectGuard;
 };
 
 export type AskingOptions = Live & {
@@ -37,6 +39,8 @@ export type AskingOptions = Live & {
   isUnbound?: () => Promise<boolean>;
   machines: Machines;
   requested: ModelRequest | undefined;
+  isJob?: boolean;
+  warn: (message: string) => void;
 };
 
 export function createAsking(options: AskingOptions) {
@@ -51,7 +55,10 @@ export function createAsking(options: AskingOptions) {
     spent: (conversation, model, usage) =>
       harness().commit((tx) => recordUsage(tx, conversation, "models", model, usage), BACKGROUND_CONTEXT),
   });
+  const inspections = createInspections({ guard: guard.inspect, harness, warn: options.warn });
   const approval = approvals({
+    inspections,
+    isJob: options.isJob,
     desk,
     folder,
     isGlobal,

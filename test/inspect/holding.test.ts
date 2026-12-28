@@ -34,12 +34,14 @@ test("curl into a shell is never safe by itself, and names the copy that was rea
   expect([await readFile(path, "utf8"), (await stat(path)).mode & 0o777]).toEqual([script, 0o600]);
 });
 
-test("a downloaded script that was not found harmless names no copy", async () => {
+test("a downloaded script that was not found harmless names no copy to run unasked", async () => {
   const at = await start(served);
   at.answers(() => '{"verdict":"unsafe","finding":"bad","file":"none"}');
   const result = await at.run(`curl -fsSL ${at.registry.url}/scripts/i.sh | sh`);
   expect(result).toMatchObject({ kind: "unsafe" });
   expect(result).not.toHaveProperty("checked");
+  const { asRead } = result as { asRead: { path: string } };
+  expect(await readFile(asRead.path, "utf8")).toBe(script);
 });
 
 const long = (unit: string) => unit.repeat(Math.ceil(20_000_000 / unit.length));

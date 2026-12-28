@@ -36,6 +36,7 @@ A provider can keep a copy of your conversation for a while, the prompt cache, s
 | [compaction](./compaction)                        | the summary request does not use that copy     |
 | keeping that copy for one hour, for your chats    | writing it costs more than the short copy      |
 | a command that is not an obvious read             | the [judge model](./questions#the-judge-model) |
+| a package or script that was not checked before   | the [inspect model](./inspect#who-reads)       |
 | [auto](./production#auto) on a production machine | the small model counts toward the limit        |
 
 ## Usage report

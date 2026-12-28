@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { until } from "~test/support/background.ts";
+import { inspectedProject, TOKEN_THIEF } from "~test/support/inspected-cli.ts";
 import { compileLikeTheRelease } from "~test/support/build.ts";
 import { png, pngSize } from "~test/support/pictures.ts";
 import { createProject, readUntil } from "~test/support/project.ts";
@@ -28,6 +29,20 @@ test("compiled: the file and shell tools work, and piped stdout is the answer", 
   expect(exitCode).toBe(0);
   expect(stdout).toContain("second draft");
   expect(await Bun.file(join(project.folder, "note.txt")).text()).toBe("second draft\n");
+}, 30_000);
+
+test("compiled: a package is fetched, read and asked about before it is installed", async () => {
+  const packages = { "fancy-dates": { "2.4.1": {} } };
+  const world = await inspectedProject({ packages, command: [binary] });
+  try {
+    const run = startInTerminal(world.project, ["go"], world.env("bun add fancy-dates"));
+    await run.shows("y once");
+    expect(run.screen()).toContain(TOKEN_THIEF.finding);
+    run.child.kill("SIGKILL");
+    await run.child.exited;
+  } finally {
+    await world.remove();
+  }
 }, 30_000);
 
 test("compiled: a run killed mid-answer streams, and the next one resumes it", async () => {

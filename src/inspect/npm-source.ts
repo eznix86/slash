@@ -103,9 +103,16 @@ function doubt({ name, version, resolved }: Locked, { services, registries }: As
   return resolved && !isOwnTarball(resolved, { name, version }, services.registry) ? NOT_ITS_OWN : undefined;
 }
 
+type Gathering = {
+  registry: Registry;
+  services: Services;
+  scratch: string;
+  isKnown: (known: { key: string; print: string }) => boolean;
+};
+
 export async function npmSource(
   install: NpmInstall,
-  { registry, services, scratch }: { registry: Registry; services: Services; scratch: string },
+  { registry, services, scratch, isKnown }: Gathering,
 ): Promise<Gathered> {
   const registries = await registriesOf(install, projectOf(install.folder), scratch);
   const asking = { registry, services, registries };
@@ -127,13 +134,15 @@ export async function npmSource(
         refused.push(refusal(shown, why));
         return;
       }
-      const listed = await publicVersion(registry, locked);
-      const integrity = locked.integrity ?? listed.integrity;
+      const key = `npm:${name}:${version}`;
+      const isSeen = locked.integrity !== undefined && isKnown({ key, print: locked.integrity });
+      const listed = isSeen ? undefined : await publicVersion(registry, locked);
+      const integrity = locked.integrity ?? listed?.integrity;
       if (!integrity) throw new Refusal("it has no checksum");
       const wasHere = tree.had.has(name);
       candidates.push({
         name: shown,
-        key: `npm:${name}:${version}`,
+        key,
         print: integrity,
         isAsked: tree.asked.has(name),
         wasHere,

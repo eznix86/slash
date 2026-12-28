@@ -43,16 +43,18 @@ const answered = (answer: Answer): Step => ({ kind: "answer", answer });
 const keyLine = (keys: AnswerKey[]) => `${keys.map(({ key, does }) => `${key} ${does}`).join(" · ")}: `;
 
 function approvalLines(question: Approval, counted: string) {
-  const { by, folder, production, subject, reason } = question;
+  const { by, folder, production, subject, reason, more, mark } = question;
+  const marks = [production ? "production" : undefined, mark].filter((word) => word !== undefined);
   const rule = ruleLine(question);
   return [
-    `⚠ ${titleOf(question)}${production ? "  production" : ""}${counted}`,
+    `⚠ ${titleOf(question)}${marks.map((word) => `  ${word}`).join("")}${counted}`,
     ...(by === undefined ? [] : [`  asked by ${exposed(by)}`]),
     ...(folder === undefined ? [] : [`  in ${exposed(folder)}`]),
     "",
     ...commandLines(subject),
     "",
     ...reasonLines(reason),
+    ...(more ? reasonLines(more) : []),
     ...(rule === undefined ? [] : ["", rule]),
   ];
 }

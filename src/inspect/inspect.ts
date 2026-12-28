@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { askModel, printable, promptOf } from "~/inspect/ask.ts";
 import { broughtIn } from "~/inspect/brought-in.ts";
 import type { Install, NpmInstall } from "~/inspect/install.ts";
-import { CHECK, isFromToday, type Line, openLog } from "~/inspect/log.ts";
+import { CHECK, isFromToday, type Known, type Line, openLog } from "~/inspect/log.ts";
 import { npmSource } from "~/inspect/npm-source.ts";
 import type { Quick } from "~/inspect/quick.ts";
 import { openRegistry, PUBLIC_REGISTRY, type Registry } from "~/inspect/registry.ts";
@@ -70,7 +70,8 @@ async function gathered(install: Install, registry: Registry, run: Gathering): P
     switch (install.kind) {
       case "npm":
         if (isKnownSafe(install, run.answers)) return { candidates: [], refused: [] };
-        return await npmSource(install, { registry, services, scratch });
+        const isKnown = (known: Known) => run.answers(known) !== undefined;
+        return await npmSource(install, { registry, services, scratch, isKnown });
       case "script":
         return await scriptSource(install, services, run.context.home);
       case "refused":
@@ -212,9 +213,19 @@ async function check(candidates: Candidate[], run: Run) {
 
 const ONLY_THE_COPY = "the server can send other code to curl, so only the checked copy was found harmless";
 
-async function summed(judged: Judged[], isReportMissing: boolean, tools: string[]): Promise<Inspection> {
+type Now = { fresh: number; readNow: number; by?: string };
+
+async function copiesOf(judged: Judged[]) {
+  const [only, ...others] = judged.filter((one) => one.copy);
+  if (!only || others.length > 0) return {};
+  const copy = await only.copy!();
+  return only.verdict === "safe" ? { checked: copy, asRead: copy } : { asRead: copy };
+}
+
+type Summing = { isReportMissing: boolean; tools: string[]; now: Now };
+
+async function summed(judged: Judged[], { isReportMissing, tools, now }: Summing): Promise<Inspection> {
   const copies = judged.filter((one) => one.copy && one.verdict === "safe");
-  const [only, ...others] = copies;
   const final = judged.map((one) =>
     copies.includes(one) ? { ...one, verdict: "unsure" as const, finding: ONLY_THE_COPY } : one,
   );
@@ -227,7 +238,8 @@ async function summed(judged: Judged[], isReportMissing: boolean, tools: string[
     read: final.filter((one) => one.read === "model").length,
     unread: final.filter((one) => one.verdict === "safe" && one.read === "quick").length,
     isReportMissing,
-    ...(only && others.length === 0 ? { checked: await only.copy!() } : {}),
+    ...(await copiesOf(judged)),
+    ...now,
   };
   const unsafe = of("unsafe");
   const findings = [...unsafe, ...of("unsure")];
@@ -235,6 +247,10 @@ async function summed(judged: Judged[], isReportMissing: boolean, tools: string[
   if (tools[0] !== undefined) return { kind: "unknown", tool: tools[0] };
   return final.length > 0 ? { kind: "safe", ...checked } : { kind: "nothing" };
 }
+
+const isWanted = (key: string, { only }: InspectContext) => !only || only.has(key);
+
+const refusedKey = (name: string) => `npm:${name.replace(/(?<=.)@(?=[^@]*$)/, ":")}`;
 
 async function inspected(installs: Install[], context: InspectContext, services: Services, scratch: string) {
   const registry = openRegistry(services);
@@ -244,10 +260,9 @@ async function inspected(installs: Install[], context: InspectContext, services:
   for (const install of installs) {
     found.push(await gathered(install, registry, { context, services, scratch, answers }));
   }
-  const candidates = [
-    ...new Map(found.flatMap((one) => one.candidates).map((one) => [`${one.key} ${one.print}`, one])).values(),
-  ];
-  const refused = found.flatMap((one) => one.refused);
+  const everyFound = found.flatMap((one) => one.candidates).filter(({ key }) => isWanted(key, context));
+  const candidates = [...new Map(everyFound.map((one) => [`${one.key} ${one.print}`, one])).values()];
+  const refused = found.flatMap((one) => one.refused).filter(({ name }) => isWanted(refusedKey(name), context));
   const tools = installs.flatMap((install) => (install.kind === "unknown" ? [install.tool] : []));
   const judged: Judged[] = refused.map((finding) => ({ ...finding, verdict: "unsure", read: "quick" }));
   const total = candidates.length;
@@ -304,17 +319,22 @@ async function inspected(installs: Install[], context: InspectContext, services:
   }
   await log.add(again);
 
+  const now: Now = { fresh: fresh.length, readNow: 0 };
   const run: Run = {
     context,
     services,
     scratch,
     async judged(candidate, answer, model) {
       if (model !== undefined) await log.add([lineOf(candidate, answer, model)]);
+      if (model && answer.read === "model") {
+        now.readNow++;
+        now.by = model;
+      }
       count({ ...about(candidate), ...answer });
     },
   };
   await check(fresh, run);
-  return summed(judged, asked.isMissing, tools);
+  return summed(judged, { isReportMissing: asked.isMissing, tools, now });
 }
 
 function installsIn(command: string, folder: string): Install[] {

@@ -1,10 +1,12 @@
 import type { Provider } from "@earendil-works/pi-ai/models";
+import { inspectorStep, PACKAGES_ABOUT, PACKAGES_QUESTION } from "~/auth/choose-inspector.ts";
 import { JUDGE_ABOUT, JUDGE_QUESTION, judgeStep, type Offering } from "~/auth/choose-judge.ts";
 import { providerOptions } from "~/auth/choose-provider.ts";
 import { authenticate, type SignIn } from "~/auth/connect.ts";
 import { mainStep } from "~/auth/guide-main.ts";
 import { kindSteps } from "~/auth/guide-models.ts";
 import { type Heading, sayReady, sayStopped } from "~/auth/guide-summary.ts";
+import type { JudgeName } from "~/config/setting-table.ts";
 import type { ModelChoice } from "~/config/settings.ts";
 import { clean } from "~/console/rendering/clean.ts";
 import { listModels } from "~/models/choose-default.ts";
@@ -21,26 +23,34 @@ export async function runGuide(app: Guided, visit: Visit) {
   using _keyboard = terminal.holdKeyboard();
   if (visit === "first") await settings.saveSetup("started");
   const checks = await settings.isOn("ask-first");
+  const inspects = await settings.isOn("inspect");
   try {
-    await guideSteps(app, visit, checks);
+    await guideSteps(app, { visit, checks, inspects });
   } catch (error) {
-    await sayStopped(app, { visit, checks });
+    await sayStopped(app, { visit, checks, inspects });
     throw error;
   }
   await settings.saveSetup("done");
-  await sayReady(app, checks);
+  await sayReady(app, { checks, inspects });
 }
 
-async function guideSteps(app: Guided, visit: Visit, checks: boolean) {
-  const titled = (step: number, title: string) => `${step} of ${checks ? 6 : 5}  ${title}`;
+type Guiding = { visit: Visit; checks: boolean; inspects: boolean };
+
+async function guideSteps(app: Guided, { visit, checks, inspects }: Guiding) {
+  const total = 5 + Number(checks) + Number(inspects);
+  const titled = (step: number, title: string) => `${step} of ${total}  ${title}`;
   const provider = { title: titled(1, "Connect a provider"), about: "The service that runs the models" };
   await providerStep(app, visit, provider);
   const own = { title: titled(2, "Your main model"), about: "Answers you and does the work" };
   const main = await mainStep(app, visit, own);
   await kindSteps(app, { visit, main, titled });
-  if (checks && (visit === "again" || !(await isJudgeSet(app)))) {
+  if (checks && (visit === "again" || !(await isSet(app, "judge-model")))) {
     const heading = { title: titled(6, JUDGE_QUESTION), about: JUDGE_ABOUT };
     await judgeStep(app, main.provider, { ...heading, isKept: visit === "again", isGuided: true });
+  }
+  if (inspects && (visit === "again" || !(await isSet(app, "inspect-model")))) {
+    const heading = { title: titled(total, PACKAGES_QUESTION), about: PACKAGES_ABOUT };
+    await inspectorStep(app, main.provider, { ...heading, isKept: visit === "again" });
   }
 }
 
@@ -75,8 +85,8 @@ async function signedIn(app: Guided, provider: Provider) {
   }
 }
 
-async function isJudgeSet({ settings, catalog }: Guided) {
-  const judge = await settings.savedJudge();
+async function isSet({ settings, catalog }: Guided, name: JudgeName) {
+  const judge = await settings.savedJudge(name);
   if (typeof judge !== "object") return judge !== undefined;
   return (await catalog.connectedIds()).has(judge.provider);
 }

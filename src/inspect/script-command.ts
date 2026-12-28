@@ -15,6 +15,8 @@ const SHEBANG = /^#!.*\b(sh|bash|zsh|dash|ksh|fish)\b/;
 
 const refused = (name: string, finding: string): Install => ({ kind: "refused", name, finding });
 
+const NOT_THERE = "it is not there yet, so it cannot be read";
+
 function pathOf(word: string, folder: string) {
   return word.startsWith("~/") ? resolve(homedir(), word.slice(2)) : resolve(folder, word);
 }
@@ -53,10 +55,9 @@ function file(word: Word | undefined, invocation: Invocation, folder: string): I
   if (word.isDynamic) return [refused("a script", "the script is named only when the command runs")];
   const path = pathOf(word.text, folder);
   if (invocation.fetched.has(path)) {
-    return [refused(word.text, "the same command downloads the script, so it cannot be checked first")];
+    return [refused(word.text, NOT_THERE)];
   }
-  if (!statSync(path, { throwIfNoEntry: false })?.isFile())
-    return [refused(word.text, "the script is not there to check")];
+  if (!statSync(path, { throwIfNoEntry: false })?.isFile()) return [refused(word.text, NOT_THERE)];
   if (namesPrivate(path) || namesPrivate(followed(path))) {
     return [refused(word.text, "it can hold secrets, so it is not sent to a model")];
   }
@@ -100,10 +101,22 @@ function isMissingProgram({ args, line }: Invocation, folder: string) {
   return !!head?.text.includes("/") && !head.isDynamic && !existsSync(pathOf(head.text, folder));
 }
 
-export function scriptInstalls(invocation: Invocation, folder: string, { isDownloading = false } = {}): Install[] {
+const SCRIPT_NAME = /\.(sh|bash|zsh|fish)$/;
+
+function madeHere({ program, args, line }: Invocation, folder: string, isMaking: boolean): Install[] {
+  const head = line.at(-args.length - 1);
+  if (!head?.text.includes("/") || head.isDynamic || head.text.includes("node_modules/")) return [];
+  if (existsSync(pathOf(head.text, folder)) || !(isMaking || SCRIPT_NAME.test(program))) return [];
+  return [refused(head.text, NOT_THERE)];
+}
+
+type Around = { isDownloading?: boolean; isMaking?: boolean };
+
+export function scriptInstalls(invocation: Invocation, folder: string, around: Around = {}): Install[] {
+  const { isDownloading = false, isMaking = false } = around;
   const found = sourcesIn(invocation, folder);
   if (found.length > 0) return found;
   const isUnsourced = remoteScript(invocation) || (isDownloading && isMissingProgram(invocation, folder));
-  if (!isUnsourced) return [];
+  if (!isUnsourced) return madeHere(invocation, folder, isMaking);
   return [refused(invocation.program, "it runs something that was downloaded, and that cannot be checked first")];
 }

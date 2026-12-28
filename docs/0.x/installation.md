@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh \
 /
 ```
 
-A short guide asks one question on each screen: your [provider](./providers), your main model, the models for [explore, worker](./subagents) and [summaries](./compaction#the-summary-model), and [who checks commands](./questions#the-judge-model). Enter takes the first row. Each answer is saved at once, so you can stop and go on later.
+A short guide asks one question on each screen: your [provider](./providers), your main model, the models for [explore, worker](./subagents) and [summaries](./compaction#the-summary-model), [who checks commands](./questions#the-judge-model) and [who reads new packages](./inspect#who-reads). Enter takes the first row. Each answer is saved at once, so you can stop and go on later.
 
 ## Run the setup again
 

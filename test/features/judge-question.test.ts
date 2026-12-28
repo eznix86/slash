@@ -36,19 +36,21 @@ async function answering(keys: string, args = ["hello"], env = {}) {
 test("the first start asks who checks commands after the provider and the model", async () => {
   await unasked([]);
   const run = startInTerminal(project, []);
-  await run.shows("1 of 6  Connect a provider");
+  await run.shows("1 of 7  Connect a provider");
   run.type("alpha\r");
   await run.shows("Enter Alpha API key");
   run.type("k\r");
-  await run.shows("2 of 6  Your main model");
+  await run.shows("2 of 7  Your main model");
   expect(run.screen()).not.toContain(QUESTION);
   run.type("\r");
   for (const step of [3, 4, 5]) {
-    await run.shows(`${step} of 6`);
+    await run.shows(`${step} of 7`);
     expect(run.screen()).not.toContain(QUESTION);
     run.type("\r");
   }
-  await run.shows(`6 of 6  ${QUESTION}`);
+  await run.shows(`6 of 7  ${QUESTION}`);
+  run.type("\r");
+  await run.shows("7 of 7  Who reads new packages?");
   run.type("\r");
 
   expect(await run.child.exited).toBe(0);

@@ -2,6 +2,7 @@ import type { Context } from "@earendil-works/chord/context";
 import type { HookApi } from "@earendil-works/pi-durable";
 import { commandFacts } from "~/agent/questions/command-facts.ts";
 import type { QuestionDesk, Verdict } from "~/agent/questions/desk.ts";
+import type { Held } from "~/agent/questions/inspections.ts";
 import type { Judge } from "~/agent/questions/judge-model.ts";
 import { isPlainRead } from "~/agent/questions/plain-read.ts";
 import { boundText } from "~/agent/questions/project-text.ts";
@@ -45,6 +46,7 @@ export type Looking = {
   isAnswered: boolean;
   api: HookApi;
   context: Context;
+  inspected?: Held;
 };
 
 async function verdictOn(command: string, place: Place, { desk, judge, api, context }: Looking) {
@@ -80,6 +82,8 @@ export async function localCommand(command: string, place: Place, looking: Looki
   const grant = commandGrant(command, place.cwd);
   const findings = fixed.findings.map((finding) => overWholeLine(finding, grant));
   if (!(await isAllAllowed(findings, looking))) return { findings, creates };
+  const { inspected } = looking;
+  if (inspected && (inspected.kind !== "safe" || inspected.isAlone)) return { findings: [], creates };
   if (await isSettled(command, place, findings, looking)) return { findings: [], creates };
   const verdict = await verdictOn(command, place, looking);
   if (verdict.kind === "safe") return { findings: [], creates };

@@ -184,10 +184,6 @@ export type OptionValue<Name extends OptionName = OptionName> = (typeof SETTINGS
 
 export const settingNames = Object.keys(SETTINGS) as SettingName[];
 
-const INSPECT_SHOWN = false;
-
-export const UNSHOWN: ReadonlySet<SettingName> = new Set(INSPECT_SHOWN ? [] : ["inspect", "inspect-model"]);
-
 const OLD_NAMES: Record<string, SettingName> = { "risky-actions": "ask-first" };
 
 export const settingNamed = (typed: string) => {

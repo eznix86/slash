@@ -13,6 +13,8 @@ Your data stays on your computer, except what a run sends out.
 | your model provider                                                             | the conversation: your messages, instructions, notes, todos, files that the agent read, command output |
 | the providers of your summary, explore and worker models, when you chose others | the conversation to summarize, or the task of the subagent and what it reads                           |
 | the provider of the judge model                                                 | see [the judge](#the-judge)                                                                            |
+| the npm registry and OSV ([osv.dev](https://osv.dev))                           | names and versions of public packages that are [checked](./inspect)                                    |
+| the provider of the inspect model                                               | the code of those packages and of [checked scripts](./inspect)                                         |
 | a [search service](./web#search-services)                                       | the search words, the number of results, and your key for it when you added one                        |
 | the server of a web page                                                        | the address that the agent opens                                                                       |
 | your machines                                                                   | the commands and files of the work there                                                               |

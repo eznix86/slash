@@ -39,7 +39,16 @@ async function checkedBy(app: Guided, named: Named): Promise<Pair[]> {
   return [{ name: "Checks", text: judge === "ask" ? "always ask me" : judge }];
 }
 
-async function savedRows(app: Guided, checks: boolean) {
+type Steps = { checks: boolean; inspects: boolean };
+
+async function readBy(app: Guided, named: Named): Promise<Pair[]> {
+  const model = await app.settings.savedJudge("inspect-model");
+  if (model === undefined) return [];
+  if (typeof model === "object") return [{ name: "Packages", text: named(model).text }];
+  return [{ name: "Packages", text: model === "ask" ? "always ask me" : model }];
+}
+
+async function savedRows(app: Guided, { checks, inspects }: Steps) {
   const named = await shownModels(app);
   const saved = await app.settings.savedModel();
   const main = saved && named(saved);
@@ -49,6 +58,7 @@ async function savedRows(app: Guided, checks: boolean) {
     if (choice !== undefined) rows.push({ name, text: choice ? named(choice).text : "same as the main model" });
   }
   if (checks) rows.push(...(await checkedBy(app, named)));
+  if (inspects) rows.push(...(await readBy(app, named)));
   return { rows, isMainLost: main?.isConnected === false };
 }
 
@@ -62,10 +72,10 @@ function commandRows(commands: Command[], columns: number, palette: Palette) {
   );
 }
 
-export async function sayReady(app: Guided, checks: boolean) {
+export async function sayReady(app: Guided, steps: Steps) {
   const columns = app.terminal.columns();
   const palette = createPalette(process.env);
-  const { rows, isMainLost } = await savedRows(app, checks);
+  const { rows, isMainLost } = await savedRows(app, steps);
   const lead = isMainLost ? "⚠ The main model is not connected" : `${palette.yes("✓")} slash is ready`;
   const commands: Command[] = [
     [spelled("setup"), "runs this guide again"],
@@ -87,11 +97,11 @@ const AGAIN = {
   again: [spelled("setup"), "runs the guide again"],
 } satisfies Record<Visit, Command>;
 
-type Stopped = { visit: Visit; checks: boolean };
+type Stopped = Steps & { visit: Visit };
 
-export async function sayStopped(app: Guided, { visit, checks }: Stopped) {
+export async function sayStopped(app: Guided, { visit, ...steps }: Stopped) {
   const connected = [...(await app.catalog.connectedIds())].map((id) => app.catalog.models.getProvider(id)?.name ?? id);
-  const { rows } = await savedRows(app, checks);
+  const { rows } = await savedRows(app, steps);
   if (connected.length === 0 && rows.length === 0) return;
   const columns = app.terminal.columns();
   const palette = createPalette(process.env);

@@ -7,7 +7,7 @@ export type FormRow = { label: string; value: string };
 export type Asked = { by?: string } & (
   | {
       kind: "approval";
-      verb: "Run" | "Write" | "Edit" | "Read" | "Search" | "Allow";
+      verb: "Run" | "Write" | "Edit" | "Read" | "Search" | "Allow" | "Install";
       machine?: string;
       host?: string;
       reason: string;
@@ -18,6 +18,9 @@ export type Asked = { by?: string } & (
       production?: boolean;
       lasting?: boolean;
       folder?: string;
+      isShort?: boolean;
+      mark?: "unsafe";
+      more?: string;
     }
   | {
       kind: "choice";
@@ -51,10 +54,10 @@ const isOptionalForm = (value: unknown) => value === undefined || (Array.isArray
 const isOptionalFlag = (value: unknown) => value === undefined || typeof value === "boolean";
 
 const ASKED = {
-  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder, lasting, exact, production }) =>
+  approval: ({ verb, reason, subject, ...rest }) =>
     [verb, reason, subject].every(isText) &&
-    [machine, host, terminal, covers, folder].every(isOptionalText) &&
-    [lasting, exact, production].every(isOptionalFlag),
+    [rest.machine, rest.host, rest.terminal, rest.covers, rest.folder, rest.mark, rest.more].every(isOptionalText) &&
+    [rest.lasting, rest.exact, rest.production, rest.isShort].every(isOptionalFlag),
   choice: ({ question, choices, several, form, production }) =>
     isText(question) &&
     Array.isArray(choices) &&

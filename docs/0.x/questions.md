@@ -51,7 +51,7 @@ slash asks before the agent:
 - shows [private data](./asked-rules#private-data), such as keys and `.env` files
 - writes into `.git`, or changes slash itself
 
-The [judge model](#the-judge-model) checks the commands that these rules do not settle, and can ask too. To turn asking off, set `Ask first` to off in the [settings](./settings). Production still asks.
+The [judge model](#the-judge-model) checks the commands that these rules do not settle, and can ask too. [Packages and scripts](./inspect) are read before they run. To turn asking off, set `Ask first` to off in the [settings](./settings). Production still asks.
 
 <a id="what-it-does-on-its-own"></a><a id="obvious-reads"></a>
 
@@ -60,7 +60,7 @@ The [judge model](#the-judge-model) checks the commands that these rules do not 
 slash reads, searches and edits your project without asking. An obvious read such as `ls`, `cat` or `git status` runs at once. Tests and builds usually run too. In your project, [`/ undo`](./undo) takes back what a run changed.
 
 ::: tip
-slash checks the command, not what a script does inside. When you do not know a script, ask the agent what it does before you say yes.
+When you do not know a script or a program, ask the agent what it does before you say yes.
 :::
 
 ## The judge model

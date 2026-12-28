@@ -11,7 +11,17 @@ export type Finding = { name: string; finding: string; file: string; candidate?:
 
 export type Copy = { path: string; sha256: string };
 
-export type Checked = { count: number; read: number; unread: number; isReportMissing: boolean; checked?: Copy };
+export type Checked = {
+  count: number;
+  read: number;
+  unread: number;
+  isReportMissing: boolean;
+  checked?: Copy;
+  asRead?: Copy;
+  fresh: number;
+  readNow: number;
+  by?: string;
+};
 
 export type Inspection =
   | { kind: "nothing" }
@@ -34,6 +44,7 @@ export type InspectContext = {
   withinMs?: number;
   room?: number;
   scanWithinMs?: number;
+  only?: ReadonlySet<string>;
 };
 
 export type Services = {

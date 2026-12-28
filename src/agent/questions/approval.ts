@@ -1,6 +1,8 @@
 import type { Context } from "@earendil-works/chord/context";
 import { defineDoc, defineExtension, hook, type HookApi, ToolTask } from "@earendil-works/pi-durable";
 import { type QuestionDesk, REPLY_WAKES, replyTo } from "~/agent/questions/desk.ts";
+import type { Held, Inspections } from "~/agent/questions/inspections.ts";
+import { reasonOf, toldAgent } from "~/agent/questions/inspection-words.ts";
 import type { Judge } from "~/agent/questions/judge-model.ts";
 import { localCommand, type Looking } from "~/agent/questions/local-command.ts";
 import {
@@ -51,7 +53,8 @@ const REFUSED =
 const nobodyCanApprove = (says: readonly string[]) =>
   `nobody can approve it here, so it did not run. ${says.map(sentence).join(" ")} Go on another way, or say in your answer that the user has to do it.`;
 
-function verdict(reply: Reply) {
+function verdict(reply: Reply, held: Held | undefined) {
+  const found = held && held.findings.length > 0 ? ` ${toldAgent(held.findings)}` : "";
   switch (reply.kind) {
     case "once":
     case "always":
@@ -59,10 +62,10 @@ function verdict(reply: Reply) {
       return undefined;
     case "refused": {
       const why = reply.reason ? ` Their reason: ${reply.reason}` : "";
-      return { block: `not allowed by the user.${why} ${REFUSED}` };
+      return { block: `not allowed by the user.${why} ${REFUSED}${found}` };
     }
     case "nobody":
-      return { block: nobodyCanApprove(["is risky"]) };
+      return { block: `${nobodyCanApprove(["is risky"])}${found}` };
     case "chosen":
     case "dismissed":
     case "goOn":
@@ -237,6 +240,29 @@ function reasonsFor(says: string[], isThere: boolean) {
 
 const PRODUCTION_RULES = new Set<Finding["rule"]>(["reachesProduction", "infrastructure"]);
 
+function inspectionQuestion(held: Held, command: string, by: string | undefined) {
+  return {
+    kind: "approval",
+    ...(by === undefined ? {} : { by }),
+    verb: held.verb,
+    isShort: true,
+    ...(held.kind === "unsafe" ? { mark: held.kind } : {}),
+    ...reasonOf(held.findings, held.notes),
+    subject: command,
+  } satisfies Asked;
+}
+
+type Approved = ReturnType<typeof approvalQuestion>;
+
+function withInspection({ question, grants }: Approved, held: Held | undefined) {
+  if (!held || held.findings.length === 0) return { question, grants };
+  const { reason, more } = reasonOf(held.findings, held.notes);
+  const { covers: _covers, exact: _exact, lasting: _lasting, ...once } = question;
+  const marked = held.kind === "unsafe" ? { mark: held.kind } : {};
+  const joined = { ...once, ...marked, reason: `${question.reason}\n${reason}`, ...(more ? { more } : {}) };
+  return { question: joined satisfies Asked, grants: {} };
+}
+
 function approvalQuestion({ risky, verb, by, machine, terminal, keeps, note }: Approval) {
   const open = risky.flatMap((part) => part.findings);
   const grants = open.flatMap(({ grant }) => (grant ? [grant] : []));
@@ -279,13 +305,22 @@ export type ApprovalOptions = {
   terminals: () => Terminals;
   machines: Machines;
   judge: Judge;
+  inspections: Inspections;
+  isJob?: boolean;
   lookWithinMs?: number;
 };
 
 export function approvals(options: ApprovalOptions) {
   const { desk, folder, isGlobal, person, isOn, isScheduledRun, rootId, terminals, machines, judge: judgeOf } = options;
   const { lookWithinMs = READY_WITHIN_MS, isConfined = async () => false } = options;
-  const { isUnbound = async () => false } = options;
+  const { isUnbound = async () => false, inspections, isJob = false } = options;
+
+  async function inspectionOf(call: ToolUse, reply: Reply | undefined, api: HookApi, context: Context) {
+    if (call.name !== "bash" || call.arguments.machine !== undefined) return undefined;
+    if (reply) return inspections.recall(api, context);
+    const cwd = (await api.agent(context)).cwd ?? folder;
+    return inspections.look(String(call.arguments.command), cwd, api, context);
+  }
 
   async function workspaceOn(name: string, context: Context): Promise<Workspace | undefined> {
     const late = AbortSignal.timeout(lookWithinMs);
@@ -357,7 +392,7 @@ export function approvals(options: ApprovalOptions) {
         beforeTool: async (call, api, context) => {
           if (!isGuarded(call.name)) return undefined;
           const reply = await replyTo(api, context);
-          const refusal = reply && verdict(reply);
+          const refusal = reply && verdict(reply, await inspections.recall(api, context));
           if (refusal) return refusal;
           const saved = await machines.latest();
           const named = call.arguments.machine;
@@ -380,7 +415,10 @@ export function approvals(options: ApprovalOptions) {
             if (machine?.production || PRODUCTION_RULES.has(rule)) return false;
             return (await everywhere()).keys.includes(grant.everywhere ?? grant.key);
           };
-          const looking = { desk, judge: judgeOf, isAllowed, isAnswered: reply !== undefined, api, context };
+          const inspected = await inspectionOf(call, reply, api, context);
+          const run = inspected?.runs ? { arguments: { ...call.arguments, command: inspected.runs } } : undefined;
+          const answered = { isAnswered: reply !== undefined, inspected };
+          const looking = { desk, judge: judgeOf, isAllowed, ...answered, api, context };
           const { parts, terminal } = await findingsFor(call, looking, { machine, saved, isAuto });
           const open = async (findings: Finding[]) => {
             const settled = await Promise.all(findings.map(async (one) => !isAuto && (await isAllowed(one))));
@@ -400,25 +438,43 @@ export function approvals(options: ApprovalOptions) {
             risky = onProduction(risky, ruled.why);
           }
           const reasons = unique(risky.flatMap((part) => part.findings).map((finding) => finding.says));
-          if (reasons.length === 0) {
+          const isDoubted = !reply && inspected && inspected.kind !== "safe";
+          const doubt = isDoubted && (inspected.kind === "unsafe" || (await isOn())) ? inspected : undefined;
+          if (reasons.length === 0 && !doubt) {
             await desk.noteMade(unique(parts.flatMap((part) => part.creates)), context);
-            return undefined;
+            if (reply?.kind === "once" && inspected) await inspections.accept(inspected);
+            return run;
           }
-          if (!person) return { block: nobodyCanApprove(reasons) };
-          const { damaged, keeps } = await everywhere();
+          if (!person || (doubt && isJob)) {
+            if (!doubt) return { block: nobodyCanApprove(reasons) };
+            inspections.noted(doubt);
+            const why = reasons.length > 0 ? reasons : ["was not found safe"];
+            return { block: `${nobodyCanApprove(why)} ${toldAgent(doubt.findings)}` };
+          }
           const by = await asker(api, call.arguments.background === true, context);
+          if (doubt && reasons.length === 0) {
+            await desk.ask(api.taskId, inspectionQuestion(doubt, String(call.arguments.command), by), context);
+            return { sleep: { signals: REPLY_WAKES } };
+          }
+          const { damaged, keeps } = await everywhere();
           const verb = VERBS[call.name];
           const note = damaged === undefined ? undefined : desk.sayOnce(damaged);
-          const { question, grants } = approvalQuestion({ risky, verb, by, machine, terminal, keeps, note });
+          const asking = approvalQuestion({ risky, verb, by, machine, terminal, keeps, note });
+          const { question, grants } = withInspection(asking, inspected);
           await desk.ask(api.taskId, question, context, grants);
           return { sleep: { signals: REPLY_WAKES } };
         },
         afterTool: async (call, result, api, context) => {
-          if (call.name !== "bash" || result.diagnostics?.some(({ code }) => code === "blocked")) return undefined;
+          if (call.name !== "bash") return undefined;
+          const isBlocked = result.diagnostics?.some(({ code }) => code === "blocked") === true;
+          const isStopped = result.diagnostics?.some(({ code }) => code === "aborted") === true;
+          const inspected = await inspections.after(result, !isBlocked && !isStopped, api, context);
+          if (isBlocked) return inspected;
           const judgement = (await judgedBefore(api, context))?.judgement;
-          if (judgement?.kind !== "safe" || (await replyTo(api, context))) return undefined;
-          const details = isRecord(result.details) ? result.details : {};
-          return { ...result, details: { ...details, judged: `${judgement.by}: safe` } };
+          if (judgement?.kind !== "safe" || (await replyTo(api, context))) return inspected;
+          const marked = inspected ?? result;
+          const details = isRecord(marked.details) ? marked.details : {};
+          return { ...marked, details: { ...details, judged: `${judgement.by}: safe` } };
         },
       }),
     ],

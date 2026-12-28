@@ -160,8 +160,8 @@ test("a connected provider can be disconnected", async () => {
 }, 30_000);
 
 async function passes(run: ReturnType<typeof startInTerminal>) {
-  for (const step of [3, 4, 5]) {
-    await run.shows(`${step} of 5`);
+  for (const step of [3, 4, 5, 6]) {
+    await run.shows(`${step} of 6`);
     run.type("\r");
   }
 }
@@ -170,14 +170,14 @@ test("on a terminal, a run for a provider that is not connected goes to its sign
   project = await createProject({ connected: [] });
   await project.save({ asksBeforeRisky: false });
   const run = startInTerminal(project, ["hello"]);
-  await run.shows("1 of 5  Connect a provider");
-  expect(run.display()).toMatch(/▀{11}\n\n1 of 5  Connect a provider/);
+  await run.shows("1 of 6  Connect a provider");
+  expect(run.display()).toMatch(/▀{11}\n\n1 of 6  Connect a provider/);
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("2 of 5  Your main model");
+  await run.shows("2 of 6  Your main model");
   run.type("\r");
   await passes(run);
   expect(await run.child.exited).toBe(0);
@@ -191,13 +191,13 @@ test("on a terminal with nothing connected, / alone leads to a provider and a mo
   project = await createProject({ connected: [] });
   await project.save({ asksBeforeRisky: false });
   const run = startInTerminal(project, []);
-  await run.shows("1 of 5  Connect a provider");
+  await run.shows("1 of 6  Connect a provider");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("2 of 5  Your main model");
+  await run.shows("2 of 6  Your main model");
   run.type("\r");
   await passes(run);
   expect(await run.child.exited).toBe(0);
@@ -212,13 +212,13 @@ test("with nothing connected, --model says so, and on a terminal connects before
   expect(piped.stderr).toEndWith("/: No model is connected yet. Run / providers to connect one.\n");
 
   const run = startInTerminal(project, ["--model", "big", "hello"]);
-  await run.shows("1 of 5  Connect a provider");
+  await run.shows("1 of 6  Connect a provider");
   run.type("alpha");
   run.type("\r");
   await run.shows("Enter Alpha API key");
   run.type("k");
   run.type("\r");
-  await run.shows("2 of 5  Your main model");
+  await run.shows("2 of 6  Your main model");
   run.type("\r");
   await passes(run);
   expect(await run.child.exited).toBe(0);

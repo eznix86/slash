@@ -32,6 +32,7 @@ export type ToolCall = {
   progress?: AgentProgress;
   subject?: string;
   judged?: string;
+  inspected?: string;
   tried?: string[];
 } & ToolOutcome;
 
@@ -136,10 +137,19 @@ export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Pal
   const yours = calls.filter((call) => call.name === USER_COMMAND);
   const others = calls.filter((call) => call.name !== AGENT_TOOL && call.name !== USER_COMMAND);
   return [
-    ...layoutOthers(others, columns, palette, layout),
+    ...layoutOthers(others, columns, palette, layout).map((section) => noted(section, columns, palette)),
     ...layoutAgents(agents, columns, palette, layout),
     ...yours.map((call) => ({ call, ...userCommandRows(call, columns, palette, isShown) })),
   ];
+}
+
+function noted(section: Laid, columns: number, palette: Palette): Laid {
+  const { call, command, lines } = section;
+  if (!call?.inspected) return section;
+  const row = palette.dim(cut(`  ${clean(call.inspected)}`, columns));
+  if (command) return { ...section, command: [...command, row] };
+  const [head = "", ...rest] = lines;
+  return { ...section, lines: [head, row, ...rest] };
 }
 
 function userCommandRows(call: ToolCall, columns: number, palette: Palette, isShown: boolean) {

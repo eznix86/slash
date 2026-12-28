@@ -46,6 +46,7 @@ export type CliOptions = {
   defaultModel: ModelChoice;
   judgeTable?: AppOptions["judgeTable"];
   mainTable?: AppOptions["mainTable"];
+  inspectFrom?: AppOptions["inspectFrom"];
   offeredJudges?: AppOptions["offeredJudges"];
   clock?: Clock;
   notifier?: Notifier;
@@ -59,14 +60,15 @@ function helpFor({ isTTY, columns }: NodeJS.WriteStream) {
 
 export async function runCli(options: CliOptions): Promise<number> {
   const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
-  const { judgeTable, offeredJudges, mainTable } = options;
+  const { judgeTable, offeredJudges, mainTable, inspectFrom } = options;
   const terminal = createTerminal();
   try {
     const [flag, socket] = argv;
     if (flag === HOST_FLAG && socket !== undefined) {
       const home = await openHome();
       if (release !== undefined) keepRunningProgram(runningProgram, home.directory, version);
-      await agentHost({ home, providers, defaultModel, judgeTable, terminal, clock, notifier }, socket);
+      const hosted = { home, providers, defaultModel, judgeTable, inspectFrom, terminal, clock, notifier };
+      await agentHost(hosted, socket);
       return 0;
     }
     endQuietlyOnClosedPipe(process.stdout, process.stderr);
@@ -86,7 +88,7 @@ export async function runCli(options: CliOptions): Promise<number> {
     terminal.setMotion(await settings.isOn("motion").catch(() => true));
     if (readsKeys(action)) await terminal.askBackground();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
-    const judging = { judgeTable, offeredJudges, mainTable };
+    const judging = { judgeTable, offeredJudges, mainTable, inspectFrom };
     const app = () => openApp({ home, providers, defaultModel, ...judging, terminal, clock, notifier, release });
     if (action.kind === "help") {
       if (argv.length === 0 && (await startedFirst(app()))) return 0;

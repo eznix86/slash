@@ -233,6 +233,8 @@ export async function openAgent(options: AgentOptions, context: Context) {
     isScheduledRun: (context) => schedules.isAnswering(context),
     machines,
     requested: options.requestedModel,
+    warn,
+    isJob: options.job !== undefined,
     isConfined: confined.isOn,
     isUnbound: limits.isUnbound,
   });

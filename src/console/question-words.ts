@@ -24,15 +24,16 @@ const NOUNS = {
   Read: " file",
   Search: " path",
   Allow: "",
+  Install: "",
 } satisfies Record<Approval["verb"], string>;
 
 export const identityOf = (question: Question) => JSON.stringify(question);
 
-export function titleOf({ verb, machine, host, terminal }: Approval) {
+export function titleOf({ verb, machine, host, terminal, isShort }: Approval) {
   const inside = terminal === undefined ? "" : ` in ${exposed(terminal)}`;
   const at = host === undefined ? "" : ` (${exposed(host)})`;
   const there = machine === undefined ? "" : ` on ${exposed(machine)}${at}`;
-  return `${verb} this${inside || there ? `${inside}${there}` : NOUNS[verb]}?`;
+  return `${verb} this${inside || there ? `${inside}${there}` : isShort ? "" : NOUNS[verb]}?`;
 }
 
 export const commandLines = (subject: string) => subject.split("\n").map((line) => `  ${exposed(line)}`);

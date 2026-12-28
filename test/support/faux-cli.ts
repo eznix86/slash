@@ -160,7 +160,21 @@ const moving = () => {
   );
 };
 
+const commands = JSON.parse(process.env.COMMANDS ?? "[]") as string[];
+
+const delegated = play({
+  parent: (request, ...rest) =>
+    resultsIn(request).length === 0
+      ? handOver({ kind: "worker", title: "set it up", task: "install" })
+      : report(request, ...rest),
+  child: (request) =>
+    resultsIn(request).length === 0 ? calling("bash", { command: commands[0]! }) : reportsResults(request),
+} as Play);
+
 const scripts: Record<string, FauxResponseStep[]> = {
+  delegated: Array.from({ length: 6 }, () => delegated),
+  backgrounded: [calling("bash", { command: commands[0] ?? "", background: true }), report, report, report],
+  installing: [...commands.map((command) => bash(command)), results],
   moving: [...moving(), results, report, report, report],
   talking: [
     saying("first line\n", "until [ -e closed ]; do sleep 0.02; done"),
@@ -407,13 +421,20 @@ if (process.argv.includes(HOST_FLAG)) appendFileSync(join(process.env.SLASH_HOME
 
 registerBunOAuthFlows();
 alpha.setResponses(scripts[process.env.FAUX_SCRIPT ?? "report"] ?? []);
-beta.setResponses(scripts.report ?? []);
+const inspected = process.env.INSPECT_ANSWER;
+const inspecting: FauxResponseStep = inspected === "hang" ? never : () => fauxAssistantMessage(inspected!);
+const inspects = Array.from({ length: 50 }, () => inspecting);
+beta.setResponses(inspected ? inspects : (scripts.report ?? []));
 
 process.exitCode = await runCli({
   notifier: notifierInto(process.env.ALERT_FILE),
   clock: patientForCard(hintingAfter(process.env.HINT_AFTER)),
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma, anthropicProvider(), ollamaProvider()],
+  inspectFrom: {
+    registry: process.env.INSPECT_FROM ?? "http://127.0.0.1:1",
+    reports: process.env.INSPECT_FROM ?? "http://127.0.0.1:1",
+  },
   judgeTable: judgeTable.map((row) => ({ ...row, recommended: row.provider === process.env.RECOMMENDED_JUDGE })),
   offeredJudges,
   mainTable: JSON.parse(process.env.MAIN_TABLE ?? "[]"),

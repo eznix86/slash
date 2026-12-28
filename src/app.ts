@@ -5,6 +5,7 @@ import { FileCredentialStore } from "~/auth/credentials.ts";
 import type { Home } from "~/config/home.ts";
 import { type ModelChoice, openSettings } from "~/config/settings.ts";
 import type { Terminal } from "~/console/terminal.ts";
+import type { InspectGuard } from "~/agent/questions/inspections.ts";
 import { JUDGE_TABLE, type ListedJudge, OFFERED_JUDGES, type OfferedJudge } from "~/models/judge-models.ts";
 import { MAIN_TABLE } from "~/models/main-models.ts";
 import type { Alert, Notifier } from "~/support/alert.ts";
@@ -13,11 +14,14 @@ import { messageOf } from "~/support/message-of.ts";
 import { runningProgram } from "~/updates/programs.ts";
 import { version } from "~root/package.json";
 
+type InspectFrom = InspectGuard["from"];
+
 export type AppOptions = {
   home: Home;
   providers: readonly Provider[];
   defaultModel: ModelChoice;
   judgeTable?: readonly ListedJudge[];
+  inspectFrom?: InspectFrom;
   mainTable?: readonly ModelChoice[];
   offeredJudges?: readonly OfferedJudge[];
   terminal: Terminal;
@@ -34,6 +38,7 @@ export function openApp(options: AppOptions) {
     home,
     defaultModel,
     judgeTable,
+    inspectFrom: options.inspectFrom,
     mainTable,
     offeredJudges,
     terminal,

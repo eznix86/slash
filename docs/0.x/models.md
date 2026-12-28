@@ -10,7 +10,7 @@ Choose the model that answers you:
 / models
 ```
 
-It lists the models of your connected [providers](./providers), then asks how much the model thinks, when it can think. The choice applies to every folder. To choose the models for subagents and summaries too, run [`/ setup`](./installation#run-the-setup-again).
+It lists the models of your connected [providers](./providers), then asks how much the model thinks, when it can think. The choice applies to every folder. To choose the models for subagents, summaries and [reading outside code](./inspect#who-reads) too, run [`/ setup`](./installation#run-the-setup-again).
 
 Without a choice, the model is `anthropic/claude-opus-5-6`. When its provider is not connected but another one is, a run offers the model list. Without a terminal it stops and points to `/ models`.
 

@@ -279,3 +279,22 @@ test("with 16 colors, production stands out in reverse", () => {
 
   expect(texts(asking, 80, 20).join("\n")).toContain("\x1b[7;1mproduction");
 });
+
+test("an inspection with more findings than three shows the rest with ctrl+o", () => {
+  const found: Question = {
+    id: 1,
+    kind: "approval",
+    verb: "Install",
+    isShort: true,
+    mark: "unsafe",
+    reason: "one\ntwo\nthree",
+    more: "four\nfive",
+    subject: "npm ci",
+  };
+  const { questionPanel, rows } = screen(found);
+  expect(rows()).toContain("⚠ Install this?  unsafe");
+  expect(rows()).toContain("2 more lines · ctrl+o shows all");
+  expect(rows()).not.toContain("five");
+  expect(questionPanel.expand()).toBe(true);
+  expect(rows()).toContain("five");
+});

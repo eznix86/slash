@@ -37,6 +37,7 @@ import { chooseThinking } from "~/models/choose-thinking.ts";
 import { describePlace, type Place } from "~/sessions/place.ts";
 import { modelNames } from "~/models/model-names.ts";
 import { modelOptions } from "~/models/model-options.ts";
+import { chooseInspector } from "~/auth/choose-inspector.ts";
 import { chooseJudge } from "~/auth/choose-judge.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { Interrupted } from "~/support/interrupt.ts";
@@ -220,7 +221,10 @@ async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | 
     case "model":
       return chooseModel(app, setting.name, chatModel);
     case "judge":
-      return app.settings.saveJudge(await chooseJudge(app), setting.name);
+      return app.settings.saveJudge(
+        await (setting.name === "judge-model" ? chooseJudge(app) : chooseInspector(app)),
+        setting.name,
+      );
     case "thinking": {
       const { model, levels, name: modelName } = await thinkingOfDefault(app);
       if (levels.length < 2) return app.terminal.note(`${modelName} has no thinking levels`);
