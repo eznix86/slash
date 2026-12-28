@@ -20,6 +20,7 @@ const PAGES_0X = [
       page("Chat", "chat"),
       page("Sessions", "sessions"),
       page("slash asks first", "questions"),
+      page("The judge model", "judge-model"),
       page("Sandbox", "sandbox"),
       page("Undo", "undo"),
       page("Your own commands (!)", "your-commands"),
@@ -31,9 +32,11 @@ const PAGES_0X = [
     text: "doing more at once",
     items: [
       page("Background tasks", "background-runs"),
+      page("What a job changes", "job-changes"),
       page("Parallel work in a chat", "background-work"),
       page("Subagents", "subagents"),
       page("Schedules", "schedules"),
+      page("Notifications", "notifications"),
     ],
   },
   {
@@ -49,6 +52,7 @@ const PAGES_0X = [
     text: "configure",
     items: [
       page("Settings", "settings"),
+      page("Colors and simple terminals", "display"),
       page("AGENTS.md", "agents-md"),
       page("Compaction", "compaction"),
       page("Web", "web"),
@@ -59,6 +63,7 @@ const PAGES_0X = [
     items: [
       page("Command line", "command-line"),
       page("Words and keys", "words-and-keys"),
+      page("What is asked, exactly", "asked-rules"),
       page("Tools of the agent", "tools"),
       page("Files", "files"),
     ],

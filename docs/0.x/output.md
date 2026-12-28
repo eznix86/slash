@@ -54,4 +54,4 @@ A part that is unknown or zero is left out. For more about cost, see [Usage and 
 
 ## Colors
 
-Green marks your messages, running work and key names. A red dot marks a failed step. The colors [follow your terminal](./settings#themes-and-simple-terminals), and `NO_COLOR` turns them off.
+Green marks your messages, running work and key names. A red dot marks a failed step. The colors [follow your terminal](./display), and `NO_COLOR` turns them off.

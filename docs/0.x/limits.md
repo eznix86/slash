@@ -48,6 +48,6 @@ A task whose copy holds changes that were not delivered is kept, also past 50.
 ## Good to know
 
 - An image over 2000 x 2000 pixels, or about 4.5 MB, is made smaller before the model gets it. Your file does not change.
-- Screen readers have little support in terminals. With one, pipe slash, for example `/ <prompt> | cat`. Piped output is complete plain text.
+- Screen readers have little support in terminals. With one, pipe slash, for example `/ <prompt> | cat`. Piped output is complete plain text. To answer questions, set `TERM=dumb` instead and get plain lines.
 - slash runs with your rights and [asks first](./questions) before a step that is hard to take back. You can also turn on the experimental [sandbox](./sandbox).
 - On Linux with `systemd-coredump`, stop with Ctrl+C. Ctrl+\ can take half a minute, because the system writes a crash dump.
