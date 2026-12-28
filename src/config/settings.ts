@@ -2,6 +2,7 @@ import { rename, writeFile } from "node:fs/promises";
 import { shownPath } from "~/config/home.ts";
 import { spelled } from "~/config/name.ts";
 import {
+  type JudgeName,
   type ModelName,
   type OptionName,
   type OptionValue,
@@ -106,10 +107,11 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
   const setOn = (name: SwitchName, on: boolean) => save(() => ({ [SETTINGS[name].key]: on }));
   const saveModelOf = (name: ModelName, model: ModelChoice | null) => save(() => ({ [SETTINGS[name].key]: model }));
 
-  async function savedJudge() {
-    return (await load())?.[SETTINGS["judge-model"].key] ?? undefined;
+  async function savedJudge(name: JudgeName = "judge-model") {
+    return (await load())?.[SETTINGS[name].key] ?? undefined;
   }
-  const saveJudge = (judge: JudgeSetting) => save(() => ({ [SETTINGS["judge-model"].key]: judge }));
+  const saveJudge = (judge: JudgeSetting, name: JudgeName = "judge-model") =>
+    save(() => ({ [SETTINGS[name].key]: judge }));
 
   async function optionOf<Name extends OptionName>(name: Name) {
     return ((await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default) as OptionValue<Name>;

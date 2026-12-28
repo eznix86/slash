@@ -220,7 +220,7 @@ async function openChoice(app: App, name: SettingName, chatModel: ModelChoice | 
     case "model":
       return chooseModel(app, setting.name, chatModel);
     case "judge":
-      return app.settings.saveJudge(await chooseJudge(app));
+      return app.settings.saveJudge(await chooseJudge(app), setting.name);
     case "thinking": {
       const { model, levels, name: modelName } = await thinkingOfDefault(app);
       if (levels.length < 2) return app.terminal.note(`${modelName} has no thinking levels`);

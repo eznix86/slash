@@ -87,6 +87,22 @@ export const SETTINGS = {
     default: "automatic",
     note: "Decides which commands are asked about. It costs money on each new command",
   },
+  inspect: {
+    group: "Safety",
+    kind: "switch",
+    key: "inspectsInstalls",
+    text: "Inspect installs",
+    default: true,
+    note: "Checks outside packages and scripts before they are installed or run",
+  },
+  "inspect-model": {
+    group: "Safety",
+    kind: "judge",
+    key: "inspectModel",
+    text: "Inspect model",
+    default: "automatic",
+    note: "Reads outside code before it is installed. It costs money on each new package",
+  },
   "web-search": {
     group: "General",
     kind: "search",
@@ -161,11 +177,16 @@ type NamesOf<Kind> = {
 }[SettingName];
 export type SwitchName = NamesOf<"switch">;
 export type ModelName = NamesOf<"model">;
+export type JudgeName = NamesOf<"judge">;
 export type TokensName = NamesOf<"tokens">;
 export type OptionName = NamesOf<"option">;
 export type OptionValue<Name extends OptionName = OptionName> = (typeof SETTINGS)[Name]["values"][number];
 
 export const settingNames = Object.keys(SETTINGS) as SettingName[];
+
+const INSPECT_SHOWN = false;
+
+export const UNSHOWN: ReadonlySet<SettingName> = new Set(INSPECT_SHOWN ? [] : ["inspect", "inspect-model"]);
 
 const OLD_NAMES: Record<string, SettingName> = { "risky-actions": "ask-first" };
 

@@ -9,6 +9,7 @@ import {
   SETTINGS,
   type Setting,
   type TokensName,
+  UNSHOWN,
 } from "~/config/setting-table.ts";
 import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts";
 import { spelled } from "~/config/name.ts";
@@ -25,7 +26,8 @@ type Listed = { key: string; choice: ModelChoice };
 const UNITS: Record<string, number> = { "": 1, k: 1000, m: 1_000_000 };
 
 function offeredSettings({ notifies }: App) {
-  return settingNames.filter((name) => notifies || !("needsNotifier" in SETTINGS[name]));
+  const shown = settingNames.filter((name) => !UNSHOWN.has(name));
+  return shown.filter((name) => notifies || !("needsNotifier" in SETTINGS[name]));
 }
 
 export async function defaultModelOf({ settings, defaultModel }: App) {
@@ -66,7 +68,7 @@ export async function screenValue(app: App, { name, value }: SettingRow<SettingN
       return choice ? nameOf(choice) : SAME_AS_CONVERSATION;
     }
     case "judge": {
-      const judge = await app.settings.savedJudge();
+      const judge = await app.settings.savedJudge(setting.name);
       return typeof judge === "object" ? nameOf(judge) : value;
     }
     default:
@@ -88,7 +90,7 @@ async function valueOf(app: App, name: SettingName) {
     case "search":
       return searchSummary(app);
     case "judge":
-      return shownJudge((await app.settings.savedJudge()) ?? SETTINGS["judge-model"].default);
+      return shownJudge((await app.settings.savedJudge(setting.name)) ?? SETTINGS[setting.name].default);
     case "thinking":
       return (await thinkingOfDefault(app)).inEffect ?? "none";
     case "amount": {
@@ -138,7 +140,7 @@ export async function setFromText(given: App, typed: string, value: string) {
       break;
     case "judge": {
       const isWord = value === "ask" || value === "automatic";
-      await app.settings.saveJudge(isWord ? value : await judgeNamed(app, value));
+      await app.settings.saveJudge(isWord ? value : await judgeNamed(app, value), setting.name);
       break;
     }
     case "thinking":

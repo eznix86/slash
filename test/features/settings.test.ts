@@ -67,6 +67,12 @@ test("a script sets each setting by name and value", async () => {
   expect((await saved()).workerModel).toBeNull();
 });
 
+test.each(["inspect", "inspect-model"])("the setting %s is not offered yet", async (name) => {
+  const { stderr, exitCode } = await project.run("report", ["settings", name, "on"]);
+  expect(stderr).toContain(`No setting ${name}.`);
+  expect(exitCode).not.toBe(0);
+});
+
 test("the old name risky-actions sets ask-first, and the judge model can be chosen and unset", async () => {
   const set = async (name: string, value: string) => (await project.run("report", ["settings", name, value])).stderr;
   expect(await set("risky-actions", "off")).toBe("ask-first: off\n");
