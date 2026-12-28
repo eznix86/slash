@@ -17,6 +17,7 @@ import type { Finding, Judged, Place, ToolUse, Workspace } from "~/agent/risk/fi
 import { judge, judgeCommand, runsSlash } from "~/agent/risk/judge.ts";
 import { hiddenFindings } from "~/agent/risk/hidden.ts";
 import { productionFindings } from "~/agent/risk/machines.ts";
+import { PRODUCTION_SENTENCE, sentence } from "~/agent/risk/sentence.ts";
 import type { Arguments } from "~/agent/terminals/action.ts";
 import { checkedAs, furthest, toApprove, type Typed } from "~/agent/terminals/permission.ts";
 import type { ShellLine } from "~/agent/terminals/shell-lines.ts";
@@ -43,8 +44,8 @@ export const SubagentDoc = defineDoc<{ title: string }>({
 const REFUSED =
   "It did not run. Do not try it another way: go on without it, or say in your answer that it is still to do.";
 
-const nobodyCanApprove = (reason: string) =>
-  `nobody can approve it here. It ${reason}, so it did not run. Go on another way, or say in your answer that the user has to do it.`;
+const nobodyCanApprove = (says: readonly string[]) =>
+  `nobody can approve it here, so it did not run. ${says.map(sentence).join(" ")} Go on another way, or say in your answer that the user has to do it.`;
 
 function verdict(reply: Reply) {
   switch (reply.kind) {
@@ -57,7 +58,7 @@ function verdict(reply: Reply) {
       return { block: `not allowed by the user.${why} ${REFUSED}` };
     }
     case "nobody":
-      return { block: nobodyCanApprove("is risky") };
+      return { block: nobodyCanApprove(["is risky"]) };
     case "chosen":
     case "dismissed":
     case "goOn":
@@ -168,8 +169,8 @@ async function typedParts({ lines, where, row, isEntered }: Typed, judging: Judg
 const onProduction = (parts: Part[], why: string) =>
   parts.map((part) => ({
     ...part,
-    findings: part.findings.map((finding) =>
-      finding === ON_PRODUCTION ? { ...finding, says: `${finding.says}: ${why}` } : finding,
+    findings: part.findings.flatMap((finding) =>
+      finding === ON_PRODUCTION ? [finding, { rule: finding.rule, says: why }] : [finding],
     ),
   }));
 
@@ -185,6 +186,19 @@ type Approval = {
   note: string | undefined;
 };
 
+function isAsRun({ subject, findings }: Part, tool: string, machine: Machine | undefined) {
+  const run = [subject, subject.trim()].map((text) => text.replaceAll("\n", "↵"));
+  const named = [...run, ...run.map((text) => `${tool} ${text}`)];
+  const there = machine ? named.map((text) => `${text} on ${machineName(machine)}`) : [];
+  return findings.every(({ grant }) => !grant || [...named, ...there].includes(grant.covers));
+}
+
+function reasonsFor(says: string[], isThere: boolean) {
+  if (!isThere) return says.map(sentence);
+  const others = says.filter((one) => one !== ON_PRODUCTION.says);
+  return others.length > 0 ? others.map(sentence) : [PRODUCTION_SENTENCE];
+}
+
 const PRODUCTION_RULES = new Set<Finding["rule"]>(["reachesProduction", "infrastructure"]);
 
 function approvalQuestion({ risky, verb, by, machine, terminal, keeps, note }: Approval) {
@@ -194,15 +208,20 @@ function approvalQuestion({ risky, verb, by, machine, terminal, keeps, note }: A
   const elsewhere = unique(open.flatMap((finding) => finding.folder ?? []));
   const isProduction = machine?.production === true || open.some(({ rule }) => PRODUCTION_RULES.has(rule));
   const lasting = keeps && isCovered && !isProduction;
+  const isThere = machine?.production === true || open.includes(ON_PRODUCTION);
+  const exact = risky.every((part) => isAsRun(part, verb.toLowerCase(), machine));
+  const says = unique(open.map((finding) => finding.says));
   const question = {
     kind: "approval",
     ...(by === undefined ? {} : { by }),
     ...(machine ? asNamed(machine) : {}),
     verb,
-    reason: unique([...open.map((finding) => finding.says), ...(note ? [note] : [])]).join(", "),
-    subject: risky.map((part) => part.subject).join("\n"),
+    ...(isThere ? { production: true } : {}),
+    reason: [...reasonsFor(says, isThere && machine !== undefined), ...(note ? [note] : [])].join("\n"),
+    subject: risky.map((part) => part.subject).join("\n\n"),
     ...(terminal === undefined ? {} : { terminal }),
     ...(isCovered ? { covers: unique(grants.map((grant) => grant.covers)).join(", ") } : {}),
+    ...(isCovered && exact ? { exact } : {}),
     ...(lasting ? { lasting } : {}),
     ...(elsewhere.length > 0 ? { folder: elsewhere.join(", ") } : {}),
   } satisfies Asked;
@@ -343,7 +362,7 @@ export function approvals(options: ApprovalOptions) {
             await desk.noteMade(unique(parts.flatMap((part) => part.creates)), context);
             return undefined;
           }
-          if (!person) return { block: nobodyCanApprove(reasons.join(" and ")) };
+          if (!person) return { block: nobodyCanApprove(reasons) };
           const { damaged, keeps } = await everywhere();
           const by = await asker(api, call.arguments.background === true, context);
           const verb = VERBS[call.name];

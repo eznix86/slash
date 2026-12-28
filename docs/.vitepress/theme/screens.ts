@@ -1,4 +1,4 @@
-export type Tone = "dim" | "typed" | "added" | "removed" | "pressed";
+export type Tone = "dim" | "typed" | "added" | "removed" | "warning" | "pressed";
 export type Part = string | [tone: Tone, text: string];
 type Line = Part[];
 
@@ -96,8 +96,12 @@ export const SCREENS: Screen[] = [
       [["dim", "├ "], "Ran on web1 · du -xhd1 /var", ["dim", " · haiku-5-5: safe"]],
       [["dim", "└ "], "Ran on web1 · journalctl --disk-usage", ["dim", " · haiku-5-5: safe"]],
       BLANK,
-      ["● Run this on web1? works on a production machine: haiku-5-5 says it deletes old logs"],
+      [["warning", "⚠"], " Run this on web1?  ", ["warning", "production"]],
+      BLANK,
       ["  journalctl --vacuum-size=200M"],
+      BLANK,
+      ["  The model haiku-5-5 says it deletes old logs."],
+      BLANK,
       [["pressed", "y"], " once ", ["dim", "· "], ["removed", "n"], " no"],
       BLANK,
       ["● Ran on web1 · journalctl --vacuum-size=200M ", ["dim", "✓"]],

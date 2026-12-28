@@ -35,8 +35,11 @@ function screen(...questions: Question[]) {
   });
   const press = (text: string) =>
     [...text].map((char) => questionPanel.press({ name: "text", text: char })).every((taken) => taken);
-  const pause = () => jest.advanceTimersByTime(PAUSE_MS);
   const rows = () => Bun.stripANSI(texts(questionPanel, 80, 20).join("\n"));
+  const pause = () => {
+    jest.advanceTimersByTime(PAUSE_MS);
+    if (questions[0]?.kind === "approval") rows();
+  };
   return { questionPanel, answers, press, pause, rows, user };
 }
 
@@ -74,14 +77,14 @@ test("the answer keys are listed once the question takes them", () => {
   const { pause, rows } = screen(approval(1, "git push origin"));
   expect(rows()).not.toContain("y once");
   pause();
-  expect(rows()).toContain("y once · a always in this session: git push origin · n no");
+  expect(rows()).toContain("a allows: git push origin\ny once · a in this session · n no");
 });
 
 test("a question that a cannot cover does not offer it and does not take it", () => {
   const { answers, press, pause, rows } = screen(approval(1));
   pause();
   expect(rows()).toContain("y once · n no");
-  expect(rows()).not.toContain("a always");
+  expect(rows()).not.toContain("a in this session");
   expect(press("a")).toBe(false);
   expect(answers).toEqual([]);
 });
@@ -120,17 +123,13 @@ test("a question takes no key while the user has text to send or clear, and says
   expect(answers).toEqual([[1, { kind: "once" }]]);
 });
 
-test("a text for a that is longer than two rows is not written out", () => {
-  const short = screen(approval(1, "x".repeat(90)));
-  short.pause();
-  expect(short.rows()).toContain("x".repeat(40));
-  const long = screen(approval(1, "x".repeat(200)));
+test("a rule that is longer than two rows is cut, and ctrl+o shows all of it", () => {
+  const long = screen(approval(1, "x".repeat(300)));
   long.pause();
-  expect(long.rows()).toContain("y once · a always in this session: this same command · n no");
-  expect(long.rows()).not.toContain("xxx");
-  const folder = screen({ ...approval(1, "x".repeat(200)), verb: "Write" } as Question);
-  folder.pause();
-  expect(folder.rows()).toContain("a always in this session: this same folder");
+  expect(long.rows()).toContain("more lines · ctrl+o shows all");
+  expect(long.rows()).not.toContain("x".repeat(250));
+  expect(long.questionPanel.expand()).toBe(true);
+  expect(long.rows().replaceAll("\n", "")).toContain("x".repeat(300));
 });
 
 test("a question whose answer could not be sent is shown again", async () => {
@@ -141,12 +140,12 @@ test("a question whose answer could not be sent is shown again", async () => {
   expect(rows()).toBe("");
   await Promise.resolve();
   await Promise.resolve();
-  expect(rows()).toContain("Run this? pushes to a remote");
+  expect(rows()).toContain("⚠ Run this command?");
 });
 
 test.each([
-  [{ machine: "web1", host: "deploy@web1.example.com" }, "Run this on web1 (deploy@web1.example.com)? pushes"],
-  [{ machine: "web1.example.com" }, "Run this on web1.example.com? pushes"],
+  [{ machine: "web1", host: "deploy@web1.example.com" }, "Run this on web1 (deploy@web1.example.com)?"],
+  [{ machine: "web1.example.com" }, "Run this on web1.example.com?"],
 ])("a question names the machine, and its host once: %j", (there, line) => {
   const { pause, rows } = screen({ ...approval(1), ...there } as Question);
   pause();
@@ -164,7 +163,7 @@ test("an approval names its terminal, its machine and the host of the machine", 
     machine: "web1",
     host: "deploy@web1.invalid",
   } satisfies Question;
-  expect(screen(question).rows()).toContain("Run this in t1 on web1 (deploy@web1.invalid)? pushes to a remote");
+  expect(screen(question).rows()).toContain("Run this in t1 on web1 (deploy@web1.invalid)?");
   expect(isQuestions([question])).toBe(true);
   expect(isQuestions([{ ...question, terminal: 1 }])).toBe(false);
 });
@@ -226,11 +225,11 @@ test("a form shows aligned rows between the title and the choices, wrapped under
   const { questionPanel } = screen(choiceOf(form));
   const rows = texts(questionPanel, 30, 20).map(Bun.stripANSI);
   expect(rows.slice(0, 6)).toEqual([
-    "● Add this machine?",
+    "⚠ Add this machine?",
     "  Host    root@very-long-very-",
     "          long-very-long-very-",
     "          long-very-long-name",
-    "  Folder  one two",
+    "  Folder  one two<U+001B>[2J",
     "  › Add it · a normal machine",
   ]);
 });

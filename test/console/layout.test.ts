@@ -95,7 +95,7 @@ test.each([
   jest.advanceTimersByTime(1000);
   const lines = texts(live.lines(80, { isQuiet: false })!);
   live.activity.hide();
-  const head = lines.findIndex((line) => line.startsWith("● "));
+  const head = lines.findIndex((line) => line.startsWith("⚠ "));
   expect(lines[head - 1] === "").toBe(isApart);
   expect(live.inputHeight(80)).toBe(lines.length - 1);
 });
@@ -198,7 +198,7 @@ test("a word longer than the window breaks, and copies whole", () => {
 
 const running = (subject: string): Question => ({ ...approval, reason: "pushes", subject });
 const commandOf = (subject: string, columns: number) => {
-  const rows = panel(running(subject), 24).rows(columns, 20).slice(1);
+  const rows = panel(running(subject), 24).rows(columns, 20).slice(2);
   return rows.slice(
     0,
     rows.findIndex((row) => row.text === ""),

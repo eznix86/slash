@@ -62,9 +62,9 @@ test.each([false, true])(
   async (asksBeforeRisky) => {
     await settings(asksBeforeRisky, shop);
     const results = await alone([opened(), typed("ssh shop\n"), opened("ssh shop"), typed('ssh "$HOST"\n')]);
-    expect(results[1]).toContain("It reaches shop, a production machine, so it did not run.");
-    expect(results[2]).toContain("It reaches shop, a production machine, so it did not run.");
-    expect(results[3]).toContain("It may reach a production machine: the host is not known, so it did not run.");
+    expect(results[1]).toContain("so it did not run. It reaches shop, a production machine.");
+    expect(results[2]).toContain("so it did not run. It reaches shop, a production machine.");
+    expect(results[3]).toContain("so it did not run. It may reach a production machine: the host is not known.");
   },
 );
 
@@ -76,7 +76,7 @@ test("with asking off, a line that cannot be read is refused while a machine is 
     [terminal({ action: "type", id: "t1", keys: ["up", "enter"] })],
   ]);
   for (const refused of results.slice(1)) {
-    expect(refused).toContain("It may reach a production machine: the line cannot be read, so it did not run.");
+    expect(refused).toContain("so it did not run. It may reach a production machine: the line cannot be read.");
   }
 });
 
@@ -84,7 +84,7 @@ test("a line from the history of the shell is always asked about", async () => {
   await settings(true);
   const results = await alone([opened(), typed("echo one\n"), typed("!!\n")]);
   expect(results[2]).toContain(
-    "It runs a line from the history of the shell, which cannot be read, so it did not run.",
+    "so it did not run. It runs a line from the history of the shell, which cannot be read.",
   );
 });
 
@@ -92,8 +92,8 @@ test("with asking off, a typed ssh to a production machine is asked, and only y 
   await settings(false, shop);
   const run = asked([opened(), typed("ssh shop\n")]);
   await run.shows("y once");
-  expect(run.display()).toContain("Run this in t1? reaches shop, a production machine");
-  expect(run.display()).not.toContain("a always");
+  expect(run.display()).toContain("Run this in t1?\n\n  ssh shop\n\n  It reaches shop, a production machine.");
+  expect(run.display()).not.toContain("a in this session");
   run.type("n");
   await run.shows("Why not?");
   run.type("\r");
@@ -109,11 +109,11 @@ test("while ssh to a production machine is in front, each typed line is asked, a
   const offered = (question: string) =>
     until(() => run.display().includes(`${question}\n\ny once · n no`) || undefined);
   await run.shows("y once");
-  expect(run.display()).toContain("Run this? reaches web1, a production machine");
+  expect(run.display()).toContain("It reaches web1, a production machine.");
   run.type("y");
-  await offered("Run this in t1? works on a production machine\n  first");
+  await offered("Run this in t1?  production\n\n  first\n\n  It works on a production machine.");
   run.type("y");
-  await offered("Run this in t1? works on a production machine\n  second");
+  await offered("Run this in t1?  production\n\n  second\n\n  It works on a production machine.");
   expect(await Bun.file(written).text()).toBe("first\n");
   run.type("n");
   await run.shows("Why not?");

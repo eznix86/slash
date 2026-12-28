@@ -43,10 +43,10 @@ export function machineRows(machine: Machine) {
   ];
 }
 
-type Form = { question: string; choices: Choice[]; rows: { label: string; value: string }[] };
+type Form = { question: string; choices: Choice[]; rows: { label: string; value: string }[]; production?: boolean };
 
-export function formOf({ question, choices, rows }: Form): Asked {
-  return { kind: "choice", question, choices, several: false, form: rows };
+export function formOf({ question, choices, rows, production }: Form): Asked {
+  return { kind: "choice", question, choices, several: false, form: rows, ...(production ? { production } : {}) };
 }
 
 export type Confirmed = { kind: "chosen"; label: string } | { kind: "declined" } | { kind: "corrected"; words: string };

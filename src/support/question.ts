@@ -14,10 +14,19 @@ export type Asked = { by?: string } & (
       subject: string;
       terminal?: string;
       covers?: string;
+      exact?: boolean;
+      production?: boolean;
       lasting?: boolean;
       folder?: string;
     }
-  | { kind: "choice"; question: string; choices: Choice[]; several: boolean; form?: FormRow[] }
+  | {
+      kind: "choice";
+      question: string;
+      choices: Choice[];
+      several: boolean;
+      form?: FormRow[];
+      production?: boolean;
+    }
   | { kind: "cost"; spent: number; limit: number; next: number }
 );
 
@@ -39,16 +48,19 @@ const isFormRow = (value: unknown) => isRecord(value) && isText(value.label) && 
 
 const isOptionalForm = (value: unknown) => value === undefined || (Array.isArray(value) && value.every(isFormRow));
 
+const isOptionalFlag = (value: unknown) => value === undefined || typeof value === "boolean";
+
 const ASKED = {
-  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder, lasting }) =>
+  approval: ({ verb, machine, host, reason, subject, terminal, covers, folder, lasting, exact, production }) =>
     [verb, reason, subject].every(isText) &&
     [machine, host, terminal, covers, folder].every(isOptionalText) &&
-    (lasting === undefined || typeof lasting === "boolean"),
-  choice: ({ question, choices, several, form }) =>
+    [lasting, exact, production].every(isOptionalFlag),
+  choice: ({ question, choices, several, form, production }) =>
     isText(question) &&
     Array.isArray(choices) &&
     choices.every(isChoice) &&
     typeof several === "boolean" &&
+    isOptionalFlag(production) &&
     isOptionalForm(form),
   cost: ({ spent, limit, next }) => [spent, limit, next].every(isNumber),
 } satisfies Record<Asked["kind"], (value: Record<string, unknown>) => boolean>;

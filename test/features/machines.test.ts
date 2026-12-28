@@ -113,7 +113,7 @@ test("without a terminal a production machine can be read and every change is re
   ]);
   expect(results[0]).toBe("port 80\n");
   for (const refused of results.slice(1))
-    expect(refused).toContain("It works on a production machine, so it did not run.");
+    expect(refused).toContain("so it did not run. It works on a production machine.");
   expect(await readFile(join(project.root, "config"), "utf8")).toBe("port 80\n");
   expect(await Bun.file(join(project.root, "ran")).exists()).toBe(false);
 });
@@ -197,7 +197,7 @@ test("edits of a link and of its target in one step are both kept", async () => 
 test("one production entry marks every machine of that host", async () => {
   await save(remote(), { host: "alpha", name: "web2", production: true });
   const { results } = await called([[["bash", { machine: "web1", command: "touch ran" }]]]);
-  expect(results[0]).toContain("It works on a production machine, so it did not run.");
+  expect(results[0]).toContain("so it did not run. It works on a production machine.");
   expect(await Bun.file(join(project.root, "ran")).exists()).toBe(false);
 });
 
@@ -218,13 +218,13 @@ test("on a production machine every change asks, with the machine in the line an
   ];
   const run = startInTerminal(project, ["go"], { FAUX_CALLS: JSON.stringify(calls) });
   await run.shows("y once");
-  expect(run.display()).toContain("Run this on web1 (alpha)? works on a production machine, pushes to a remote");
-  expect(run.display()).not.toContain("a always");
+  expect(run.display()).toContain("Run this on web1 (alpha)?  production\n\n  git push\n\n  It pushes to a remote.");
+  expect(run.display()).not.toContain("a in this session");
   run.type("n");
   await run.shows("Why not?");
   const armed = run.screen().split("y once").length;
   run.type("\r");
-  await run.shows("Write this on web1 (alpha)? works on a production machine");
+  await run.shows("Write this on web1 (alpha)?  production");
   await run.shows("y once", armed);
   run.type("y");
   expect(await run.child.exited).toBe(0);
@@ -235,7 +235,7 @@ test("without a terminal a change on a machine counts as outside the folder", as
   await save(remote());
   await asking(true);
   const { results } = await called([[["write", { machine: "web1", path: "../there.txt", content: "x" }]]]);
-  expect(results[0]).toContain("It changes things outside this folder, so it did not run.");
+  expect(results[0]).toContain("so it did not run. It changes things outside this folder.");
   expect(await Bun.file(join(project.root, "../there.txt")).exists()).toBe(false);
 });
 
@@ -254,8 +254,8 @@ test("without a terminal the start folder of a machine is free for changes, and 
   ]);
   expect(await readFile(join(project.root, "config"), "utf8")).toBe("port 81\n");
   expect(results[2]).toBe("y\n");
-  expect(results[3]).toContain("It writes over a file that git cannot bring back, so it did not run.");
-  expect(results[4]).toContain("It changes things outside this folder, so it did not run.");
+  expect(results[3]).toContain("so it did not run. It writes over a file that git cannot bring back.");
+  expect(results[4]).toContain("so it did not run. It changes things outside this folder.");
   expect(await Bun.file(join(elsewhere, "there.txt")).exists()).toBe(false);
   await rm(elsewhere, { recursive: true, force: true });
 });
@@ -264,13 +264,13 @@ test("a machine that starts in the home folder has no free folder", async () => 
   await save({ ...remote(), folder: "~" });
   await asking(true);
   const { results } = await called([[["write", { machine: "web1", path: "slash-never-written", content: "x" }]]]);
-  expect(results[0]).toContain("It changes things outside this folder, so it did not run.");
+  expect(results[0]).toContain("so it did not run. It changes things outside this folder.");
 });
 
 test("with asking off, a command here that reaches a production machine is still asked", async () => {
   await save({ ...remote(), production: true });
   const { results } = await called([[["bash", { command: 'ssh -F "$SLASH_SSH_CONFIG" alpha true && touch ran' }]]]);
-  expect(results[0]).toContain("It reaches web1, a production machine, so it did not run.");
+  expect(results[0]).toContain("so it did not run. It reaches web1, a production machine.");
   expect(await Bun.file(join(project.folder, "ran")).exists()).toBe(false);
 });
 

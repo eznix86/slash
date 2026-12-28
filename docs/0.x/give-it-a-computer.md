@@ -76,9 +76,11 @@ Stay in the same folder. The next `/` there goes on with the same conversation, 
 Now slash asks before each step:
 
 ```text
-● Run this on web1 (root@web1.example.com)? works on a
-  production machine, deletes files that git cannot bring back
+⚠ Run this on web1 (root@web1.example.com)?  production
+
   rm /etc/cron.d/sysupd
+
+  It deletes files that git cannot bring back.
 
 y once · n no
 ```

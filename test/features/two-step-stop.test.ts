@@ -93,7 +93,7 @@ test("Ctrl+C closes a choice, also before it takes answer keys, and the answer g
 
 test("Esc refuses an approval without a reason, and a second press stops the answer", async () => {
   const run = start([[bash("git push origin main")], [bash(running("pid"))]]);
-  await run.shows("Run this?");
+  await run.shows("Run this command?");
   run.type(ESCAPE);
   await pid("pid");
   run.type(CTRL_C);

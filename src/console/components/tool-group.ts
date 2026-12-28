@@ -4,13 +4,13 @@ import { fitted } from "~/console/components/group-fit.ts";
 import { runDot } from "~/console/components/run-dot.ts";
 import type { AgentProgress } from "~/console/components/agent-progress.ts";
 import { hasReport, layoutAgents } from "~/console/components/agent-rows.ts";
-import { type CommandDetails, commandRows, outputRows } from "~/console/components/command-details.ts";
+import { type CommandDetails, commandLines, outputRows } from "~/console/components/command-details.ts";
 import { type Output, outputLines } from "~/console/components/command-output.ts";
 import { type Tool, TERMINAL_TOOL, toolNamed, USER_COMMAND, wordsOf } from "~/console/components/tool-words.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
-import { toRows } from "~/console/rendering/rows.ts";
+import { exactRows, toRows } from "~/console/rendering/rows.ts";
 import type { Block } from "~/console/rendering/screen.ts";
 import { counted } from "~/support/counted.ts";
 import type { ShownTodo } from "~/todos/list.ts";
@@ -58,9 +58,9 @@ export function createToolGroup(palette: Palette, options: ToolGroupOptions = {}
   function layout(columns: number) {
     const sections = layoutToolGroup(calls, columns, palette, { isShown: details.shown });
     const rowsOf = (lines: string[]) => lines.flatMap((line) => toRows(line, columns));
-    const measured = sections.map(({ call, lines, output }) => ({
+    const measured = sections.map(({ call, command, lines, output }) => ({
       call,
-      rows: rowsOf(lines),
+      rows: [...exactRows(command?.join("\n") ?? "", columns), ...rowsOf(lines)],
       output: output && { rows: rowsOf(output.lines), trunk: output.trunk },
     }));
     return fitted(measured, height(), palette);
@@ -123,7 +123,12 @@ export function hasDetail(call: ToolCall, columns: number) {
 
 export type ToolLayout = { isShown: boolean };
 
-type Laid = { call: ToolCall | undefined; lines: string[]; output?: { lines: string[]; trunk: string } };
+type Laid = {
+  call: ToolCall | undefined;
+  command?: string[];
+  lines: string[];
+  output?: { lines: string[]; trunk: string };
+};
 
 export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
   const { isShown } = layout;
@@ -133,22 +138,22 @@ export function layoutToolGroup(calls: ToolCall[], columns: number, palette: Pal
   return [
     ...layoutOthers(others, columns, palette, layout),
     ...layoutAgents(agents, columns, palette, layout),
-    ...yours.map((call) => ({ call, lines: userCommandRows(call, columns, palette, isShown) })),
+    ...yours.map((call) => ({ call, ...userCommandRows(call, columns, palette, isShown) })),
   ];
 }
 
 function userCommandRows(call: ToolCall, columns: number, palette: Palette, isShown: boolean) {
   const command = String(call.args.command);
   const end = ` · ${call.subject}`;
-  const [verb, bullet] = ["You ran", `${palette.text("●")} `];
-  const head = isShown
-    ? commandRows({ verb, command, mark: end, branch: bullet, trunk: "" }, columns, palette)
-    : [`${bullet}${palette.text(verb)} ${palette.muted(`${cut(flatten(command), columns - 10 - end.length)}${end}`)}`];
+  const short = `${palette.text("● You ran")} ${palette.muted(`${cut(flatten(command), columns - 10 - end.length)}${end}`)}`;
+  const ran = { verb: "You ran", command, mark: end, branch: `${palette.text("●")} `, trunk: "" };
+  const whole = isShown ? commandLines(ran, palette) : undefined;
+  const head = whole ? [] : [short];
   const output = outputRows({ output: call.output, trunk: "" }, columns, palette);
-  if (isShown || output.length <= SHOWN_OF_YOURS) return [...head, ...output];
+  if (isShown || output.length <= SHOWN_OF_YOURS) return { command: whole, lines: [...head, ...output] };
   const hidden = output.length - SHOWN_OF_YOURS;
   const more = palette.dim(`… ${counted(hidden, "line")} more`);
-  return [...head, more, ...output.slice(-SHOWN_OF_YOURS)];
+  return { lines: [...head, more, ...output.slice(-SHOWN_OF_YOURS)] };
 }
 
 function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layout: ToolLayout): Laid[] {
@@ -188,11 +193,11 @@ function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layo
     const paint = verbPaint(call, palette);
     const details = commandDetails(call, { branch, trunk, paint, mark: `${judgedMark(call)}${mark}` });
     const plain = { ...details, trunk: isGroup ? (isLast ? "  " : "│ ") : "" };
-    const command = commandRows(plain, columns, palette);
-    if (running >= 0 && index > running) return { call, lines: command };
+    const command = commandLines(plain, palette);
+    if (running >= 0 && index > running) return { call, command, lines: [] };
     const output = outputRows(plain, columns, palette);
-    if (call.state !== "running") return { call, lines: [...command, ...output] };
-    return { call, lines: command, output: { lines: output, trunk: plain.trunk } };
+    if (call.state !== "running") return { call, command, lines: output };
+    return { call, command, lines: [], output: { lines: output, trunk: plain.trunk } };
   });
   if (!isGroup) return sections;
   const summary = `${runDot(calls, palette)} ${renderSummary(calls, columns - 2, palette)}`;
@@ -200,7 +205,8 @@ function layoutOthers(calls: ToolCall[], columns: number, palette: Palette, layo
 }
 
 export function renderToolGroup(calls: ToolCall[], columns: number, palette: Palette, layout = { isShown: false }) {
-  return layoutToolGroup(calls, columns, palette, layout).flatMap(({ lines, output }) => [
+  return layoutToolGroup(calls, columns, palette, layout).flatMap(({ command = [], lines, output }) => [
+    ...command,
     ...lines,
     ...(output?.lines ?? []),
   ]);

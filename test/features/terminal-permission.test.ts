@@ -25,7 +25,7 @@ async function alone(script: string) {
 const asked = (script: string) => startInTerminal(project, ["go"], { ...env(), FAUX_SCRIPT: script });
 
 const refusals = (text: string) =>
-  text.split("Tool call blocked: nobody can approve it here. It pushes to a remote, so it did not run.").length - 1;
+  text.split("Tool call blocked: nobody can approve it here, so it did not run. It pushes to a remote.").length - 1;
 
 test("without a person a risky line in a shell, and a risky command to open, are refused", async () => {
   const { stdout } = await alone("risky");
@@ -37,10 +37,9 @@ test("without a person a risky line in a shell, and a risky command to open, are
 test("the question names the terminal and the line, and yes types it", async () => {
   const run = asked("risky");
   await run.shows("y once");
-  expect(run.display()).toContain("Run this in t1? pushes to a remote");
-  expect(run.display()).toContain("  git push origin main");
+  expect(run.display()).toContain("Run this in t1?\n\n  git push origin main\n\n  It pushes to a remote.");
   run.type("y");
-  await shown(run, /Run this\? pushes to a remote[\s\S]*y once/);
+  await shown(run, /Run this command\?\n\n  git push origin main\n\n  It pushes to a remote\.[\s\S]*y once/);
   run.type("n");
   await run.shows("Why not?");
   run.type("\r");
@@ -59,16 +58,18 @@ test("a line inside another shell is judged without the folder, and cannot be al
   await Bun.write(`${project.folder}/build/out`, "x");
   const run = asked("inside");
   await run.shows("y once");
-  expect(run.display()).toContain("Run this in t1? deletes files that git cannot bring back");
+  expect(run.display()).toContain(
+    "Run this in t1?\n\n  rm -rf build\n\n  It deletes files that git cannot bring back.",
+  );
   expect(run.display()).toContain("└ Typing in t1 · bash rm -rf build");
-  expect(run.display()).not.toContain("a always");
+  expect(run.display()).not.toContain("a in this session");
   run.type("n");
   await run.shows("Why not?");
   run.type("\r");
   expect(await run.child.exited).toBe(0);
 });
 
-const nobody = (says: string) => `Tool call blocked: nobody can approve it here. It ${says}, so it did not run.`;
+const nobody = (says: string) => `Tool call blocked: nobody can approve it here, so it did not run. It ${says}.`;
 
 test("text with a control character is not typed", async () => {
   const { stdout } = await alone("control");
@@ -97,9 +98,10 @@ test("enter on a line that keys changed is always asked about", async () => {
 test("the question about a line that keys changed shows the row on the screen", async () => {
   const run = asked("unread");
   await run.shows("y once");
-  expect(run.display()).toContain("Run this in t1? runs a line that cannot be read, because keys changed it");
-  expect(run.display()).toMatch(/\n {2}[^\n]*\$\n/);
-  expect(run.display()).not.toContain("a always");
+  expect(run.display()).toMatch(
+    /Run this in t1\?\n\n {2}[^\n]*\$\n\n {2}It runs a line that cannot be read, because keys changed it\./,
+  );
+  expect(run.display()).not.toContain("a in this session");
   run.type("n");
   await run.shows("Why not?");
   run.type("\r");

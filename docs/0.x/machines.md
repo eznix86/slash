@@ -49,7 +49,7 @@ slash saves only the host, name, folder and marks, in `~/.slash/machines.json`. 
 - When a command has ended but a background program still writes, slash reads at most one more second.
 - After a lost connection, a command is not sent again. The error says that it may have run.
 - `write` keeps the owner and the mode of a file. It refuses what is not a regular file, such as `/dev/null`. For a file of another user, a file whose group a new copy would not get, or a folder that you cannot write in, it writes into the file itself.
-- A question names the machine and, when the name differs, its host: `Run this on web1 (ada@web1.example.com)?`.
+- A question names the machine and, when the name differs, its host: `⚠ Run this on web1 (ada@web1.example.com)?`, with `production` beside it for a production machine.
 
 ## Change or remove a machine
 

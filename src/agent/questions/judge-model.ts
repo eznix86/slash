@@ -78,10 +78,10 @@ export function createJudge({
     return { deadline, signal };
   };
   async function answered(name: string, { machine, command }: ToJudge, api: HookApi, signal: AbortSignal) {
-    if (!requested) return { kind: "ask", why: "no other model is available here" } as const;
+    if (!requested) return { kind: "ask", why: "No other model is available here." } as const;
     const chosen = await requested(name).catch(() => undefined);
     const model = chosen && api.models.getModel(chosen.model.provider, chosen.model.modelId);
-    if (!model) return { kind: "ask", why: `the judge ${printable(name, LONGEST_NAME)} cannot be used` } as const;
+    if (!model) return { kind: "ask", why: `The judge ${printable(name, LONGEST_NAME)} cannot be used.` } as const;
     signal.throwIfAborted();
 
     const by = shortModelName(model.id);
@@ -90,12 +90,13 @@ export function createJudge({
     const message = await prompt(api.models, model, prompted, { signal, now: api.now() });
     await spent(api.conversationId, `${model.provider}/${model.id}`, message.usage);
 
-    if (message.stopReason === "error") return { kind: "ask", why: `${by} could not be asked` } as const;
+    if (message.stopReason === "error") return { kind: "ask", why: `The model ${by} could not be asked.` } as const;
     const answer = answerIn(message);
-    if (!answer) return { kind: "ask", why: `${by} gave no clear answer` } as const;
+    if (!answer) return { kind: "ask", why: `The model ${by} gave no clear answer.` } as const;
     if (answer.verdict === "safe") return { kind: "safe", by } as const;
-    const reason = printable(answer.reason.replace(/^it\s+/i, ""), LONGEST_REASON);
-    return { kind: "ask", why: `${by} says it ${reason}` } as const;
+    const reason = printable(answer.reason, LONGEST_REASON);
+    const says = /[\p{L}\p{N}]/u.test(reason) ? `: "${reason}"` : " to ask you.";
+    return { kind: "ask", why: `The model ${by} says${says}` } as const;
   }
 
   async function consulted(judging: JudgingModel, state: State, api: HookApi, signal: AbortSignal) {
@@ -130,17 +131,17 @@ export function createJudge({
   }
 
   async function onMachine(toJudge: ToJudge, api: HookApi, context: Context): Promise<Judgement> {
-    if ((await choice(context)).kind === "ask") return { kind: "ask", why: "judge-model is ask" };
+    if ((await choice(context)).kind === "ask") return { kind: "ask", why: "The setting judge-model is ask." };
     const name = toJudge.judge;
-    if (typeof name !== "string" || !name.trim()) return { kind: "ask", why: "no judge was named" };
+    if (typeof name !== "string" || !name.trim()) return { kind: "ask", why: "No judge was named." };
     const { deadline, signal } = within(context);
     try {
       return await unlessAborted(answered(name, toJudge, api, signal), signal);
     } catch {
       context.abortSignal?.throwIfAborted();
       const who = shortModelName(name);
-      if (!deadline.aborted) return { kind: "ask", why: `${who} could not be asked` };
-      return { kind: "ask", why: `${who} did not answer in ${withinMs / 1000} seconds` };
+      if (!deadline.aborted) return { kind: "ask", why: `The model ${who} could not be asked.` };
+      return { kind: "ask", why: `The model ${who} did not answer in ${withinMs / 1000} seconds.` };
     }
   }
 

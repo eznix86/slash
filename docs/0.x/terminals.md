@@ -31,7 +31,7 @@ Inside pasted text, Ctrl+] is text. When the visit ends another way, because the
 
 ## Questions
 
-With `Ask first` on, a command that the agent opens a terminal with is asked about like a `bash` command. So is each line that it types into a shell, when Enter runs it. The question names the terminal: `Run this in t1? pushes to a remote`.
+With `Ask first` on, a command that the agent opens a terminal with is asked about like a `bash` command. So is each line that it types into a shell, when Enter runs it. The question names the terminal: `⚠ Run this in t1?`, with the line and the reason `It pushes to a remote.`.
 
 Before each check, slash asks `ps` what is in front in the terminal. Text for a program that reads it itself, such as Python, Node, `psql`, vim or `less`, is not judged. Everything else is judged as a shell: a shell under any name, `ssh`, `su`, `sudo`, `tmux`, `screen`, `docker`, `podman`, `kubectl`, `oc` and every program that slash does not know. When a program that is not judged ends in the middle of a text, the lines after it are not typed into the shell.
 

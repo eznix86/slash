@@ -1,6 +1,7 @@
-import { commandRows, outputRows } from "~/console/components/command-details.ts";
+import { commandLines, outputRows } from "~/console/components/command-details.ts";
 import { type TaskAnswer, taskListPrompt, type TaskSource } from "~/console/prompts/task-list.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
+import { exactRows } from "~/console/rendering/rows.ts";
 import { type LiveSource, livePage } from "~/console/work/live-page.ts";
 import type { Move, PageControls, PageSize } from "~/console/work/page.ts";
 import { promptPage } from "~/console/work/prompt-page.ts";
@@ -22,7 +23,8 @@ export function createPages({ palette, size }: { palette: Palette; size: () => P
       return {
         body(columns: number) {
           const whole = { verb: "$", command, mark: "", branch: "", trunk: "" };
-          const asked = details.shown ? commandRows(whole, columns, palette) : [];
+          const lines = details.shown ? commandLines(whole, palette).join("\n") : "";
+          const asked = exactRows(lines, columns).map((row) => row.text);
           return [
             ...asked,
             ...outputRows({ output: { text: output(), droppedLines: 0, isWhole: true }, trunk: "" }, columns, palette),

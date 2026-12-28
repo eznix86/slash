@@ -51,7 +51,7 @@ test("in an opened background task, ctrl+o shows the page and gives the chat bac
   const run = await openFirst(project);
   await shown(run, "Running echo early");
   run.type("\x0f");
-  expect(await shown(run, /^Details\n[\s\S]*Running echo early/)).toContain("esc back");
+  await shown(run, /^Details\n[\s\S]*Running echo early[\s\S]*esc back/);
   run.type("\x0f");
   await shown(run, /^(?!Details)[\s\S]*Running echo early/);
   await release(project);

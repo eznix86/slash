@@ -7,6 +7,7 @@ export const BLANK: Row = { text: "", continued: false };
 const BETWEEN = " · ";
 const LEAD = /^\s*(?:(?:[●•✗⚠✓›·├└│*-]|\d+\.) )?/;
 const CODE_LINE = /^\s*[│|] /;
+const SENT_COMMAND = /^› +!/;
 const CURSOR_ON = "\x1b[7m";
 const graphemes = new Intl.Segmenter();
 
@@ -76,7 +77,10 @@ const linesOf = (rendered: string) => rendered.replace(/\n+$/, "").replaceAll("\
 
 export function toRows(rendered: string, columns: number, { indent }: Wrapping = {}): Row[] {
   if (!rendered.trim()) return [];
-  return linesOf(rendered).flatMap((line) => wrapLine(line, Math.max(1, columns), indent));
+  const width = Math.max(1, columns);
+  return linesOf(rendered).flatMap((line) =>
+    SENT_COMMAND.test(Bun.stripANSI(line)) ? exactLine(line, width) : wrapLine(line, width, indent),
+  );
 }
 
 function exactLine(line: string, columns: number): Row[] {

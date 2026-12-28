@@ -83,6 +83,7 @@ function editingForm(plan: Plan, others: string | undefined) {
   const { was, next } = plan;
   return formOf({
     question: "Change this machine?",
+    production: was.production,
     choices: CHOICES,
     rows: [
       { label: "Host", value: arrow(was.host, next.host) },

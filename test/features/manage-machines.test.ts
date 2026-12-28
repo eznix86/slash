@@ -51,7 +51,7 @@ test("after a yes the prompt says on which machine the chat is, and the row name
 test("the edit form shows what changes, and a yes saves it", async () => {
   const run = start([[["edit_machine", { machine: "web1", name: "web2" }]]]);
   await shown(run, /Change this machine\?[\s\S]*enter choose/);
-  expect(run.display()).toContain(["● Change this machine?", "  Host    alpha", "  Name    web1 -> web2"].join("\n"));
+  expect(run.display()).toContain(["⚠ Change this machine?", "  Host    alpha", "  Name    web1 -> web2"].join("\n"));
   run.type("\r");
   expect(await run.child.exited).toBe(0);
   expect(run.display()).toContain("Changed the machine web2 · alpha");

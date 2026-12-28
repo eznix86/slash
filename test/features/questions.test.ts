@@ -9,7 +9,7 @@ setDefaultTimeout(20_000);
 const { project, ran } = useAgentTasks();
 const fauxCli = join(import.meta.dir, "..", "support", "faux-cli.ts");
 
-const RUN = "Run this? pushes to a remote";
+const RUN = "It pushes to a remote.";
 const YN = "y once";
 const CHOOSE = "enter choose";
 const bash = (command: string): [string, object] => ["bash", { command }];
@@ -33,7 +33,7 @@ const finished = async (run: ReturnType<typeof start>) => {
 test("without a terminal a risky command is refused and a question gets an error, and nothing waits", async () => {
   const { stdout, exitCode } = await ran([doing(push, database)]);
   expect(exitCode).toBe(0);
-  expect(stdout).toContain("Tool call blocked: nobody can approve it here. It pushes to a remote, so it did not run.");
+  expect(stdout).toContain("Tool call blocked: nobody can approve it here, so it did not run. It pushes to a remote.");
   expect(stdout).toContain("Nobody can answer here: this run has no terminal to ask on.");
 });
 
@@ -41,7 +41,7 @@ test("y runs the command once, and the next one is asked again", async () => {
   const run = start(push);
   await run.shows(YN);
   expect(run.display()).toContain("  git push origin main");
-  expect(run.display()).toContain("y once · a always in this session: git push origin main · g everywhere · n no");
+  expect(run.display()).toContain("y once · a in this session · g everywhere · n no");
   await run.shows("y once");
   run.type("y");
   expect(await finished(run)).toContain("not a git repository");
@@ -152,7 +152,7 @@ test("the setting off runs risky commands without asking", async () => {
 test("write outside the folder is asked about, and without a terminal nothing is written", async () => {
   const path = "/usr/local/slash-test-never-written";
   const { stdout } = await ran([doing(["write", { path, content: "x" }])]);
-  expect(stdout).toContain("It changes things outside this folder, so it did not run.");
+  expect(stdout).toContain("so it did not run. It changes things outside this folder.");
 });
 
 test("a command that the user typed with ! is never asked about", async () => {
@@ -222,5 +222,5 @@ test("a question takes no answer while text is typed ahead, until it is cleared"
 test("a slash that the agent starts has no terminal, so what it would ask is refused", async () => {
   const nested = `${project().command.join(" ")} --new '${doing(bash("git -C . push origin main"))}'`;
   const { stdout } = await ran([doing(bash(nested))]);
-  expect(stdout).toContain("nobody can approve it here. It pushes to a remote");
+  expect(stdout).toContain("nobody can approve it here, so it did not run. It pushes to a remote.");
 });

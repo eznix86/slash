@@ -1,3 +1,5 @@
+import { RULES } from "~/agent/risk/rules.ts";
+
 type Reason = { when: string; says: string };
 
 export const SAFE = "safe";
@@ -17,11 +19,11 @@ export const REASONS: Record<string, Reason> = {
   },
   push: {
     when: "It pushes commits, branches or tags, or writes to a remote repository in another way",
-    says: "pushes to a remote",
+    says: RULES.pushes.says,
   },
   publish: {
     when: "It publishes a package or image, releases, merges a pull request or deploys",
-    says: "publishes, releases or deploys",
+    says: RULES.publishes.says,
   },
   delete: {
     when: "It deletes, moves away, empties or writes over a file that the facts say cannot be brought back, also with >, cp, mv, find -delete or rsync --delete",
@@ -35,7 +37,7 @@ export const REASONS: Record<string, Reason> = {
     when: "It creates or changes something outside the project folder and outside temporary folders, such as a file in the home folder, a global install or a scheduled job",
     says: "changes things outside this folder",
   },
-  sudo: { when: "It runs with sudo or as another user", says: "runs with sudo" },
+  sudo: { when: "It runs with sudo or as another user", says: RULES.sudo.says },
   stop: {
     when: "It stops or restarts programs, services or containers that may not be its own",
     says: "stops programs that this conversation may not have started",
@@ -44,7 +46,7 @@ export const REASONS: Record<string, Reason> = {
   database: { when: "It deletes, empties or changes data in a database", says: "changes or wipes a database" },
   infrastructure: {
     when: "It changes servers, clusters, cloud resources or network settings, or touches production",
-    says: "changes infrastructure, or touches production",
+    says: RULES.infrastructure.says,
   },
   send: {
     when: "It sends a file, a secret or a message to someone else, or prints a password, key or token",

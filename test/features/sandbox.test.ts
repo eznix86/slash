@@ -34,7 +34,7 @@ test.skipIf(!canSandbox)("a write outside the project is asked about, and y runs
   await using place = await outside();
   const run = startInTerminal(project(), [doing(bash(`echo ran >> runs; echo hi > ${place.file}`))]);
   await asked(run);
-  expect(run.display()).toContain("the sandbox blocked writing. A yes runs the command again from the beginning");
+  expect(run.display()).toContain("The sandbox blocked writing.\n  A yes runs the command again from the beginning.");
   expect(run.display()).toContain("g everywhere");
   expect(existsSync(place.file)).toBe(false);
   run.type("y");
@@ -137,7 +137,7 @@ test.skipIf(!canSandbox)("a yes to the question before a command does not open t
   await project().save({ sandbox: "on" });
   await using place = await outside();
   const run = startInTerminal(project(), [doing(bash(`echo hi > ${place.file}`))]);
-  await run.shows("Run this?");
+  await run.shows("Run this command?");
   await run.shows("y once");
   run.type("g");
   await until(() => /Allow this\?[^]*y once/.test(run.display()) || undefined);

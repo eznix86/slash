@@ -70,7 +70,7 @@ test("a yes shows the form first, then tests the connection and saves the machin
   const form = run.display();
   expect(form).toContain(
     [
-      "● Add this machine?",
+      "⚠ Add this machine?",
       "  Host    alpha",
       "  Name    johnny",
       "  Folder  home folder",

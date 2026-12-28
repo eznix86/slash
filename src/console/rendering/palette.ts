@@ -1,5 +1,6 @@
 const DARK = { strong: 255, text: 252, muted: 250, dim: 245 };
 const LIGHT = { strong: 235, text: 238, muted: 241, dim: 247 };
+const WARNING = { dark: 178, light: 130 };
 const DARK_CODE = { comment: 243, string: 144, number: 173, keyword: 110 };
 const LIGHT_CODE = { comment: 245, string: 100, number: 130, keyword: 25 };
 const ADDED = 71;
@@ -30,6 +31,7 @@ export function createPalette(env: Record<string, string | undefined>) {
     accent: wrap(Bun.color(isLight ? GREEN.deep : GREEN.bright, colorDepth(env)) ?? ""),
     added: gray(ADDED),
     removed: gray(REMOVED),
+    warning: gray(isLight ? WARNING.light : WARNING.dark),
     yes: paint(`1;38;5;${ADDED}`),
     no: paint(`1;38;5;${REMOVED}`),
     code: {

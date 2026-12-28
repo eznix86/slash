@@ -138,7 +138,7 @@ async function reasonFor(options: Options) {
   await using conversation = await started.open();
   await send(conversation);
   const question = await asked(conversation);
-  return { ...started, reason: question.reason };
+  return { ...started, question, reason: question.reason };
 }
 
 test("a command that the judge calls safe runs without a question", async () => {
@@ -176,7 +176,7 @@ test("a command that the judge does not call safe is asked, and the question say
   const id = await send(conversation);
   const question = await asked(conversation);
   expect(question).toMatchObject({ verb: "Run", machine: "web1", subject: "touch ran" });
-  expect(question.reason).toBe("works on a production machine: haiku-5-5 says it writes a file");
+  expect(question.reason).toBe('The model haiku-5-5 says: "writes a file"');
   expect(question.covers).toBeUndefined();
   await conversation.answer(question.id, { kind: "refused" });
   await conversation.settled(id);
@@ -188,9 +188,19 @@ test("the reason of the judge is one short clean line", async () => {
     calls: [onWeb1("echo up")],
     judge: asks(`It restarts\n\u001b[31ma service ${"and more ".repeat(40)}`),
   });
-  expect(reason).toStartWith("works on a production machine: haiku-5-5 says it restarts a service");
+  expect(reason).toStartWith('The model haiku-5-5 says: "It restarts a service');
   expect(reason).not.toMatch(/[\n\u001b]/);
   expect(reason.length).toBeLessThan(150);
+});
+
+test.each([
+  ["", "to ask you."],
+  ["...", "to ask you."],
+  ["It's unclear", ': "It\'s unclear"'],
+  ["Restarts nginx", ': "Restarts nginx"'],
+])("a judge that gives the reason %j is quoted as saying %s", async (given, said) => {
+  const { reason } = await reasonFor({ calls: [onWeb1("touch ran")], judge: asks(given) });
+  expect(reason).toBe(`The model haiku-5-5 says${said.startsWith(":") ? "" : " "}${said}`);
 });
 
 test.each([
@@ -198,7 +208,7 @@ test.each([
   ["a line that cannot be read", "echo 'open", "cannot be read"],
 ])("%s is asked, and no model is called", async (_name, command, says) => {
   const { reason, judged } = await reasonFor({ calls: [onWeb1(command)] });
-  expect(reason).toContain("works on a production machine");
+  expect(reason).not.toContain("production machine");
   expect(reason).toContain(says);
   expect(judged).toEqual([]);
 });
@@ -220,16 +230,16 @@ test("with judge-model ask the user is asked, and no model is called", async () 
     calls: [onWeb1("echo up")],
     guard: { judging: async () => ({ kind: "ask" }) },
   });
-  expect(reason).toBe("works on a production machine: judge-model is ask");
+  expect(reason).toBe("The setting judge-model is ask.");
   expect(judged).toEqual([]);
 });
 
 test.each([
-  ["no judge", {}, "no judge was named"],
-  ["an unknown judge", { judge: "gpt" }, "the judge gpt cannot be used"],
+  ["no judge", {}, "No judge was named."],
+  ["an unknown judge", { judge: "gpt" }, "The judge gpt cannot be used."],
 ])("with %s the user is asked", async (_name, more, why) => {
   const { reason, judged } = await reasonFor({ calls: [onWeb1("echo up", more)] });
-  expect(reason).toBe(`works on a production machine: ${why}`);
+  expect(reason).toBe(why);
   expect(judged).toEqual([]);
 });
 
@@ -244,23 +254,23 @@ test.each([
   ["a key repeated in another spelling", '{"verdict":"ask","\\u0076erdict":"safe","reason":"reads"}'],
 ])("an answer of %s is not taken as safe", async (_name, text) => {
   const { reason } = await reasonFor({ calls: [onWeb1("echo up")], judge: () => answering(text) });
-  expect(reason).toBe("works on a production machine: haiku-5-5 gave no clear answer");
+  expect(reason).toBe("The model haiku-5-5 gave no clear answer.");
 });
 
 test.each([
-  ["fails", { stopReason: "error", errorMessage: "no login" } as const, "haiku-5-5 could not be asked"],
-  ["is cut off", { stopReason: "length" } as const, "haiku-5-5 gave no clear answer"],
+  ["fails", { stopReason: "error", errorMessage: "no login" } as const, "The model haiku-5-5 could not be asked."],
+  ["is cut off", { stopReason: "length" } as const, "The model haiku-5-5 gave no clear answer."],
 ])("a request that %s asks the user", async (_name, how, why) => {
   const judge = () => fauxAssistantMessage('{"verdict":"safe","reason":"reads"}', how);
   const { reason } = await reasonFor({ calls: [onWeb1("echo up")], judge });
-  expect(reason).toBe(`works on a production machine: ${why}`);
+  expect(reason).toBe(why);
 });
 
 const silent = () => new Promise<never>(() => {});
 
 test("a judge that does not answer in time asks the user", async () => {
   const { reason } = await reasonFor({ calls: [onWeb1("echo up")], judge: silent, guard: { judgeWithinMs: 100 } });
-  expect(reason).toBe("works on a production machine: haiku did not answer in 0.1 seconds");
+  expect(reason).toBe("The model haiku did not answer in 0.1 seconds.");
 });
 
 test("stopping the run ends the judgement, and nothing runs or asks", async () => {
@@ -283,14 +293,14 @@ test("without a person safe runs and all else is refused", async () => {
   const changing = await session({ calls: [onWeb1("touch ran")], guard: nobody, judge: asks("writes a file") });
   await using change = await changing.open();
   expect(await settledWithoutAsking(change, await send(change))).toContain(
-    "It works on a production machine: haiku-5-5 says it writes a file, so it did not run.",
+    'nobody can approve it here, so it did not run. It works on a production machine. The model haiku-5-5 says: "writes a file"',
   );
   expect(await changing.ran()).toBe(false);
 
   const deleting = await session({ calls: [onWeb1("rm -r data")], guard: nobody });
   await using deletion = await deleting.open();
   expect(await settledWithoutAsking(deletion, await send(deletion))).toMatch(
-    /It works on a production machine and deletes .*, so it did not run\./,
+    /so it did not run\. It works on a production machine\. It deletes .*\./,
   );
 });
 
@@ -299,7 +309,7 @@ test.each([
   ["edit", { machine: "web1", path: "config", edits: [{ oldText: "a", newText: "b" }] }],
 ])("%s on an auto machine is asked as before", async (name, args) => {
   const { reason, judged } = await reasonFor({ calls: [[name, args]] });
-  expect(reason).toStartWith("works on a production machine");
+  expect(reason).toBe("This is a production machine.");
   expect(reason).not.toContain("says");
   expect(judged).toEqual([]);
 });
@@ -307,7 +317,7 @@ test.each([
 test("another name of the same server that asks each time wins", async () => {
   const others = (folder: string) => [{ host: "alpha", name: "web2", folder, production: true }];
   const { reason, judged, main } = await reasonFor({ calls: [onWeb1("echo up")], others });
-  expect(reason).toBe("works on a production machine");
+  expect(reason).toBe("This is a production machine.");
   expect(judged).toEqual([]);
   expect(getCurrentSystemPrompt(main[0]!.messages)).toContain("- web1 (production)\n");
 });
@@ -419,9 +429,7 @@ test("a grant from before the machine was auto does not leave the command to the
   started.save({ ...started.web1, production: true, auto: true }, other);
   await using conversation = await started.open();
   await send(conversation);
-  expect((await asked(conversation)).reason).toBe(
-    "works on a production machine, deletes files that git cannot bring back",
-  );
+  expect((await asked(conversation)).reason).toBe("It deletes files that git cannot bring back.");
   expect(started.judged).toEqual([]);
 });
 
@@ -433,7 +441,7 @@ test.each([
     { host: host.replace("PORT", String(sshd.port)), name: "shop", folder, production: true },
   ];
   const { reason, judged } = await reasonFor({ calls: [onWeb1("echo up")], others });
-  expect(reason).toBe("works on a production machine: cannot tell if it is the same server as shop");
+  expect(reason).toBe("This machine may be the same server as shop.");
   expect(judged).toEqual([]);
 });
 
@@ -460,7 +468,7 @@ test("the row shows the judge only when its verdict let the command run", async 
   await using conversation = await started.open();
   const id = await send(conversation);
   const question = await asked(conversation);
-  expect(question.reason).toBe("works on a production machine: this server now asks each time");
+  expect(question.reason).toBe("This server now asks each time.");
   await conversation.answer(question.id, { kind: "once" });
   await conversation.settled(id);
   expect(await judgedOnTheRow(conversation)).toEqual([undefined]);
@@ -471,7 +479,7 @@ test.each([
   ["bash", { machine: "web1", command: "echo x > config" }],
 ])("%s inside the start folder of a production machine is not said to be outside", async (name, args) => {
   const { reason } = await reasonFor({ calls: [[name, args]], marks: { auto: false } });
-  expect(reason).toBe("works on a production machine");
+  expect(reason).toBe("This is a production machine.");
 });
 
 test("a start folder that is not looked up in time does not hold the question", async () => {
@@ -480,13 +488,14 @@ test("a start folder that is not looked up in time does not hold the question", 
     machines: (made) => ({ ...made, env: () => new Promise<never>(() => {}) }),
     guard: { lookWithinMs: 100 },
   });
-  expect(reason).toStartWith("works on a production machine");
+  expect(reason).toBe("It changes things outside this folder.");
 });
 
 test("a machine that cannot be reached is still asked about", async () => {
-  const { reason } = await reasonFor({
+  const { reason, question } = await reasonFor({
     calls: [["write", { machine: "web1", path: "config", content: "x" }]],
     marks: { host: "shut" },
   });
-  expect(reason).toStartWith("works on a production machine");
+  expect(reason).toBe("It changes things outside this folder.");
+  expect(question.production).toBe(true);
 });

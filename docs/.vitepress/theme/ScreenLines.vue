@@ -46,6 +46,10 @@ p {
   color: #d75f5f;
 }
 
+.warning {
+  color: #d7af00;
+}
+
 .pressed {
   padding: 1px 6px;
   border-radius: 3px;

@@ -1,5 +1,5 @@
 import { type Output, outputLines } from "~/console/components/command-output.ts";
-import { clean } from "~/console/rendering/clean.ts";
+import { exposed } from "~/console/rendering/clean.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
 
 export type CommandDetails = {
@@ -20,13 +20,13 @@ function wrap(text: string, width: number) {
     );
 }
 
-export function commandRows(details: CommandDetails, columns: number, palette: Palette) {
+export function commandLines(details: CommandDetails, palette: Palette) {
   const { verb, command, mark, branch, trunk, paint = palette.text } = details;
-  const [first = "", ...rest] = wrap(`${verb} ${clean(command).trimEnd()}${mark}`, columns - trunk.length - 2);
-  const painted = first.startsWith(verb)
-    ? `${paint(verb)}${palette.muted(first.slice(verb.length))}`
-    : palette.text(first);
-  return [`${branch}${painted}`, ...rest.map((line) => `${trunk}  ${palette.muted(line)}`)];
+  const [first = "", ...rest] = exposed(command).trimEnd().replaceAll("\t", "    ").split("\n");
+  const head = `${branch}${paint(verb)} ${palette.muted(first)}`;
+  const lines = [head, ...rest.map((line) => `${trunk}  ${palette.muted(line)}`)];
+  lines[lines.length - 1] += palette.muted(mark);
+  return lines;
 }
 
 export function outputRows(

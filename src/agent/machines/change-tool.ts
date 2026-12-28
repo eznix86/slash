@@ -46,6 +46,7 @@ const ASKED = "slash.machine-switch";
 const switchingForm = (machine: Machine, from: Current | undefined) =>
   formOf({
     question: "Work on this machine?",
+    production: machine.production,
     choices: CHOICES,
     rows: [...machineRows(machine), { label: "Now on", value: from?.name ?? "this computer" }],
   });

@@ -3,7 +3,7 @@ import { editInput, emptyInput, type Input } from "~/console/prompts/input.ts";
 import { type Key, typed } from "~/console/prompts/keys.ts";
 import { step } from "~/console/prompts/list.ts";
 import { draftText } from "~/console/prompts/message.ts";
-import { clean } from "~/console/rendering/clean.ts";
+import { clean, exposed } from "~/console/rendering/clean.ts";
 import { cut } from "~/console/rendering/cut.ts";
 import { flatten } from "~/console/rendering/one-line.ts";
 import type { Palette } from "~/console/rendering/palette.ts";
@@ -37,7 +37,8 @@ type Open = {
   isCut?: boolean;
   isLong?: boolean;
   isWhole?: boolean;
-  hidesCommand?: boolean;
+  hidesSome?: boolean;
+  isAnswerable?: boolean;
   pause?: Timer;
 };
 
@@ -50,7 +51,7 @@ type AnswerKey = { key: string; does: string; tone?: "strong" | "yes" | "no" };
 
 const YES_ONCE: AnswerKey = { key: "y", does: "once", tone: "yes" };
 const NO: AnswerKey = { key: "n", does: "no", tone: "no" };
-const IN_THIS_SESSION: AnswerKey = { key: "a", does: "this session" };
+const IN_THIS_SESSION: AnswerKey = { key: "a", does: "in this session" };
 const EVERYWHERE: AnswerKey = { key: "g", does: "everywhere" };
 const WRITING: AnswerKey[] = [
   { key: "enter", does: "send" },
@@ -77,7 +78,23 @@ const identityOf = (question: Question) => JSON.stringify(question);
 const startOf = (question: Question): State =>
   question.kind === "choice" ? { kind: "list", selected: 0, marked: new Set() } : { kind: "keys" };
 
-const commandLines = (subject: string) => subject.split("\n").map((line) => `  ${clean(line)}`);
+const NOUNS = {
+  Run: " command",
+  Write: " file",
+  Edit: " file",
+  Read: " file",
+  Search: " path",
+  Allow: "",
+} satisfies Record<Approval["verb"], string>;
+
+function titleOf({ verb, machine, host, terminal }: Approval) {
+  const inside = terminal === undefined ? "" : ` in ${exposed(terminal)}`;
+  const at = host === undefined ? "" : ` (${exposed(host)})`;
+  const there = machine === undefined ? "" : ` on ${exposed(machine)}${at}`;
+  return `${verb} this${inside || there ? `${inside}${there}` : NOUNS[verb]}?`;
+}
+
+const commandLines = (subject: string) => subject.split("\n").map((line) => `  ${exposed(line)}`);
 
 export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: QuestionPanelOptions) {
   let waiting: Question[] = [];
@@ -128,7 +145,8 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
       return true;
     }
     const letter = typed(key)?.toLowerCase();
-    if (letter === "y") reply(question, { kind: "once" });
+    if (!shown.isAnswerable && (letter === "y" || letter === "a" || letter === "g")) awaitQuiet(shown);
+    else if (letter === "y") reply(question, { kind: "once" });
     else if (letter === "a" && question.covers !== undefined) reply(question, { kind: "always" });
     else if (letter === "g" && question.lasting) reply(question, { kind: "everywhere" });
     else if (letter === "n") shown.state = { kind: "reason", input: emptyInput };
@@ -233,10 +251,16 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
 
   const pending = () => waiting.filter((question) => !answered.has(identityOf(question))).length;
 
+  const counted = () => (pending() > 1 ? ` · 1 of ${pending()}` : "");
+
   function head(title: string, columns: number) {
-    const left = pending();
-    const count = left > 1 ? ` · 1 of ${left}` : "";
-    return toRows(`● ${title}${count}`, columns).map((row) => prose(palette.text(row.text)));
+    return toRows(`● ${title}${counted()}`, columns).map((row) => prose(palette.text(row.text)));
+  }
+
+  function warned(title: string, production: boolean | undefined, columns: number) {
+    const mark = production ? `  ${palette.warning("production")}` : "";
+    const line = `${palette.warning("⚠")} ${palette.text(title)}${mark}${palette.text(counted())}`;
+    return toRows(line, columns).map((row) => prose(row.text));
   }
 
   const prose = (text: string): Row => ({ text, continued: false });
@@ -261,61 +285,108 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     return exactRows(lines.join("\n"), columns);
   }
 
-  function fitted(rows: Row[], room: number, isWhole?: boolean) {
-    const muted = (row: Row) => ({ ...row, text: palette.muted(row.text) });
-    if (rows.length <= room) return rows.map(muted);
-    const kept = Math.max(1, room - 1);
-    const hidden = rows.length - kept;
-    const hint = isWhole ? "shown above" : "ctrl+o shows all";
-    return [...rows.slice(0, kept).map(muted), prose(keyed(`  … ${hidden} more lines · ${hint}`, palette))];
+  function hintFor(hidden: number, columns: number, isWhole?: boolean) {
+    const [more, short] = isWhole ? ["shown above", "above"] : ["ctrl+o shows all", "ctrl+o"];
+    const hints = [`  … ${hidden} more lines · ${more}`, `  … ${hidden} more · ${short}`];
+    return keyed(hints.find((hint) => Bun.stringWidth(hint) <= columns) ?? cut(`… ${short}`, columns), palette);
   }
 
-  function approvalKeys({ verb, machine, covers, lasting }: Approval, columns: number): AnswerKey[] {
+  type Fitting = { paint: Palette["text"]; columns: number; isWhole?: boolean };
+
+  function fitted(rows: Row[], room: number, { paint, columns, isWhole }: Fitting): Row[] {
+    const painted = (row: Row) => ({ ...row, text: paint(row.text) });
+    if (rows.length <= room) return rows.map(painted);
+    if (room < 1) return [];
+    if (room === 1) {
+      const tail = isWhole ? " … shown above" : " … ctrl+o";
+      const start = Bun.sliceAnsi(rows[0]!.text, 0, Math.max(0, columns - Bun.stringWidth(tail)));
+      return [prose(`${paint(start)}${keyed(tail, palette)}`)];
+    }
+    const kept = rows.slice(0, room - 1);
+    return [...kept.map(painted), prose(hintFor(rows.length - kept.length, columns, isWhole))];
+  }
+
+  function approvalKeys({ covers, lasting }: Approval): AnswerKey[] {
     if (covers === undefined) return [YES_ONCE, NO];
-    const everywhere = lasting ? [EVERYWHERE] : [];
-    if (verb === "Allow") return [YES_ONCE, IN_THIS_SESSION, ...everywhere, NO];
-    const always = (what: string) => [
-      YES_ONCE,
-      { key: "a", does: `always in this session: ${what}` },
-      ...everywhere,
-      NO,
+    return [YES_ONCE, IN_THIS_SESSION, ...(lasting ? [EVERYWHERE] : []), NO];
+  }
+
+  function ruleRows({ covers, exact, lasting }: Approval, columns: number) {
+    if (covers === undefined || exact) return [];
+    const who = lasting ? "a and g allow" : "a allows";
+    return exactRows(`${who}: ${exposed(covers)}`, columns);
+  }
+
+  const reasonRows = (reason: string, columns: number) =>
+    reason.split("\n").flatMap((line) => toRows(`  ${exposed(line)}`, columns));
+
+  function headRows({ by, folder, ...question }: Approval, columns: number) {
+    return [
+      ...warned(titleOf(question), question.production, columns),
+      ...(by === undefined ? [] : help(`  asked by ${exposed(by)}`, columns)),
+      ...(folder === undefined ? [] : help(`  in ${exposed(folder)}`, columns)),
     ];
-    const named = always(clean(covers));
-    if (keyRows(named, columns).length <= COVERS_ROWS) return named;
-    const place = machine === undefined ? "folder" : "file";
-    return always(`this same ${verb === "Run" ? "command" : place}`);
+  }
+
+  function tooShort(head: Row[], columns: number, height: number) {
+    const full = help("make the window taller to answer · n no", columns);
+    const hint = head.length + full.length <= height ? full : help("taller window · n no", columns);
+    return [...head.slice(0, Math.max(0, height - hint.length)), ...hint];
   }
 
   function approvalRows(shown: Open, question: Approval, columns: number, height: number) {
     const { state } = shown;
-    const { verb, machine, host, reason, by, folder, terminal } = question;
-    const inside = terminal === undefined ? "" : ` in ${clean(terminal)}`;
-    const at = host === undefined ? "" : ` (${clean(host)})`;
-    const there = machine === undefined ? "" : ` on ${clean(machine)}${at}`;
-    const top = [
-      ...head(`${verb} this${inside}${there}? ${clean(reason)}`, columns),
-      ...(by === undefined ? [] : help(`  asked by ${clean(by)}`, columns)),
-      ...(folder === undefined ? [] : help(`  in ${clean(folder)}`, columns)),
-    ];
-    const bottom =
-      state.kind === "reason"
-        ? [...apart(), ...input("Why not?", state.input, columns), ...apart(), ...keyRows(WRITING, columns)]
-        : [...apart(), ...answerKeys(approvalKeys(question, columns), columns)];
-    const room = Math.max(1, height - top.length - bottom.length);
+    const { isWhole } = shown;
+    const isWriting = state.kind === "reason";
+    const head = headRows(question, columns);
     const command = commandRows(question.subject, columns);
-    shown.isLong = command.length > Math.min(room, COMMAND_ROWS);
-    const most = shown.isWhole ? room : Math.min(room, COMMAND_ROWS);
-    shown.hidesCommand = shown.isWhole && command.length > most;
-    return [...top, ...fitted(command, most, shown.isWhole), ...bottom];
+    const reasons = reasonRows(question.reason, columns);
+    const rule = isWriting ? [] : ruleRows(question, columns);
+    const field = isWriting ? input("Why not?", state.input, columns) : [];
+    const keys = isWriting ? keyRows(WRITING, columns) : answerKeys(approvalKeys(question), columns);
+    const most = {
+      command: isWhole ? command.length : Math.min(command.length, COMMAND_ROWS),
+      reasons: reasons.length,
+      rule: Math.min(rule.length, isWhole ? COMMAND_ROWS : COVERS_ROWS),
+    };
+    const blanks = apart().length * (isWriting ? 4 : 3);
+    const used = head.length + field.length + keys.length + most.command + most.reasons + most.rule;
+    const isSpaced = used + blanks <= height;
+    let over = isSpaced ? 0 : used - height;
+    const shrunk = (rows: number) => {
+      const taken = Math.max(0, Math.min(over, rows - 1));
+      over -= taken;
+      return rows - taken;
+    };
+    const room = { reasons: shrunk(most.reasons), rule: shrunk(most.rule), command: shrunk(most.command) };
+    const isTooShort = over > 0 && !isWriting;
+    const isCut = room.command < command.length || room.reasons < reasons.length || room.rule < rule.length;
+    shown.isAnswerable = !isTooShort;
+    shown.isLong = isWhole || isCut || isTooShort;
+    shown.hidesSome = isWhole && (isCut || isTooShort);
+    if (isTooShort) return tooShort(head, columns, height);
+    const gapped = isSpaced ? apart() : [];
+    return [
+      ...head,
+      ...gapped,
+      ...fitted(command, room.command, { paint: palette.strong, columns, isWhole }),
+      ...gapped,
+      ...fitted(reasons, room.reasons, { paint: palette.text, columns, isWhole }),
+      ...gapped,
+      ...fitted(rule, room.rule, { paint: palette.dim, columns, isWhole }),
+      ...field,
+      ...(isWriting ? gapped : []),
+      ...keys,
+    ];
   }
 
   function formRows(form: FormRow[], columns: number) {
-    const labels = form.map(({ label }) => flatten(clean(label)));
+    const labels = form.map(({ label }) => flatten(exposed(label)));
     const widest = Math.max(0, ...labels.map((label) => Bun.stringWidth(label)));
     return form.flatMap(({ value }, at) => {
       const label = `  ${labels[at]!.padEnd(widest)}  `;
       const under = " ".repeat(label.length);
-      return toRows(flatten(clean(value)), Math.max(1, columns - label.length)).map(({ text }, line) =>
+      return toRows(flatten(exposed(value)), Math.max(1, columns - label.length)).map(({ text }, line) =>
         prose(`${palette.dim(line === 0 ? label : under)}${palette.text(text)}`),
       );
     });
@@ -348,7 +419,8 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
       state.kind === "other"
         ? [...input(`  › ${OTHER}:`, state.input, columns), ...apart(), ...keyRows(WRITING, columns)]
         : [row(choices.length, OTHER, ""), ...apart(), ...answerKeys(several ? CHOOSING_SEVERAL : CHOOSING, columns)];
-    const title = head(flatten(clean(question.question)), columns);
+    const asked = flatten((question.form ? exposed : clean)(question.question));
+    const title = question.form ? warned(asked, question.production, columns) : head(asked, columns);
     const form = formRows(question.form ?? [], columns);
     const all = [...title, ...form, ...listed, ...bottom];
     shown.isCut = question.form !== undefined && state.kind === "list" && all.length > height;
@@ -403,10 +475,17 @@ export function createQuestionPanel({ palette, repaint, isTyping, windowRows }: 
     },
     isShown: () => open !== undefined,
     isArmed: takesKeys,
+    unseen() {
+      if (open) open.isAnswerable = false;
+    },
     rows: (columns: number, height: number): Row[] => (open ? rowsOf(open, columns, height).slice(-height) : []),
     tooTall() {
-      if (!open?.hidesCommand || open.question.kind !== "approval") return undefined;
-      return commandLines(open.question.subject).join("\n");
+      if (!open?.hidesSome || open.question.kind !== "approval") return undefined;
+      const { subject, reason, covers, exact, lasting } = open.question;
+      const who = lasting ? "a and g allow" : "a allows";
+      const rule = covers === undefined || exact ? [] : [`${who}: ${exposed(covers)}`];
+      const reasons = reason.split("\n").map((line) => `  ${exposed(line)}`);
+      return [...commandLines(subject), "", ...reasons, ...rule].join("\n");
     },
   };
 }

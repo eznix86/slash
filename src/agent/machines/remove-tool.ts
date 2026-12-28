@@ -33,6 +33,7 @@ const REMOVING = "slash.machine-removing";
 const removingForm = (machine: Machine, others: string | undefined) =>
   formOf({
     question: "Remove this machine?",
+    production: machine.production,
     choices: CHOICES,
     rows: [
       ...machineRows(machine),

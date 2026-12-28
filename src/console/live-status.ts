@@ -59,7 +59,10 @@ export function createLiveStatus(options: LiveStatusOptions) {
     lines(columns: number, { isQuiet }: { isQuiet: boolean }) {
       const counted = bar(columns);
       const below = counted === undefined ? [] : [palette.dim(counted)];
-      if (isQuiet) return below.length > 0 ? blockRows(below, columns) : undefined;
+      if (isQuiet) {
+        questionPanel.unseen();
+        return below.length > 0 ? blockRows(below, columns) : undefined;
+      }
       const height = rows() - 1 - below.length;
       const above = activityLine(columns);
       const steered = inputRows(columns);

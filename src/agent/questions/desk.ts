@@ -193,7 +193,7 @@ export function createDesk({ harness, root }: Live, allowed?: AllowedList) {
     sayOnce(damaged: string) {
       const isSaid = hasSaidDamaged;
       hasSaidDamaged = true;
-      return isSaid ? undefined : `${damaged} is damaged, so nothing in it counts: fix it or delete it`;
+      return isSaid ? undefined : `The file ${damaged} is damaged, so nothing in it counts: fix it or delete it.`;
     },
     judged: async (key: string, context: Context) => (await read(context))?.judged?.[key],
     async noteJudged(key: string, verdict: Verdict, context: Context) {

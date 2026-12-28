@@ -7,11 +7,24 @@ description: See what slash does on its own, when it checks with you first, and 
 slash works on its own, and checks with you before a step that is hard to take back:
 
 ```text
-● Run this? pushes to a remote
+⚠ Run this command?
+
   git push origin main
 
-y once · a always in this session: git push origin main · g everywhere · n no
+  It pushes to a remote.
+
+y once · a in this session · g everywhere · n no
 ```
+
+The command is shown as it runs, and copies whole. Each reason has its own line. On a [production machine](./production), the title says `production`.
+
+When `a` or `g` allow more than this exact call, a line above the keys says what. A write to `~/notes/today.md`, outside your project, shows:
+
+```text
+a and g allow: write in ~/notes
+```
+
+In a short window, long parts are cut and `ctrl+o` shows them all. When the title, the command and the keys do not fit, slash takes no yes until you make the window taller. `n` still works.
 
 ## Your answer
 
@@ -111,10 +124,13 @@ The sandbox is experimental and off by default. `/ settings sandbox on` runs the
 In the sandbox, a command writes in the project, the temporary folders and the usual caches. It reads everything but places with secrets, and it reaches the sites that you allow:
 
 ```text
-● Allow this? the sandbox holds a connection to a new site
+⚠ Allow this?
+
   registry.npmjs.org
 
-y once · a this session · g everywhere · n no
+  The sandbox holds a connection to a new site.
+
+y once · a in this session · g everywhere · n no
 ```
 
 | Key | Answer                                 |
@@ -186,7 +202,7 @@ The fixed rules alone decide for `write`, `edit`, `read` and `grep`, for lines t
 | `write`, `edit` outside a start folder                          | that tool in the folder that the line names    |
 | a `kubectl` read of a production context, named in the command  | all reads of that context                      |
 
-When the text after `a` is longer than two rows, it reads `this same command`, `this same folder` or, on another machine, `this same file`. `a` is not offered when slash cannot tell what the command acts on: a variable, a `*`, input from a pipe or a file, or a download. Nor for a `write` in the folder over a file that git cannot bring back.
+The line above the keys names a rule that allows more than the exact call. A rule longer than two rows is cut, and `ctrl+o` shows it. `a` is not offered when slash cannot tell what the command acts on: a variable, a `*`, input from a pipe or a file, or a download. Nor for a `write` in the folder over a file that git cannot bring back.
 
 `g` keeps the same in `~/.slash/allowed.json`. If that file is damaged, nothing in it counts, a question says so once, and `g` is not offered.
 

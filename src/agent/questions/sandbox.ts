@@ -7,14 +7,14 @@ import type { Asked } from "~/support/question.ts";
 function wordsFor(target: Target) {
   switch (target.kind) {
     case "site": {
-      const all = target.isShared ? ". A yes counts for all commands that run now" : "";
-      return { reason: `the sandbox holds a connection to a new site${all}`, subject: target.value };
+      const all = target.isShared ? ["A yes counts for all commands that run now."] : [];
+      return { reasons: ["The sandbox holds a connection to a new site.", ...all], subject: target.value };
     }
     case "read":
     case "write": {
       const doing = target.kind === "write" ? "writing" : "reading";
       return {
-        reason: `the sandbox blocked ${doing}. A yes runs the command again from the beginning`,
+        reasons: [`The sandbox blocked ${doing}.`, "A yes runs the command again from the beginning."],
         subject: `${target.kind} ${underHome(target.value)}${target.isFolder ? " (the whole folder)" : ""}`,
       };
     }
@@ -27,15 +27,16 @@ export function sandboxQuestion(desk: QuestionDesk): Ask {
   return async (target, { task, by }, context, ended) => {
     const { damaged, keeps } = await desk.everywhere();
     const note = damaged === undefined ? undefined : desk.sayOnce(damaged);
-    const { reason, subject } = wordsFor(target);
+    const { reasons, subject } = wordsFor(target);
     const covers = underHome(target.value);
     const asked = {
       kind: "approval",
       verb: "Allow",
-      reason: note ? `${reason}, ${note}` : reason,
+      reason: [...reasons, ...(note ? [note] : [])].join("\n"),
       subject,
       ...(by === undefined ? {} : { by }),
       covers,
+      exact: true,
       ...(keeps ? { lasting: keeps } : {}),
     } satisfies Asked;
     const key = grantKey(target);

@@ -38,7 +38,7 @@ export const changed = (asked: Machine, now: Machine | undefined, during = "the 
   "only if that is meant.";
 
 export const whyUnsure = (trust: Extract<Trust, { kind: "unsure" }>) =>
-  `cannot tell if it is the same server as ${trust.sameAs}`;
+  `This machine may be the same server as ${trust.sameAs}.`;
 
 export type Ruling = { kind: "run" } | { kind: "block"; block: string } | { kind: "ask"; why: string };
 
@@ -55,5 +55,5 @@ export async function ruling(toJudge: ToJudge, { judge, latest, api, context }: 
   if (judgement.kind === "ask") return { kind: "ask", why: judgement.why };
   const trust = await autoTrust(now, saved);
   if (trust.kind === "auto") return { kind: "run" };
-  return { kind: "ask", why: trust.kind === "unsure" ? whyUnsure(trust) : "this server now asks each time" };
+  return { kind: "ask", why: trust.kind === "unsure" ? whyUnsure(trust) : "This server now asks each time." };
 }

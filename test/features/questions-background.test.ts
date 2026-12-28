@@ -10,7 +10,7 @@ import { startInTerminal } from "~test/support/terminal.ts";
 setDefaultTimeout(30_000);
 const { project, records, ended, answerOf, ran } = useAgentTasks();
 
-const RUN = "Run this? pushes to a remote";
+const RUN = "It pushes to a remote.";
 const push = doing(["bash", { command: "git push origin main" }]);
 const CTRL_B = "\x02";
 const CTRL_C = "\x03";

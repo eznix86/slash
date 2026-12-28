@@ -8,3 +8,10 @@ export function clean(text: string) {
     .replace(SEQUENCES, "")
     .replace(/\p{Cc}/gu, (control) => (control === "\n" || control === "\t" ? control : ""));
 }
+
+const hex = (hidden: string) => hidden.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0");
+
+const HIDDEN =
+  /(?![\n\t ])[\p{Cc}\p{Zs}\p{Zl}\p{Zp}\p{Cf}\p{Default_Ignorable_Code_Point}\u2800](?<!\p{Extended_Pictographic}\uFE0F)/gu;
+
+export const exposed = (text: string) => text.replace(HIDDEN, (hidden) => `<U+${hex(hidden)}>`);

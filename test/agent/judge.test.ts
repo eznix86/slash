@@ -105,13 +105,25 @@ test("a command that the judge finds harmless runs, and the same one is judged o
 
 test("the question says the reason that the judge chose", async () => {
   const { conversation } = await session(["make ship"], { verdict: () => "publish", files: ["Makefile"] });
-  expect(await asked(conversation)).toMatchObject({ reason: "publishes, releases or deploys", covers: "make ship" });
+  expect(await asked(conversation)).toMatchObject({
+    reason: "It publishes, releases or deploys.",
+    covers: "make ship",
+    exact: true,
+  });
 });
 
 test("a fixed rule asks although the judge would let the command run", async () => {
   const { conversation, judged } = await session(["sudo true"]);
-  expect(await asked(conversation)).toMatchObject({ reason: "runs with sudo" });
+  expect(await asked(conversation)).toMatchObject({ reason: "It runs with sudo." });
   expect(judged).toEqual([]);
+});
+
+test("a rule that allows more than the call that is asked about is not marked exact", async () => {
+  const calls: [string, Record<string, unknown>][] = [["write", { path: "/usr/local/slash-never", content: "x" }]];
+  const { conversation } = await session([], { calls });
+  const question = await asked(conversation);
+  expect(question).toMatchObject({ covers: "write in /usr/local" });
+  expect(question).not.toHaveProperty("exact");
 });
 
 test.each([
@@ -123,12 +135,12 @@ test.each([
   ],
 ])("%s the command is asked about", async (_, guard, why) => {
   const { conversation } = await session(["touch new"], { guard });
-  expect(await asked(conversation)).toMatchObject({ reason: `could not be judged: ${why}` });
+  expect(await asked(conversation)).toMatchObject({ reason: `It could not be judged: ${why}.` });
 });
 
 test("an answer of the judge that names no reason is asked about", async () => {
   const { conversation } = await session(["touch new"], { verdict: () => "maybe" });
-  expect(await asked(conversation)).toMatchObject({ reason: "could not be judged: judge gave no clear answer" });
+  expect(await asked(conversation)).toMatchObject({ reason: "It could not be judged: judge gave no clear answer." });
 });
 
 test("g keeps the command for every project, and it is not asked about again", async () => {
@@ -188,7 +200,7 @@ test.each([
 test.each([".git/hooks/pre-commit", ".git/config"])("a write to %s is asked, with no way to keep it", async (path) => {
   const { conversation } = await session([], { calls: [["write", { path, content: "x" }]] });
   const question = await asked(conversation);
-  expect(question).toMatchObject({ reason: "writes into a .git folder, which can run programs" });
+  expect(question).toMatchObject({ reason: "It writes into a .git folder, which can run programs." });
   expect(question).not.toHaveProperty("covers");
 });
 
@@ -198,7 +210,7 @@ test("the read tool asks before it shows a .env file that holds values", async (
     files: [],
     seed: (directory) => Bun.write(join(directory, "project", ".env"), "TOKEN=made-up\n"),
   });
-  expect(await asked(conversation)).toMatchObject({ verb: "Read", reason: "shows private data" });
+  expect(await asked(conversation)).toMatchObject({ verb: "Read", reason: "It shows private data." });
 });
 
 test("the read tool reads an example .env file without a question", async () => {
@@ -218,7 +230,7 @@ test("a damaged allowed.json does not block: the question names the file once, a
     const [question] = await conversation.questions();
     return question && question.id !== first.id ? question : undefined;
   });
-  expect(next).toMatchObject({ reason: "publishes, releases or deploys" });
+  expect(next).toMatchObject({ reason: "It publishes, releases or deploys." });
 });
 
 test("a command nested too deeply to read is asked about, not blocked", async () => {
@@ -248,7 +260,7 @@ test("a command judged safe is asked about once the judge model is ask", async (
     verdict: () => ((isAsk = true), "safe"),
     isAsk: () => isAsk,
   });
-  expect(await asked(run.conversation)).toMatchObject({ reason: "is not an obvious read" });
+  expect(await asked(run.conversation)).toMatchObject({ reason: "It is not an obvious read." });
   expect(run.judged).toEqual(["echo a >> log"]);
 });
 
