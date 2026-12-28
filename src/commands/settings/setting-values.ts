@@ -13,7 +13,7 @@ import { FEWEST_TOKENS, type ModelChoice, modelKey } from "~/config/settings.ts"
 import { spelled } from "~/config/name.ts";
 import type { SettingRow } from "~/console/prompts/settings-list.ts";
 import { listModels } from "~/models/choose-default.ts";
-import { shownJudge } from "~/models/choose-judge.ts";
+import { shownJudge } from "~/auth/choose-judge.ts";
 import { judgeModels } from "~/models/judge-models.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { compactCount, dollars } from "~/console/measurements.ts";
@@ -110,7 +110,7 @@ export async function setFromText(given: App, typed: string, value: string) {
     }
     case "judge": {
       const isWord = value === "ask" || value === "automatic";
-      await app.settings.saveJudge(isWord ? value : connectedModel(await judgeModels(app), value));
+      await app.settings.saveJudge(isWord ? value : await judgeNamed(app, value));
       break;
     }
     case "thinking":
@@ -130,6 +130,17 @@ export async function setFromText(given: App, typed: string, value: string) {
       setting satisfies never;
   }
   return rowOf(app, name);
+}
+
+async function judgeNamed(app: App, value: string) {
+  const models = await judgeModels(app);
+  const [id = "", modelId] = value.split("/");
+  const provider = app.catalog.models.getProvider(id);
+  const isListed = models.some(({ key, choice }) => key === value || choice.modelId === value);
+  if (!isListed && modelId && provider && !(await app.catalog.connectedIds()).has(id)) {
+    throw new Error(`${provider.name} is not connected. Run ${spelled("providers")} to connect it.`);
+  }
+  return connectedModel(models, value);
 }
 
 function connectedModel(models: Listed[], value: string): ModelChoice {

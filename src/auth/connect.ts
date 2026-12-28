@@ -14,14 +14,20 @@ export const TRY_NEXT = `Try: ${COMMAND_NAME} what does this folder do?`;
 
 export type SignIn = ModelChooser & { home: Pick<Home, "deviceId"> };
 
-export async function connect(signIn: SignIn, provider: Provider, method?: AuthType) {
-  const { catalog, settings, terminal } = signIn;
+export async function authenticate(signIn: SignIn, provider: Provider, method?: AuthType) {
+  const { terminal } = signIn;
   using _keyboard = terminal.holdKeyboard();
   const methods = loginMethods(provider);
   method ??= methods.length === 1 ? methods[0]!.value : await terminal.choose(`Connect ${provider.name}`, methods);
-  const isFirst = (await catalog.connectedIds()).size === 0;
   await logIn(signIn, provider, method);
   terminal.note(`${provider.name} is connected`);
+}
+
+export async function connect(signIn: SignIn, provider: Provider, method?: AuthType) {
+  const { catalog, settings, terminal } = signIn;
+  using _keyboard = terminal.holdKeyboard();
+  const isFirst = (await catalog.connectedIds()).size === 0;
+  await authenticate(signIn, provider, method);
   if (isFirst && !(await settings.savedModel())) await chooseDefaultModel(signIn);
   return isFirst;
 }

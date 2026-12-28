@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { modelForRun } from "~/agent/model-for-run.ts";
 import type { App } from "~/app.ts";
 import type { Claim, ClaimOptions } from "~/commands/run/claim.ts";
-import { askJudge } from "~/models/choose-judge.ts";
+import { askJudge } from "~/auth/choose-judge.ts";
 import { linkedAgent } from "~/commands/host/linked-agent.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import type { Place } from "~/sessions/place.ts";

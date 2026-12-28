@@ -21,7 +21,9 @@ function keyProvider(id: string, name: string, models: string[]) {
       interaction.notify({ type: "progress", message: "Preparing the sign-in" });
       await Bun.sleep(+process.env.LOGIN_DELAY_MS);
     }
-    return apiKey.login!(interaction);
+    const credential = await apiKey.login!(interaction);
+    if (process.env.LOGIN_REFUSED) throw new Error("the key was refused");
+    return credential;
   };
   const auth = { apiKey: { ...apiKey, login } };
   const price = Number(process.env.FAUX_PRICE ?? 0);

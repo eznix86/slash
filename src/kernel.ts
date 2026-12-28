@@ -39,21 +39,23 @@ export type CliOptions = {
   argv: string[];
   providers: readonly Provider[];
   defaultModel: ModelChoice;
-  testedClassifiers?: AppOptions["testedClassifiers"];
+  judgeTable?: AppOptions["judgeTable"];
+  offeredJudges?: AppOptions["offeredJudges"];
   clock?: Clock;
   notifier?: Notifier;
   release?: string;
 };
 
 export async function runCli(options: CliOptions): Promise<number> {
-  const { argv, providers, defaultModel, clock = systemClock, notifier, release, testedClassifiers } = options;
+  const { argv, providers, defaultModel, clock = systemClock, notifier, release } = options;
+  const { judgeTable, offeredJudges } = options;
   const terminal = createTerminal();
   try {
     const [flag, socket] = argv;
     if (flag === HOST_FLAG && socket !== undefined) {
       const home = await openHome();
       if (release !== undefined) keepRunningProgram(runningProgram, home.directory, version);
-      await agentHost({ home, providers, defaultModel, testedClassifiers, terminal, clock, notifier }, socket);
+      await agentHost({ home, providers, defaultModel, judgeTable, terminal, clock, notifier }, socket);
       return 0;
     }
     endQuietlyOnClosedPipe(process.stdout, process.stderr);
@@ -70,7 +72,8 @@ export async function runCli(options: CliOptions): Promise<number> {
     }
     const home = await openHome();
     if (terminal.isInteractive && process.stdout.isTTY) announceEnded(home, terminal);
-    const app = () => openApp({ home, providers, defaultModel, testedClassifiers, terminal, clock, notifier, release });
+    const judging = { judgeTable, offeredJudges };
+    const app = () => openApp({ home, providers, defaultModel, ...judging, terminal, clock, notifier, release });
     if (action.kind === "help") {
       if (argv.length === 0 && (await startedFirst(app()))) return 0;
       process.stdout.write(process.stdout.isTTY ? `${drawLogo(process.env)}\nslash ${version}\n\n${HELP}` : HELP);

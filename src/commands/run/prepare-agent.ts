@@ -101,9 +101,9 @@ export async function openLocal(
 const jobSettingOf = (plan: JobPlan) =>
   plan.kind === "copy" ? { kind: plan.kind, original: plan.inOriginal, work: plan.work } : { kind: plan.kind };
 
-const guardOf = ({ settings, catalog, home, testedClassifiers }: App, person: boolean, provider: string) => ({
+const guardOf = ({ settings, catalog, home, judgeTable }: App, person: boolean, provider: string) => ({
   person,
-  judging: () => chosenJudge({ catalog, settings, testedClassifiers }, provider),
+  judging: () => chosenJudge({ catalog, settings, judgeTable }, provider),
   allowed: openAllowed(home.allowedFile, home.allowedLockFile),
   sandbox: { mode: () => settings.optionOf("sandbox"), slashHome: home.directory },
   asksBeforeRisky: () => settings.isOn("ask-first"),

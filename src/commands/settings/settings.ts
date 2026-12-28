@@ -27,7 +27,7 @@ import type { SettingRow, SettingsAnswer } from "~/console/prompts/settings-list
 import { clean } from "~/console/rendering/clean.ts";
 import { chooseDefaultModel, listModels } from "~/models/choose-default.ts";
 import { chooseThinking } from "~/models/choose-thinking.ts";
-import { chooseJudge } from "~/models/choose-judge.ts";
+import { chooseJudge } from "~/auth/choose-judge.ts";
 import { thinkingFor } from "~/models/thinking.ts";
 import { Interrupted } from "~/support/interrupt.ts";
 import { messageOf } from "~/support/message-of.ts";

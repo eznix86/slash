@@ -3,7 +3,15 @@ import type { Provider } from "@earendil-works/pi-ai/models";
 
 const JUDGE_ID = "judge";
 
-export const testedClassifiers = [{ provider: "alpha", modelId: JUDGE_ID, listedAs: JUDGE_ID, shortName: "Judge" }];
+export const judgeTable = [
+  { provider: "alpha", modelId: JUDGE_ID, listedAs: JUDGE_ID, shortName: "Judge", kind: "classifier", tested: true },
+  { provider: "anthropic", modelId: "claude-haiku-5-5", shortName: "Claude Haiku 5.5", kind: "chat", tested: true },
+] as const;
+
+export const offeredJudges = [
+  { provider: "alpha", needs: "key" },
+  { provider: "anthropic", needs: "login" },
+] as const;
 
 const verdictOn = (command: string): string => (/git push/.test(command) ? "push" : "safe");
 

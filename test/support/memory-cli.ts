@@ -1,4 +1,4 @@
-import { testedClassifiers } from "~test/support/judge.ts";
+import { judgeTable } from "~test/support/judge.ts";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { FauxResponseFactory, FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { getCurrentSystemPrompt, getCurrentTools } from "@earendil-works/pi-ai/utils/transcript";
@@ -57,6 +57,6 @@ alpha.setResponses(scripts[process.env.FAUX_SCRIPT ?? "given"] ?? []);
 process.exitCode = await runCli({
   argv: process.argv.slice(2),
   providers: [alpha.provider],
-  testedClassifiers,
+  judgeTable,
   defaultModel: { provider: "alpha", modelId: "small" },
 });

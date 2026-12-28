@@ -68,17 +68,29 @@ slash asks you who checks commands. It asks once, in a terminal, at the first st
 
 ```text
 Who checks commands before they run?
-› Claude Haiku 5.5  your provider, nothing goes to another company
-  jev 1.16          through OpenRouter, faster
-  Always ask me     no model checks
+› jev 1.16               tested · the provider of your chat
+  Claude Haiku 5.5       tested · through OpenRouter
+  GPT-6 Luna             through OpenRouter
+  Gemini 3.5 Flash Lite  through OpenRouter
+  Qwen3.8 Flash          through OpenRouter
+  Mistral 5 Flash        through OpenRouter
+  Claude Haiku 5.5       tested · through Anthropic
+  jev 1.16               tested · through TypeSafe, needs a key
+  Always ask me          no model checks
   Another model…
 ```
 
-Only connected providers are shown. The first row is the judge of the provider of your chat model. When it has none, such as with a local model, the first row is `Always ask me`. Esc takes the first row. `/ settings judge-model` changes the choice.
+The list holds a few small models that are picked by hand, then `Another model…` for all others. Type to filter it. `tested` marks the models that were measured as a judge: jev 1.16 and Claude Haiku 5.5.
+
+1. The models of the provider of your chat model.
+2. The models of your other connected providers. Commands then go to that company.
+3. TypeSafe, OpenRouter and Anthropic, when not connected. Choose one and slash asks for the key or the login, then saves the judge. Your chat model stays. Esc in the login brings the question back and saves nothing.
+
+When your provider has no judge, such as with a local model, the first row is `Always ask me`. Esc takes the first row, and never starts a login. `/ settings judge-model` changes the choice. In `/ settings`, the list of the `Judge model` row offers the same providers to connect.
 
 With `Always ask me`, no model is called. You are asked about each command that no rule and no plain read decides, also about one that a model judged safe earlier. On a [production](./production) machine on `auto`, you are asked about each command.
 
-With `automatic`, or before you choose, slash uses only the provider of your chat: its tested classifier, `typesafe/jev-1.16` of OpenRouter or `jev-1.16.0` of Typesafe, else a small model such as a Haiku. With neither, slash asks you.
+With `automatic`, or before you choose, slash uses only the provider of your chat: the first model of the list above, such as `typesafe/jev-1.16` of OpenRouter or a Haiku of Anthropic. For another provider it takes a small model. With neither, slash asks you.
 
 The judge gets the command, the folder and a few facts that slash checks itself: where each file is and if git can bring it back, the text of the package script (with its `pre` and `post` hooks) or of the `make` target (with what it needs) that the command runs, and if this conversation started the container that it stops. A long text is cut and says so. Tokens and passwords that slash recognises are replaced by `<hidden>`, but not a value that the command runs. It does not get the conversation. The same command with the same facts and scripts is judged once in a session. It costs money, which counts for the [cost limit](./costs).
 

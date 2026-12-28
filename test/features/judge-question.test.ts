@@ -25,8 +25,8 @@ async function chatsWith(provider: string, modelId: string) {
   await Bun.write(join(project.home, "settings.json"), JSON.stringify({ model: { provider, modelId } }));
 }
 
-async function answering(keys: string, args = ["hello"]) {
-  const run = startInTerminal(project, args);
+async function answering(keys: string, args = ["hello"], env = {}) {
+  const run = startInTerminal(project, args, env);
   await run.shows(QUESTION);
   await run.shows("Another model");
   run.type(keys);
@@ -47,8 +47,8 @@ test("the first start asks who checks commands after the provider and the model"
   run.type("\r");
 
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toContain("› Judge           your provider, nothing goes to another company");
-  expect(run.screen()).toContain("  Always ask me   no model checks");
+  expect(run.screen()).toMatch(/› Judge +tested · the provider of your chat/);
+  expect(run.screen()).toMatch(/  Always ask me +no model checks/);
   expect(run.screen()).toContain("Try: / what does this folder do?");
   expect(await saved()).toEqual(JUDGE);
 }, 30_000);
@@ -91,7 +91,7 @@ test("ctrl+c at the question stops the run and saves nothing", async () => {
 
 test("esc in the list of another model returns to the question", async () => {
   await unasked();
-  const run = await answering("\x1b[B\x1b[B");
+  const run = await answering("\x1b[B\x1b[B\x1b[B");
   await run.shows("› Another model");
   run.type("\r");
   await run.shows("Choose the model that judges commands");
@@ -109,17 +109,123 @@ test("a judge of another connected provider is offered with where the commands g
   await chatsWith("beta", "shared");
   const run = await answering("\r");
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).toContain("commands go to Alpha");
+  expect(run.screen()).toContain("tested · through Alpha");
+  expect(run.screen()).not.toContain("through Alpha, needs");
   expect(await saved()).toBe("ask");
 }, 30_000);
 
-test("the judge of a provider that is not connected is not offered", async () => {
+async function chatsWithoutJudge() {
   await unasked(["beta"]);
   await chatsWith("beta", "shared");
-  const run = await answering("\r");
+}
+
+test("choosing a provider that is not connected asks for its key and keeps the chat model", async () => {
+  await chatsWithoutJudge();
+  const run = await answering("\x1b[B\r");
+  await run.shows("Enter Alpha API key");
+  run.type("new-key\r");
   expect(await run.child.exited).toBe(0);
-  expect(run.screen()).not.toContain("Alpha");
+  expect(run.screen()).toContain("Judge model: alpha/judge");
+  expect((await project.read("auth.json")).alpha).toEqual({ type: "api_key", key: "new-key" });
+  expect(await project.read("settings.json")).toEqual({
+    model: { provider: "beta", modelId: "shared" },
+    judgeModel: JUDGE,
+  });
+}, 30_000);
+
+test.each([
+  ["esc", "\x1b"],
+  ["ctrl+c", "\x03"],
+])(
+  "%s in the key prompt returns to the question, says why and saves nothing",
+  async (_name, key) => {
+    await chatsWithoutJudge();
+    const run = await answering("\x1b[B\r");
+    await run.shows("Enter Alpha API key");
+    run.type(key);
+    await run.shows(QUESTION, 2);
+    expect(run.screen()).toMatch(/Alpha is not connected\s*$/m);
+    expect(await saved()).toBeUndefined();
+    run.type("\r");
+    expect(await run.child.exited).toBe(0);
+    expect(run.screen()).toContain("shared has seen 1: hello");
+    expect(await project.read("auth.json")).not.toHaveProperty("alpha");
+  },
+  30_000,
+);
+
+test("a login that fails returns to the question with its reason", async () => {
+  await chatsWithoutJudge();
+  const run = await answering("\x1b[B\r", ["hello"], { LOGIN_REFUSED: "1" });
+  await run.shows("Enter Alpha API key");
+  run.type("k\r");
+  await run.shows(QUESTION, 2);
+  expect(run.screen()).toContain("Alpha is not connected: the key was refused");
+  run.type("\r");
+  expect(await run.child.exited).toBe(0);
   expect(await saved()).toBe("ask");
+}, 30_000);
+
+test("esc at the question never starts a login", async () => {
+  await chatsWithoutJudge();
+  const run = await answering("\x1b[B\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toContain("tested · through Alpha, needs a key");
+  expect(run.screen()).not.toContain("Enter Alpha API key");
+  expect(await saved()).toBe("ask");
+}, 30_000);
+
+test("a chat model judge of a second connected provider is offered", async () => {
+  await unasked(["alpha", "anthropic"]);
+  const run = await answering("\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect(run.screen()).toMatch(/Claude Haiku 5\.5 +tested · through Anthropic\r?\n/);
+}, 30_000);
+
+async function judgeRowOfSettings() {
+  project = await createProject({ connected: ["beta"] });
+  await project.save({ model: { provider: "beta", modelId: "shared" } });
+  const run = startInTerminal(project, ["settings"]);
+  await run.shows("esc close");
+  run.type("\x1b[B".repeat(5) + " ");
+  await run.shows("Choose the model that judges commands");
+  run.type("Alpha, needs");
+  await run.shows("Filter: Alpha, needs");
+  run.type("\r");
+  await run.shows("Enter Alpha API key");
+  return run;
+}
+
+test("the settings list connects a provider and saves its judge", async () => {
+  const run = await judgeRowOfSettings();
+  run.type("new-key\r");
+  await run.shows("esc close", 2);
+  run.type("\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect(await project.read("settings.json")).toMatchObject({
+    model: { provider: "beta", modelId: "shared" },
+    judgeModel: JUDGE,
+  });
+}, 30_000);
+
+test("esc in the key prompt of the settings list returns to the list", async () => {
+  const run = await judgeRowOfSettings();
+  run.type("\x1b");
+  await run.shows("Choose the model that judges commands", 2);
+  expect(run.screen()).toMatch(/Alpha is not connected\s*$/m);
+  run.type("\x1b");
+  await run.shows("esc close", 2);
+  run.type("\x1b");
+  expect(await run.child.exited).toBe(0);
+  expect((await project.read("auth.json")).alpha).toBeUndefined();
+  expect(await saved()).toBe("automatic");
+}, 30_000);
+
+test("a typed judge of a provider that is not connected says how to connect it", async () => {
+  project = await createProject({ connected: ["beta"] });
+  const { stderr, exitCode } = await project.run("report", ["settings", "judge-model", "alpha/judge"]);
+  expect(exitCode).toBe(1);
+  expect(stderr).toContain("Alpha is not connected. Run / providers to connect it.");
 }, 30_000);
 
 test("with only a local model the first row is to always ask", async () => {

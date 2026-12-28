@@ -10,7 +10,7 @@ import { claimInHost } from "~/commands/host/hosted-claim.ts";
 import type { SessionPick } from "~/sessions/choose-session.ts";
 import { describePlace, type Place, type PlaceKind } from "~/sessions/place.ts";
 import { isJobOfAShell } from "~/support/foreground.ts";
-import { askJudge } from "~/models/choose-judge.ts";
+import { askJudge } from "~/auth/choose-judge.ts";
 import type { Measures } from "~/tasks/protocol.ts";
 import { HostUnavailable } from "~/tasks/start-host.ts";
 

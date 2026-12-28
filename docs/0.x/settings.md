@@ -49,6 +49,8 @@ There is one set of settings for every folder and the global conversation.
 | `updates`                 | `automatic`, `tell` or `off`                                  |
 | `sandbox`                 | `off`, `background` or `on`                                   |
 
+The list of the `Judge model` row in `/ settings` also offers [providers to connect](./questions#the-judge-model). A typed model of a provider that is not connected is refused: run `/ providers` first.
+
 Tokens are 20K or more. An amount over what the model allows changes nothing.
 
 Exactly two words after `settings` are read as a name and a value, and one setting name alone as a question. In a chat, `/settings <name>` and `/settings <name> <value>` do the same. Quote a prompt of this shape that starts with `settings` or `config`.

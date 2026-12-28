@@ -27,6 +27,11 @@ async function close(run: Run, key = CTRL_O) {
   await until(() => !isPage(run.display()) || undefined);
 }
 
+async function restored(run: Run, before: string) {
+  await until(() => steady(run.display()) === steady(before) || undefined).catch(() => {});
+  expect(steady(run.display())).toBe(steady(before));
+}
+
 async function leave(run: Run) {
   run.type("\x04");
   expect(await run.child.exited).toBe(0);
@@ -43,7 +48,7 @@ test.each([
   expect(page).toContain("› go");
   expect(page).toContain(RESTING);
   await close(run, key);
-  expect(run.display()).toBe(before);
+  await restored(run, before);
   await leave(run);
 });
 
@@ -53,7 +58,7 @@ test("during a run the chat picture is the same after the page, and esc stops no
   const before = await shown(run, "esc stops it");
   expect(await open(run, "Running")).toContain("live · ↑↓ scroll · esc back");
   await close(run, ESCAPE);
-  expect(steady(run.display())).toBe(steady(before));
+  await restored(run, before);
   await Bun.write(`${project.folder}/go`, "");
   expect(await run.child.exited).toBe(0);
   expect(run.display()).toContain("✓");
@@ -197,6 +202,6 @@ test("in a window of 30 columns the page fits, and the chat comes back as it was
   expect(page.split("\n").filter((line) => Bun.stringWidth(line) > 30)).toEqual([]);
   expect(page).toContain("esc back");
   await close(run);
-  expect(run.display()).toBe(before);
+  await restored(run, before);
   await leave(run);
 });

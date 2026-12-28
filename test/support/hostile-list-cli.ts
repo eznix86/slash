@@ -1,4 +1,4 @@
-import { testedClassifiers } from "~test/support/judge.ts";
+import { judgeTable } from "~test/support/judge.ts";
 import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { envApiKeyAuth } from "@earendil-works/pi-ai";
 import { runCli } from "~/kernel.ts";
@@ -10,6 +10,6 @@ const provider = { ...faux.provider, name: hostile("provider"), auth: { apiKey: 
 process.exitCode = await runCli({
   argv: process.argv.slice(2),
   providers: [provider],
-  testedClassifiers,
+  judgeTable,
   defaultModel: { provider: "alpha", modelId: "small" },
 });

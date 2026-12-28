@@ -17,6 +17,13 @@ afterAll(() => rm(directory, { recursive: true, force: true }));
 const chat = (provider: string, ...ids: string[]) =>
   fauxProvider({ provider, models: ids.map((id) => ({ id })) }).provider;
 
+const judgeTable = [
+  { provider: "sorter", modelId: "judge", listedAs: "judge", shortName: "judge", kind: "classifier", tested: true },
+  { provider: "listed", modelId: "second", shortName: "Second", kind: "chat", tested: false },
+  { provider: "listed", modelId: "first", shortName: "First", kind: "chat", tested: false },
+  { provider: "both", modelId: "judge", shortName: "Both", kind: "chat", tested: false },
+] as const;
+
 type Options = { connected: string[]; saved?: JudgeSetting; from?: string; name: string };
 
 async function judge({ connected, saved, from = "big", name }: Options) {
@@ -27,14 +34,25 @@ async function judge({ connected, saved, from = "big", name }: Options) {
     chat("google", "gemini-3-pro"),
     chat("small", "claude-haiku-4-5", "claude-haiku-5-5", "sonnet"),
     withClassifier(chat("sorter", "sonnet")),
+    chat("listed", "claude-haiku-5-5", "first", "second"),
+    withClassifier(chat("both", "judge")),
   ];
   const catalog = openCatalog(providers, credentials);
   const settings = openSettings(join(directory, `${name}.json`), join(directory, `${name}.lock`));
   if (saved) await settings.saveJudge(saved);
-  const testedClassifiers = [{ provider: "sorter", modelId: "judge", listedAs: "judge", shortName: "judge" }];
-  const found = await chosenJudge({ catalog, settings, testedClassifiers }, from);
+  const found = await chosenJudge({ catalog, settings, judgeTable }, from);
   return "model" in found ? `${found.kind} ${found.model.provider}/${found.model.id}` : found.kind;
 }
+
+test("automatic takes the first row of the table for the provider of the chat", async () => {
+  expect(await judge({ connected: ["listed"], from: "listed", name: "table" })).toBe("chat listed/second");
+});
+
+test("a saved model is asked the way the table lists it, also when it can be asked in two ways", async () => {
+  const saved = { provider: "both", modelId: "judge" };
+  expect(await judge({ connected: ["both"], from: "both", name: "both automatic" })).toBe("chat both/judge");
+  expect(await judge({ connected: ["both"], saved, name: "both saved" })).toBe("chat both/judge");
+});
 
 test.each([
   ["the chosen model", ["small", "sorter"], { provider: "small", modelId: "sonnet" }, "big", "chat small/sonnet"],

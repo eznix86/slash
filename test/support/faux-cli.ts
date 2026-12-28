@@ -1,4 +1,4 @@
-import { testedClassifiers } from "~test/support/judge.ts";
+import { judgeTable, offeredJudges } from "~test/support/judge.ts";
 import { fauxAssistantMessage, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { FauxResponseFactory, FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { appendFileSync } from "node:fs";
@@ -411,6 +411,7 @@ process.exitCode = await runCli({
   clock: patientForCard(hintingAfter(process.env.HINT_AFTER)),
   argv: process.argv.slice(2),
   providers: [alpha.provider, beta.provider, gamma, anthropicProvider(), ollamaProvider()],
-  testedClassifiers,
+  judgeTable,
+  offeredJudges,
   defaultModel: { provider: "alpha", modelId: "small" },
 });

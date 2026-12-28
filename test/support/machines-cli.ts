@@ -1,4 +1,4 @@
-import { testedClassifiers } from "~test/support/judge.ts";
+import { judgeTable } from "~test/support/judge.ts";
 import { writeFileSync } from "node:fs";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import type { FauxResponseFactory, FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
@@ -51,6 +51,6 @@ alpha.setResponses(steps);
 process.exitCode = await runCli({
   argv: process.argv.slice(2),
   providers: [alpha.provider],
-  testedClassifiers,
+  judgeTable,
   defaultModel: { provider: "alpha", modelId: "small" },
 });
