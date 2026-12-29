@@ -1,3 +1,4 @@
+import { restoreEnv } from "~test/support/restore-env.ts";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -17,7 +18,7 @@ beforeAll(async () => {
   process.env.SLASH_SSH_CONFIG = sshd.config;
 });
 afterAll(async () => {
-  process.env.SLASH_SSH_CONFIG = before;
+  restoreEnv("SLASH_SSH_CONFIG", before);
   await sshd.stop();
 });
 beforeEach(async () => {

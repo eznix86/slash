@@ -1,3 +1,4 @@
+import { restoreEnv } from "~test/support/restore-env.ts";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -18,7 +19,7 @@ beforeAll(async () => {
   await writeFile(process.env.SLASH_SSH_CONFIG, "");
 });
 afterAll(async () => {
-  process.env.SLASH_SSH_CONFIG = before;
+  restoreEnv("SLASH_SSH_CONFIG", before);
   await rm(folder, { recursive: true, force: true });
 });
 

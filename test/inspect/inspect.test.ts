@@ -1,3 +1,4 @@
+import { restoreEnv } from "~test/support/restore-env.ts";
 import { SCRIPTS_AT } from "~test/support/scripts-network.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
@@ -314,7 +315,7 @@ test("an abort stops the check and removes its folder", async () => {
   try {
     await expect(world.run("npx aaa", { signal: stop.signal })).rejects.toThrow("stopped");
   } finally {
-    process.env.TMPDIR = outer;
+    restoreEnv("TMPDIR", outer);
   }
   await rm(join(temporary, "kept"));
   expect(readdirSync(temporary).filter((name) => name.startsWith("slash-inspect-"))).toEqual([]);

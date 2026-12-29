@@ -7,15 +7,11 @@ const PASSED_ON = ["TMPDIR", "HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_p
 const ANSWERED_WITHIN_MS = 30_000;
 const FORBIDDING = ["allow-git", "allow-remote", "allow-file", "allow-directory"];
 const PNPM_THAT_BLOCKS = "10.26.0";
+const OLDEST_NPM = 10;
+const OWN_REGISTRY = "127.0.0.1";
 
 export const BARRING: Record<Exclude<Manager, "yarn">, string[]> = {
-  npm: [
-    "--package-lock-only",
-    "--ignore-scripts",
-    "--no-audit",
-    "--no-fund",
-    ...FORBIDDING.map((one) => `--${one}=none`),
-  ],
+  npm: ["--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
   bun: ["--lockfile-only", "--ignore-scripts", "--save-text-lockfile"],
   pnpm: ["--lockfile-only", "--ignore-scripts", "--ignore-pnpmfile", "--config.block-exotic-subdeps=true"],
 };
@@ -71,7 +67,12 @@ async function asked(command: string[], env: Env, cwd: string, signal: AbortSign
   return isAnswered ? text.trim() : undefined;
 }
 
-type Asking = { env: Env; cwd: string; signal: AbortSignal };
+export function closedDoor() {
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("", { status: 403 }) });
+  return { url: `http://127.0.0.1:${server.port}`, [Symbol.asyncDispose]: () => server.stop(true) };
+}
+
+type Asking = { env: Env; cwd: string; signal: AbortSignal; door: string };
 
 async function behindShim(shim: string, { env, cwd, signal }: Asking) {
   const own = { ...env, HOME: process.env.HOME, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME };
@@ -85,6 +86,22 @@ async function behindShim(shim: string, { env, cwd, signal }: Asking) {
   return undefined;
 }
 
+const NOT_RUNNING = "npm does not run without your own home folder, so it is not asked";
+
+async function barred(command: string[], listed: string, { env, cwd, signal, door }: Asking) {
+  if (FORBIDDING.every((name) => new RegExp(`^${name}\\b`, "m").test(listed))) {
+    return { flags: FORBIDDING.map((one) => `--${one}=none`), env: {} };
+  }
+  const version = await asked([...command, "--version"], env, cwd, signal);
+  const major = Number.parseInt(version ?? "", 10);
+  if (Number.isNaN(major)) throw new Refusal(NOT_RUNNING);
+  if (major < OLDEST_NPM) throw new Refusal(`npm ${major} is too old to be checked. Update npm`);
+  return {
+    flags: [`--proxy=${door}`, `--https-proxy=${door}`, `--noproxy=${OWN_REGISTRY}`],
+    env: { NO_PROXY: OWN_REGISTRY, no_proxy: OWN_REGISTRY },
+  };
+}
+
 async function npm(found: string, asking: Asking) {
   const { env, cwd, signal } = asking;
   const listing = ["config", "ls", "-l"];
@@ -94,11 +111,8 @@ async function npm(found: string, asking: Asking) {
     command = (await behindShim(found, asking)) ?? [];
     listed = command.length > 0 ? await asked([...command, ...listing], env, cwd, signal) : undefined;
   }
-  if (listed === undefined) throw new Refusal("npm does not run without your own home folder, so it is not asked");
-  if (!FORBIDDING.every((name) => new RegExp(`^${name}\\b`, "m").test(listed))) {
-    throw new Refusal("npm cannot forbid git and remote dependencies, so it is not asked");
-  }
-  return command;
+  if (listed === undefined) throw new Refusal(NOT_RUNNING);
+  return { program: command, ...(await barred(command, listed, asking)) };
 }
 
 export async function managerCommand(manager: Exclude<Manager, "yarn">, asking: Asking) {
@@ -113,5 +127,5 @@ export async function managerCommand(manager: Exclude<Manager, "yarn">, asking: 
   if (manager === "pnpm" && Bun.semver.order(version, PNPM_THAT_BLOCKS) < 0) {
     throw new Refusal("pnpm cannot forbid git and remote dependencies, so it is not asked");
   }
-  return [found];
+  return { program: [found], flags: [], env: {} };
 }

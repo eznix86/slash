@@ -50,7 +50,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: |
           docker run --rm --init -e RELEASED_AS -v "$PWD:/source" "$IMAGE" sh -ec '
-            apk add -q git openssh procps python3 less vim zsh bash rsync curl tmux screen util-linux perl perl-utils
+            apk add -q git npm openssh procps python3 less vim zsh bash rsync curl tmux screen util-linux perl perl-utils
             addgroup bun wheel
             ln -sf vim /usr/bin/vi
             cp -a /source /home/bun/slash

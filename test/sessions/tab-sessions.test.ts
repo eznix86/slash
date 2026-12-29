@@ -18,7 +18,7 @@ const place = () => ({ kind: "folder" as const, cwd: "/nowhere/someone", session
 
 const living = (name: string): Tab => ({ name, machine: hostname(), shell: { pid: process.pid, start: "" } });
 const gone = (name: string): Tab => ({ name, machine: hostname(), shell: { pid: 99_999_999, start: "1" } });
-const elsewhere = (name: string): Tab => ({ name, machine: "another", shell: { pid: 1, start: "1" } });
+const elsewhere = (name: string): Tab => ({ name, machine: "another", shell: { pid: 99_999_999, start: "1" } });
 
 test("tabs that ask at the same moment get different sessions", async () => {
   await fauxSession(sessions, "2000-01-01T00-00-00-000Z", "earlier");

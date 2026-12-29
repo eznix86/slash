@@ -75,14 +75,82 @@ test("a manager gets an empty home, never the person's own", async () => {
   expect(lines).not.toContain(".npmrc");
 });
 
-test("a manager that cannot forbid git and remote dependencies is refused", async () => {
+const withoutFlags = (version: string) =>
+  program(
+    "npm",
+    `case "$1" in config) echo "audit = true";; --version) echo ${version};; *) echo "$@" > ${join(world.root, "ran")}; exit 1;; esac`,
+  );
+
+test("an npm older than 10 is refused", async () => {
   await start({ aaa: { "1.0.0": {} } });
-  await program("npm", `case "$1" in config) echo "audit = true";; *) echo ran > ${join(world.root, "ran")};; esac`);
+  await withoutFlags("9.8.1");
   expect(await world.run("npm install aaa")).toMatchObject({
     kind: "unsure",
-    findings: [{ finding: "npm cannot forbid git and remote dependencies, so it is not asked" }],
+    findings: [{ finding: "npm 9 is too old to be checked. Update npm" }],
   });
   expect(existsSync(join(world.root, "ran"))).toBe(false);
+});
+
+test("without npm, that is what is said", async () => {
+  await start({ aaa: { "1.0.0": {} } });
+  process.env.PATH = join(world.root, "bin");
+  expect(await world.run("npm install aaa")).toMatchObject({
+    kind: "unsure",
+    findings: [{ finding: "npm is not installed, so what it would install cannot be worked out" }],
+  });
+});
+
+test("an npm 10 is sent through a closed proxy, except to the registry that slash checks", async () => {
+  await start({ aaa: { "1.0.0": {} } });
+  await withoutFlags("10.9.0");
+  await world.run("npm install aaa");
+  const ran = await readFile(join(world.root, "ran"), "utf8");
+  expect(ran).toMatch(/--https-proxy=http:\/\/127\.0\.0\.1:\d+ /);
+  expect(ran).toContain("--noproxy=127.0.0.1");
+});
+
+test.each([
+  ["no lock file", {}],
+  [
+    "a lock entry that asks for an address",
+    {
+      "package-lock.json": {
+        lockfileVersion: 3,
+        packages: {
+          "": { name: "app", dependencies: { old: "^1.0.0" } },
+          "node_modules/old": { version: "1.0.0", dependencies: { deeper: "OTHER/d.tgz" } },
+        },
+      },
+    },
+  ],
+  [
+    "a lock file that names another host",
+    {
+      "package-lock.json": {
+        lockfileVersion: 3,
+        packages: { "": { name: "app" }, "node_modules/old": { version: "1.0.0", resolved: "OTHER/old.tgz" } },
+      },
+    },
+  ],
+])("with %s, npm asks no other host for git, an address or a nested address", async (_name, files) => {
+  const asked: string[] = [];
+  using other = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (request) => {
+      asked.push(new URL(request.url).pathname);
+      return new Response("", { status: 404 });
+    },
+  });
+  const address = `http://localhost:${other.port}`;
+  await start(
+    { aaa: { "1.0.0": {} }, old: { "1.0.0": {} } },
+    { dependencies: { byGit: `git+${address}/x.git`, byAddress: `${address}/a.tgz`, old: "^1.0.0" } },
+  );
+  world.registry.packages.aaa = { "1.0.0": { dependencies: { nested: `${address}/n.tgz` } } };
+  await world.write(JSON.parse(JSON.stringify(files).replaceAll("OTHER", address)));
+  expect((await world.run("npm install aaa")).kind).toBe("unsure");
+  expect(asked).toEqual([]);
 });
 
 const mirror = "npm.corp.invalid";

@@ -176,6 +176,7 @@ test("enter on the conversation of an open chat keeps the chat", async () => {
   tab.type("\r");
   tab.type("still here\r");
   await tab.shows("small has seen 2: still here");
+  await until(() => tab.since().split("Ask anything").length > 3 || undefined);
   expect(tab.since()).not.toContain("Moved to another tab");
   tab.type(ESCAPE);
   expect((await chat()).exit).toBe(0);

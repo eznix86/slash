@@ -1,3 +1,4 @@
+import { restoreEnv } from "~test/support/restore-env.ts";
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
@@ -181,7 +182,7 @@ test("a command on a machine is stopped, and the result names the machine", asyn
     expect((await results()).join()).toContain("The user stopped this command on web1.");
   } finally {
     machines.close();
-    process.env.SLASH_SSH_CONFIG = before;
+    restoreEnv("SLASH_SSH_CONFIG", before);
     await sshd.stop();
   }
 });

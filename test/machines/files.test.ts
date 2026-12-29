@@ -1,3 +1,4 @@
+import { restoreEnv } from "~test/support/restore-env.ts";
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmod,
@@ -36,7 +37,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   machines.close();
-  process.env.SLASH_SSH_CONFIG = before;
+  restoreEnv("SLASH_SSH_CONFIG", before);
   await sshd.stop();
   await chmod(join(folder, "shut"), 0o755).catch(() => {});
   await rm(folder, { recursive: true, force: true });

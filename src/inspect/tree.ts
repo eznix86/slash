@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import type { Manager, Named, NpmInstall } from "~/inspect/install.ts";
 import { LOCK_NAMES, type Locked, lockEntries, type LockName } from "~/inspect/lock-files.ts";
-import { BARRING, barrenEnvironment, managerCommand } from "~/inspect/manager.ts";
+import { BARRING, barrenEnvironment, closedDoor, managerCommand } from "~/inspect/manager.ts";
 import { bareName } from "~/inspect/npm-command.ts";
 import { barringProxy } from "~/inspect/proxy.ts";
 import { isRegistryRange, registrySpec } from "~/inspect/specs.ts";
@@ -136,13 +136,24 @@ async function lockOnly(install: NpmInstall, specs: string[], { cwd, scratch, si
   const { manager, workspaces } = install;
   if (manager === "yarn") throw new Refusal("yarn cannot work out what it would install without installing it");
   const env = await barrenEnvironment(scratch);
-  const program = await managerCommand(manager, { env, cwd: env.HOME, signal });
+  await using door = closedDoor();
+  const { program, flags, env: closed } = await managerCommand(manager, { env, cwd: env.HOME, signal, door: door.url });
   const chosen = workspaces.flatMap((one) => ["--workspace", one]);
   const [verb, ...extra] = verbOf(install);
-  const command = [...program, verb!, ...specs, ...chosen, ...extra, ...BARRING[manager], "--registry", registry];
+  const command = [
+    ...program,
+    verb!,
+    ...specs,
+    ...chosen,
+    ...extra,
+    ...BARRING[manager],
+    ...flags,
+    "--registry",
+    registry,
+  ];
   const child = Bun.spawn(command, {
     cwd,
-    env,
+    env: { ...env, ...closed },
     stdin: "ignore",
     stdout: "ignore",
     stderr: "ignore",
