@@ -8,6 +8,8 @@ import { type ListName, type Lists, readOwnRules, wrongRules } from "~/sandbox/o
 import { changeRules, type RuleChange } from "~/sandbox/rule-edit.ts";
 import { RULES_FILE } from "~/sandbox/rule-files.ts";
 import { rulesFor } from "~/sandbox/rules.ts";
+import { toTurnOn } from "~/sandbox/default-mode.ts";
+import { startFailure } from "~/sandbox/runtime.ts";
 import { siteRuling } from "~/sandbox/sites.ts";
 import { grantKey, type SandboxMode } from "~/sandbox/types.ts";
 import type { Place } from "~/sessions/place.ts";
@@ -27,6 +29,7 @@ export type SandboxState = {
   granted: Granted[];
   writable: Record<Where, boolean>;
   warnings: string[];
+  hint?: string;
 };
 
 const LISTS = ["allow", "deny", "write", "hide"] as const;
@@ -40,6 +43,21 @@ export function sandboxStore({ home, settings }: App, place: Place) {
   };
   const list = blockedList(place.sessions);
   const allowed = openAllowed(home.allowedFile, home.allowedLockFile);
+
+  let failure: string | undefined;
+  let checking: Promise<void> | undefined;
+
+  async function check() {
+    if ((await settings.optionOf("sandbox")) === "off") return;
+    await (checking ??= startFailure().then((why) => void (failure = why)));
+  }
+
+  async function switchState() {
+    const mode = await settings.optionOf("sandbox");
+    const isUnchosen = (await settings.savedOption("sandbox")) === undefined;
+    const hint = isUnchosen ? toTurnOn() : undefined;
+    return { mode, hint, why: mode === "off" ? undefined : failure };
+  }
 
   const writtenFor = ({ kind, place }: Pick<BlockedEntry, "kind" | "place">) =>
     kind === "connect" ? place : underHome(place);
@@ -103,7 +121,9 @@ export function sandboxStore({ home, settings }: App, place: Place) {
       const opens = lists && canOpen(entry, lists, own) ? { opens: lists } : {};
       return { ...entry, ...opens, asks: canAsk({ ...entry, kind: entry.kind }, own) };
     });
-    return { mode: await settings.optionOf("sandbox"), blocked, rules, granted, writable, warnings };
+    const { mode, hint, why } = await switchState();
+    if (why !== undefined) warnings.unshift(why);
+    return { mode, blocked, rules, granted, writable, warnings, hint };
   }
 
   function change(kind: RuleChange["kind"], { list: name, written, where }: Rule) {
@@ -120,6 +140,7 @@ export function sandboxStore({ home, settings }: App, place: Place) {
   }
 
   return {
+    check,
     read,
     allow: (entry: Blocked, where: Where) => ruleFor(entry, entry.opens!, where),
     deny: (entry: Blocked) => ruleFor(entry, entry.kind === "connect" ? "deny" : "hide", "all"),

@@ -22,7 +22,7 @@ async function unasked(connected = ["alpha"]) {
 }
 
 async function chatsWith(provider: string, modelId: string) {
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ model: { provider, modelId } }));
+  await project.save({ model: { provider, modelId } });
 }
 
 async function answering(keys: string, args = ["hello"], env = {}) {
@@ -134,7 +134,7 @@ test("choosing a provider that is not connected asks for its key and keeps the c
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).toContain("Judge model: alpha/judge");
   expect((await project.read("auth.json")).alpha).toEqual({ type: "api_key", key: "new-key" });
-  expect(await project.read("settings.json")).toEqual({
+  expect(await project.saved()).toEqual({
     model: { provider: "beta", modelId: "shared" },
     judgeModel: JUDGE,
   });
@@ -258,7 +258,7 @@ test("without a terminal nothing is asked and nothing is saved", async () => {
 
 test("with ask first off nothing is asked", async () => {
   await unasked();
-  await Bun.write(join(project.home, "settings.json"), JSON.stringify({ asksBeforeRisky: false }));
+  await project.save({ asksBeforeRisky: false });
   const run = startInTerminal(project, ["hello"]);
   expect(await run.child.exited).toBe(0);
   expect(run.screen()).not.toContain(QUESTION);

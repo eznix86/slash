@@ -19,6 +19,7 @@ import type { Live } from "~/agent/live.ts";
 export type Guard = {
   sandbox?: {
     mode: () => Promise<SandboxMode>;
+    isByDefault?: () => Promise<boolean>;
     slashHome: string;
   };
   person: boolean;
@@ -45,6 +46,7 @@ export type AskingOptions = Live & {
   isJob?: boolean;
   isWatched?: () => boolean;
   noteUnrun?: NoteUnrun;
+  approve?: (command: string, hosts: string[]) => void;
   warn: (message: string) => void;
 };
 
@@ -85,6 +87,7 @@ export function createAsking(options: AskingOptions) {
     terminals,
     machines,
     judge,
+    approve: options.approve,
     lookWithinMs: guard.lookWithinMs,
   });
   const limit = costLimit({ desk, person, limit: guard.costLimit, harness, rootId });

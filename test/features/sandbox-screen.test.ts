@@ -72,7 +72,7 @@ test("enter goes to the next switch", async () => {
   ]) {
     run.type("\r");
     await run.until(shown!);
-    expect((await project.saved()).sandbox).toBe(mode);
+    expect((await project.read("settings.json")).sandbox).toBe(mode);
   }
   await run.close();
 });

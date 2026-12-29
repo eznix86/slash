@@ -62,7 +62,7 @@ import { sandboxQuestion } from "~/agent/questions/sandbox.ts";
 import { subagentSandbox } from "~/agent/sandbox-bash.ts";
 import type { Copy } from "~/sandbox/hidden.ts";
 import { RULES_FILE } from "~/sandbox/rule-files.ts";
-import { systemRuntime } from "~/sandbox/runtime.ts";
+import { type Runtime, systemRuntime } from "~/sandbox/runtime.ts";
 import { blockedList } from "~/sandbox/blocked-list.ts";
 import { createSandbox } from "~/sandbox/sandbox.ts";
 import { sandboxNote } from "~/agent/sandbox-note.ts";
@@ -160,23 +160,35 @@ type Confining = {
   taskNumber?: () => number | undefined;
 };
 
-function confining({ sandbox }: Guard, folderHome: string | undefined, isJob: boolean) {
+type MadeFor = { folderHome: string | undefined; isJob: boolean; runtime: Runtime };
+
+function confining({ sandbox }: Guard, { folderHome, isJob, runtime }: MadeFor) {
   const places = sandbox && [sandbox.slashHome, ...(folderHome === undefined ? [] : [folderHome])];
+  async function isWanted() {
+    const chosen = await sandbox?.mode();
+    return chosen === "on" || (chosen === "background" && isJob);
+  }
   return {
     ruleFiles: places?.map((place) => join(place, RULES_FILE)) ?? [],
+    isWanted,
     async isOn() {
-      const chosen = await sandbox?.mode();
-      return chosen === "on" || (chosen === "background" && isJob);
+      if (runtime.hasFailed?.() && (await sandbox?.isByDefault?.())) return false;
+      return isWanted();
     },
   };
 }
 
-function sandboxFor({ person, sandbox }: Guard, confining: Confining) {
-  const { project, ruleFiles, copy, isOn, desk, warn, isWatched, blockedFolder, taskNumber } = confining;
+type Running = Confining & { runtime: Runtime; approvedFor: (command: string) => string[] };
+
+function sandboxFor({ person, sandbox }: Guard, confining: Running) {
+  const { runtime, approvedFor, project, ruleFiles, copy, isOn, desk, warn, isWatched, blockedFolder, taskNumber } =
+    confining;
   if (!sandbox) return undefined;
   const list = blockedFolder === undefined ? undefined : blockedList(blockedFolder);
   return createSandbox({
-    runtime: systemRuntime(),
+    runtime,
+    approvedFor,
+    isByDefault: sandbox.isByDefault,
     slashHome: sandbox.slashHome,
     project,
     ruleFiles,
@@ -216,13 +228,16 @@ export async function openAgent(options: AgentOptions, context: Context) {
         });
   const memory = options.memory && (await keptMemoryNote(options.memory, warn));
   const guard = options.guard ?? UNGUARDED;
-  const confined = confining(guard, options.folderHome, options.job !== undefined);
+  const runtime = systemRuntime();
+  const confined = confining(guard, { folderHome: options.folderHome, isJob: options.job !== undefined, runtime });
   const aboutSandbox = sandboxNote(confined);
   const project = followsCwd ? undefined : cwd;
   const slashHome = guard.sandbox?.slashHome ?? "";
   const noted = options.blockedFolder === undefined ? undefined : blockedList(options.blockedFolder);
   let notRun = 0;
-  const limits = ownLimits({ ...confined, slashHome, project, copy: options.copy });
+  const ownRules = { ruleFiles: confined.ruleFiles, isOn: confined.isWanted, isUp: confined.isOn };
+  const limits = ownLimits({ ...ownRules, slashHome, project, copy: options.copy });
+  const approved = new Map<string, string[]>();
   const hidden = hiddenTools(limits, cwd);
   const shared = workspace(instructions, cwd, memory, aboutSandbox, undo.hooks);
   const machines = options.machines ?? machinesFrom([]);
@@ -238,16 +253,30 @@ export async function openAgent(options: AgentOptions, context: Context) {
     warn,
     isJob: options.job !== undefined,
     isConfined: confined.isOn,
-    limits,
+    limits: {
+      ...limits,
+      async read() {
+        await sandbox?.isActive();
+        return limits.read();
+      },
+    },
     network: options.network ?? systemNetwork,
     isWatched: options.isWatched,
     noteUnrun:
       noted &&
       (async (block) => {
-        if (await noted.add({ ...block, task: options.taskNumber?.() })) notRun++;
+        const isNew = await noted.add({ ...block, task: options.taskNumber?.() });
+        if (isNew && block.kind === "inspect") notRun++;
       }),
+    approve: (command, hosts) => approved.set(command, hosts),
   });
   const sandbox = sandboxFor(guard, {
+    runtime,
+    approvedFor(command: string) {
+      const hosts = approved.get(command) ?? [];
+      approved.delete(command);
+      return hosts;
+    },
     project,
     copy: options.copy,
     ...confined,

@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { defineDoc, defineExtension, hook, type HookApi, ToolTask } from "@earendil-works/pi-durable";
 import { type QuestionDesk, replyTo, wakesOn } from "~/agent/questions/desk.ts";
+import { allowedSites, answeredSite, askSite } from "~/agent/questions/site-question.ts";
 import type { Held, Inspections } from "~/agent/questions/inspections.ts";
 import { cannotInspect, reasonOf, toldAgent } from "~/agent/questions/inspection-words.ts";
 import type { Judge } from "~/agent/questions/judge-model.ts";
@@ -355,6 +356,7 @@ export type ApprovalOptions = {
   isJob?: boolean;
   isWatched?: () => boolean;
   lookWithinMs?: number;
+  approve?: (command: string, hosts: string[]) => void;
 };
 
 export function approvals(options: ApprovalOptions) {
@@ -362,11 +364,14 @@ export function approvals(options: ApprovalOptions) {
   const { lookWithinMs = READY_WITHIN_MS, isConfined = async () => false } = options;
   const { isUnbound = async () => false, inspections, isJob = false, isWatched = () => true } = options;
 
+  const canAsk = () => person && !(isJob && !isWatched());
+
   async function inspectionOf(call: ToolUse, reply: Reply | undefined, api: HookApi, context: Context) {
     if (call.name !== "bash" || call.arguments.machine !== undefined) return undefined;
     if (reply && !(await inspections.recall(api, context))) return undefined;
     const cwd = (await api.agent(context)).cwd ?? folder;
-    return inspections.look(String(call.arguments.command), cwd, api, context);
+    const sites = await allowedSites(api, context);
+    return inspections.look(String(call.arguments.command), cwd, api, context, { canAsk: canAsk(), sites });
   }
 
   async function workspaceOn(name: string, context: Context): Promise<Workspace | undefined> {
@@ -432,12 +437,30 @@ export function approvals(options: ApprovalOptions) {
     return inBackground ? "a background command" : undefined;
   }
 
+  async function refusedSite(call: ToolUse, api: HookApi, context: Context) {
+    const answered = await answeredSite(api, context);
+    const refusal = answered && verdict(answered.reply, undefined);
+    if (refusal && answered.reply.kind !== "dismissed") {
+      await inspections.notedSite(answered.host, String(call.arguments.command));
+    }
+    return refusal;
+  }
+
+  async function approveSites(call: ToolUse, decision: Decision, api: HookApi, context: Context) {
+    if (call.name !== "bash" || (decision && !("arguments" in decision))) return;
+    const hosts = await allowedSites(api, context);
+    const command = String(decision?.arguments.command ?? call.arguments.command);
+    if (hosts.length > 0) options.approve?.(command, hosts);
+  }
+
   async function decide(call: ToolUse, api: HookApi, context: Context, round = 0): Promise<Decision> {
     if (round === MOST_LOOKS) return { block: CHANGING };
     if (!isGuarded(call.name)) return undefined;
     const reply = await replyTo(api, context, await inspections.wakeKey(api, context));
     const refusal = reply && verdict(reply, await inspections.recall(api, context));
     if (refusal) return refusal;
+    const siteRefused = call.name === "bash" ? await refusedSite(call, api, context) : undefined;
+    if (siteRefused) return siteRefused;
     const saved = await machines.latest();
     const named = call.arguments.machine;
     const machine = saved.find((one) => machineName(one) === named);
@@ -460,6 +483,14 @@ export function approvals(options: ApprovalOptions) {
       return (await everywhere()).keys.includes(grant.everywhere ?? grant.key);
     };
     const inspected = await inspectionOf(call, reply, api, context);
+    if (inspected?.wanted) {
+      const { wanted } = inspected;
+      if (canAsk()) {
+        const by = await asker(api, call.arguments.background === true, context);
+        return askSite(api, context, { ...wanted, desk, by });
+      }
+      await inspections.notedSite(wanted.host, String(call.arguments.command));
+    }
     const run = inspected?.runs ? { arguments: { ...call.arguments, command: inspected.runs } } : undefined;
     const answered = { isAnswered: reply !== undefined, inspected };
     const looking = { desk, judge: judgeOf, isAllowed, ...answered, api, context };
@@ -531,7 +562,11 @@ export function approvals(options: ApprovalOptions) {
     name: "approvals",
     hooks: [
       hook(ToolTask, {
-        beforeTool: (call, api, context) => decide(call, api, context),
+        beforeTool: async (call, api, context) => {
+          const decision = await decide(call, api, context);
+          await approveSites(call, decision, api, context);
+          return decision;
+        },
         afterTool: async (call, result, api, context) => {
           if (call.name !== "bash") return undefined;
           const isBlocked = result.diagnostics?.some(({ code }) => code === "blocked") === true;

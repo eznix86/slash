@@ -82,7 +82,8 @@ test("the old name risky-actions sets ask-first, and the judge model can be chos
   expect(await set("judge-model", "alpha/judge")).toBe("judge-model: alpha/judge\n");
   expect((await saved()).judgeModel).toEqual({ provider: "alpha", modelId: "judge" });
   expect(await set("judge-model", "automatic")).toBe("judge-model: automatic\n");
-  expect(await project.read("settings.json")).toEqual({ asksBeforeRisky: false, judgeModel: "automatic" });
+  const stored = { asksBeforeRisky: false, judgeModel: "automatic", sandbox: "off" };
+  expect(await project.read("settings.json")).toEqual(stored);
 });
 
 test("the screen lists what is always allowed, and enter removes it", async () => {

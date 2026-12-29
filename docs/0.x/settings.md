@@ -34,13 +34,15 @@ One set of settings counts for every folder. In the list, move with ↑ ↓, cha
 
 ## Safety
 
-| Name            | What it does                                           | Values                      | Default     |
-| --------------- | ------------------------------------------------------ | --------------------------- | ----------- |
-| `ask-first`     | [ask before risky steps](./questions)                  | `on`, `off`                 | `on`        |
-| `judge-model`   | the [judge model](./judge-model)                       | a model, `ask`, `automatic` | `automatic` |
-| `inspect`       | [read packages and scripts](./inspect) before they run | `on`, `off`                 | `on`        |
-| `inspect-model` | the model that [reads them](./inspect#who-reads)       | a model, `ask`, `automatic` | `automatic` |
-| `sandbox`       | experimental: the [sandbox](./sandbox)                 | `off`, `background`, `on`   | `off`       |
+| Name            | What it does                                           | Values                      | Default       |
+| --------------- | ------------------------------------------------------ | --------------------------- | ------------- |
+| `ask-first`     | [ask before risky steps](./questions)                  | `on`, `off`                 | `on`          |
+| `judge-model`   | the [judge model](./judge-model)                       | a model, `ask`, `automatic` | `automatic`   |
+| `inspect`       | [read packages and scripts](./inspect) before they run | `on`, `off`                 | `on`          |
+| `inspect-model` | the model that [reads them](./inspect#who-reads)       | a model, `ask`, `automatic` | `automatic`   |
+| `sandbox`       | the [sandbox](./sandbox)                               | `off`, `background`, `on`   | `on` or `off` |
+
+The `sandbox` is `on` by default on macOS, and on Linux once [its three programs](./sandbox) are installed. Else it is `off`.
 
 ## Cost and size
 

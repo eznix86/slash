@@ -20,8 +20,8 @@ export async function createProject({
   const credentials = Object.fromEntries(connected.map((id) => [id, { type: "api_key", key: "stored-key" }]));
   const settingsFile = join(home, "settings.json");
   const save = (stored: object) =>
-    writeFile(settingsFile, JSON.stringify({ judgeModel: judge ?? undefined, ...stored }));
-  if (judge !== null) await save({});
+    writeFile(settingsFile, JSON.stringify({ judgeModel: judge ?? undefined, sandbox: "off", ...stored }));
+  await save({});
   await writeFile(join(home, "auth.json"), JSON.stringify(credentials), { mode: 0o600 });
 
   function env(script: string) {
@@ -47,8 +47,9 @@ export async function createProject({
     command,
     save,
     async saved() {
-      const { judgeModel, ...stored } = await readFile(settingsFile, "utf8").then(JSON.parse, () => ({}));
-      return judgeModel === judge ? stored : { ...stored, judgeModel };
+      const { judgeModel, sandbox, ...stored } = await readFile(settingsFile, "utf8").then(JSON.parse, () => ({}));
+      const own = sandbox === "off" ? stored : { ...stored, sandbox };
+      return judgeModel === judge ? own : { ...own, judgeModel };
     },
     async run(script: string, args: string[], cwd = folder) {
       return finished(start(script, args, cwd));

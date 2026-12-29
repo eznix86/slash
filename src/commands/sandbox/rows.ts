@@ -50,7 +50,7 @@ export function ago(from: number, now: number) {
 
 function switchRow({ store, state }: Given) {
   const hasRules = state.rules.length + state.granted.length > 0;
-  const under = state.mode === "off" && hasRules ? "no effect while the sandbox is off" : undefined;
+  const under = state.hint ?? (state.mode === "off" && hasRules ? "no effect while the sandbox is off" : undefined);
   const does = () => store.setMode(NEXT_MODE[state.mode]);
   const row = { id: "switch", name: "Sandbox", status: MODE_WORDS[state.mode], under };
   return offered(row, { enter: { label: "change", does } });

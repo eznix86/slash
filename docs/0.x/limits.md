@@ -23,7 +23,7 @@ slash is one program. It needs no Node, Bun or Docker.
 | `git`                                      | [undo](./undo), and [background jobs](./background-runs#its-own-copy) that work in their own copy |
 | `ssh` with a key                           | work on your [other computers](./machines)                                                        |
 | on Linux: `notify-send` and a desktop      | a notification when a background task or a long run is done                                       |
-| on Linux: `bubblewrap`, `socat`, `ripgrep` | the experimental [sandbox](./sandbox)                                                   |
+| on Linux: `bubblewrap`, `socat`, `ripgrep` | the [sandbox](./sandbox), on by default once all three are installed                              |
 
 ## How much at once
 
@@ -49,5 +49,5 @@ A task whose copy holds changes that were not delivered is kept, also past 50.
 
 - An image over 2000 x 2000 pixels, or about 4.5 MB, is made smaller before the model gets it. Your file does not change.
 - Screen readers have little support in terminals. With one, pipe slash, for example `/ <prompt> | cat`. Piped output is complete plain text. To answer questions, set `TERM=dumb` instead and get plain lines.
-- slash runs with your rights and [asks first](./questions) before a step that is hard to take back. You can also turn on the experimental [sandbox](./sandbox).
+- slash [asks first](./questions) before a step that is hard to take back. With the [sandbox](./sandbox) on, commands of the agent also reach only the files and sites that it allows. Without it, they run with your rights.
 - On Linux with `systemd-coredump`, stop with Ctrl+C. Ctrl+\ can take half a minute, because the system writes a crash dump.

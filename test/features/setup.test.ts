@@ -21,7 +21,7 @@ afterEach(async () => {
 });
 
 const PACKAGES = "Who reads new packages?";
-const stored = () => project.read("settings.json");
+const stored = () => project.saved();
 
 async function home(connected: string[], settings?: object) {
   project = await createProject({ connected, judge: null });

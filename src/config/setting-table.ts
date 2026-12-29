@@ -1,3 +1,5 @@
+import { defaultMode } from "~/sandbox/default-mode.ts";
+
 export const GROUPS = ["General", "Models", "Safety", "Cost and size"] as const;
 
 export type Group = (typeof GROUPS)[number];
@@ -117,8 +119,8 @@ export const SETTINGS = {
     key: "sandbox",
     text: "Sandbox",
     values: ["off", "background", "on"],
-    default: "off",
-    note: "Experimental. Commands write in the project and reach allowed sites. background: only / -b jobs",
+    default: defaultMode(),
+    note: "Commands write in the project and reach allowed sites. background: only / -b jobs",
   },
   "cost-limit": {
     group: "Cost and size",

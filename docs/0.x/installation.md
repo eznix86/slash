@@ -8,7 +8,7 @@ description: Install, update, build or remove slash on macOS and Linux.
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-Then open a new terminal and run `/`. See the [requirements](./limits). On Alpine, run `apk add bash libstdc++` first, or the script installs nothing.
+Then open a new terminal and run `/`. See the [requirements](./limits). On Alpine, run `apk add bash libstdc++` first, or the script installs nothing. On Linux, also install `bubblewrap`, `socat` and `ripgrep` to have the [sandbox](./sandbox) on.
 
 There is a program for macOS on Apple and Intel chips, and for Linux on arm64 and x64, with glibc (Debian, etc.) or musl (Alpine). On Windows, run the script inside WSL, which is not tested.
 

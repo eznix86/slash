@@ -46,7 +46,7 @@ Always import with `~/`. `bunfig.toml` holds the import rules, and `bun lint` ch
 | `memory/`             | the notes and their files                 |
 | `config/`             | names, paths and settings                 |
 | `undo/`               | the snapshots and undo                    |
-| `sandbox/`            | the experimental sandbox                  |
+| `sandbox/`            | the sandbox                               |
 | `support/`            | locks and signals                         |
 
 ## Add a command

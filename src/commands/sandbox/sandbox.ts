@@ -15,7 +15,9 @@ const REFRESH_MS = 1000;
 export async function sandboxCommand(app: App, { place: kind, atBlocked }: Extract<Action, { kind: "sandbox" }>) {
   const place = await describePlace(kind, process.cwd(), app.home);
   if (app.terminal.opensScreens) return showSandbox(app, place, { atBlocked });
-  print(app, await sandboxStore(app, place).read(), atBlocked);
+  const store = sandboxStore(app, place);
+  await store.check();
+  print(app, await store.read(), atBlocked);
 }
 
 function print({ terminal }: App, state: SandboxState, onlyBlocked: boolean) {
@@ -23,6 +25,7 @@ function print({ terminal }: App, state: SandboxState, onlyBlocked: boolean) {
   const line = (...fields: (string | number)[]) =>
     process.stdout.write(`${fields.map((field) => clean(String(field)).replace(/\s+/g, " ")).join("\t")}\n`);
   if (!onlyBlocked) line("sandbox", "", state.mode, "", "");
+  if (!onlyBlocked && state.hint !== undefined) terminal.note(state.hint);
   for (const { kind, place, task, count } of state.blocked) {
     const where = task === undefined ? WHERE_WORDS.folder : `task ${task}`;
     line(kind, kind === "connect" ? place : underHome(place), "blocked", where, count);
@@ -47,6 +50,8 @@ export async function showSandbox(app: App, place: Place, { atBlocked = false } 
   let rows: Offered[] = [];
   let said: string | undefined;
 
+  const failed = (error: unknown) => void (said = messageOf(error));
+
   function draw() {
     rows = sandboxRows({ store, state, folder: place.cwd, now: Date.now() });
   }
@@ -54,10 +59,11 @@ export async function showSandbox(app: App, place: Place, { atBlocked = false } 
   async function reload() {
     state = await store.read();
     draw();
+    void store.check().catch(failed);
   }
 
-  const failed = (error: unknown) => void (said = messageOf(error));
   draw();
+  void store.check().catch(failed);
   const source = {
     rows: () => rows,
     warnings: () => state.warnings,

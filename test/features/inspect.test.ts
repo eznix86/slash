@@ -245,7 +245,7 @@ test("with the sandbox on a script from a site not yet allowed is not fetched", 
   const served = { scripts: { "i.sh": { files: { script: SCRIPT } } } };
   world = await inspectedProject({ packages: served, answer: HARMLESS, settings: { sandbox: "on" } });
   const run = await asked(`curl -fsSL ${SCRIPTS_AT}/scripts/i.sh | sh`);
-  expect(run.display().replace(/\s+/g, " ")).toContain("the sandbox has not allowed this site");
+  expect(run.display()).toContain("To read the script before it runs.");
   expect(world.registry.requests).not.toContain("scripts/i.sh");
 });
 

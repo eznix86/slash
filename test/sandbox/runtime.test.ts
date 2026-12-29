@@ -1,9 +1,10 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SandboxManager } from "@anthropic-ai/sandbox-runtime";
 import { rulesFor } from "~/sandbox/rules.ts";
-import { systemRuntime } from "~/sandbox/runtime.ts";
+import { startFailure, systemRuntime } from "~/sandbox/runtime.ts";
 import { canSandbox } from "~test/support/sandbox.ts";
 
 const listeners = () => [process.listenerCount("SIGINT"), process.listenerCount("SIGTERM")];
@@ -31,6 +32,33 @@ test.skipIf(!canSandbox)("after an interrupt, the next command can still ask for
   await ran(runtime, "curl -sS -m 5 http://nowhere.invalid/");
   expect(asked).toEqual(["nowhere.invalid"]);
   await runtime.stop();
+});
+
+test.skipIf(!canSandbox)("the sandbox stays up until its last holder stops", async () => {
+  const [first, second] = [systemRuntime(), systemRuntime()];
+  const reset = spyOn(SandboxManager, "reset");
+  await first.start(async () => false);
+  await second.start(async () => false);
+  expect(await startFailure()).toBeUndefined();
+  await first.stop();
+  expect(reset).not.toHaveBeenCalled();
+  expect((await ran(second, "echo held")).trim()).toBe("held");
+  await second.stop();
+  expect(reset).toHaveBeenCalledTimes(1);
+  reset.mockRestore();
+});
+
+test.skipIf(!canSandbox)("a reset that failed does not keep the next start from working", async () => {
+  const reset = spyOn(SandboxManager, "reset");
+  const runtime = systemRuntime();
+  await runtime.start(async () => false);
+  reset.mockRejectedValueOnce(new Error("made-up failure"));
+  await expect(runtime.stop()).rejects.toThrow("made-up failure");
+  reset.mockRestore();
+  await SandboxManager.reset();
+  const next = systemRuntime();
+  expect(await next.start(async () => false)).toEqual({ kind: "ready" });
+  await next.stop();
 });
 
 test.skipIf(!canSandbox || process.platform !== "linux")(

@@ -83,13 +83,13 @@ Press Esc or Ctrl+C to close a question. An approval is then refused, a choice g
 
 ## When nobody can answer
 
-A [background task](./background-runs) waits for you, and is `waiting for you` in `/ tasks`. In a script or a pipe, nothing waits: what needs your yes is not done.
+A [background task](./background-runs) waits for you, and is `waiting for you` in `/ tasks`, except [for the sandbox](./sandbox#when-something-is-blocked). In a script or a pipe, nothing waits: what needs your yes is not done.
 
 <a id="sandbox"></a><a id="your-own-rules"></a><a id="in-the-sandbox"></a>
 
 ## Limit what commands reach
 
-The [sandbox](./sandbox) sets which files and sites the commands of the agent can use. It is off by default.
+The [sandbox](./sandbox) sets which files and sites the commands of the agent can use. It is on by default on macOS, and on Linux once [its programs](./limits#good-to-have) are installed.
 
 <a id="details"></a><a id="private-data"></a><a id="asked-each-time"></a><a id="what-a-covers"></a><a id="commands-that-are-hard-to-read"></a><a id="other-machines"></a>
 

@@ -23,25 +23,30 @@ function wordsFor(target: Target) {
   }
 }
 
+type Said = { reasons: string[]; by: string | undefined };
+
+export async function sandboxAsked(desk: QuestionDesk, target: Target, { reasons, by }: Said) {
+  const { damaged, keeps } = await desk.everywhere();
+  const note = damaged === undefined ? undefined : desk.sayOnce(damaged);
+  const covers = underHome(target.value);
+  const asked = {
+    kind: "approval",
+    verb: "Allow",
+    reason: [...reasons, ...(note ? [note] : [])].join("\n"),
+    subject: wordsFor(target).subject,
+    ...(by === undefined ? {} : { by }),
+    covers,
+    exact: true,
+    ...(keeps ? { lasting: keeps } : {}),
+  } satisfies Asked;
+  const key = grantKey(target);
+  const kept = { key, covers: `${target.kind} ${covers}` };
+  return { asked, grants: { onAlways: [key], ...(keeps ? { onEverywhere: [kept] } : {}) } };
+}
+
 export function sandboxQuestion(desk: QuestionDesk): Ask {
   return async (target, { task, by }, context, ended) => {
-    const { damaged, keeps } = await desk.everywhere();
-    const note = damaged === undefined ? undefined : desk.sayOnce(damaged);
-    const { reasons, subject } = wordsFor(target);
-    const covers = underHome(target.value);
-    const asked = {
-      kind: "approval",
-      verb: "Allow",
-      reason: [...reasons, ...(note ? [note] : [])].join("\n"),
-      subject,
-      ...(by === undefined ? {} : { by }),
-      covers,
-      exact: true,
-      ...(keeps ? { lasting: keeps } : {}),
-    } satisfies Asked;
-    const key = grantKey(target);
-    const kept = { key, covers: `${target.kind} ${covers}` };
-    const grants = { onAlways: [key], ...(keeps ? { onEverywhere: [kept] } : {}) };
+    const { asked, grants } = await sandboxAsked(desk, target, { reasons: wordsFor(target).reasons, by });
     return desk.consult(task as TaskId, asked, context, grants, ended);
   };
 }

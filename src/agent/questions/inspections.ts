@@ -3,6 +3,7 @@ import { type HookApi, type Harness, LiveDoc, recordUsage, type ToolExecutionRes
 import { withCopy } from "~/agent/questions/checked-copy.ts";
 import { replyKey } from "~/agent/questions/desk.ts";
 import { inspectLimits } from "~/agent/questions/inspect-limits.ts";
+import { allowedSites, reasonFor, type Wanted } from "~/agent/questions/site-question.ts";
 import type { OwnLimits } from "~/agent/own-limits.ts";
 import type { Network } from "~/agent/web/network.ts";
 import {
@@ -26,6 +27,7 @@ import { projectOf } from "~/inspect/tree.ts";
 import type { Finding, InspectContext, Inspection, Progress, Verdict } from "~/inspect/types.ts";
 import type { InspectorChoice } from "~/models/inspect-models.ts";
 import type { Block } from "~/sandbox/blocked-list.ts";
+import { grantKey } from "~/sandbox/types.ts";
 import { messageOf } from "~/support/message-of.ts";
 import { isRecord } from "~/support/guards.ts";
 
@@ -38,7 +40,7 @@ export type InspectGuard = {
 
 export type NoteUnrun = (block: Omit<Block, "task">) => Promise<void>;
 
-export type Handed = { before: Snapshot[]; shown: string[] };
+export type Handed = { before: Snapshot[]; shown: string[]; sites?: string[] };
 
 export type Held = {
   kind: Verdict | "unknown";
@@ -49,6 +51,7 @@ export type Held = {
   runs?: string;
   row?: string;
   notes: string[];
+  wanted?: Wanted;
 };
 
 type Snapshot = { folder: string; manager: Manager; keys: string[] };
@@ -146,11 +149,18 @@ export function createInspections({ guard, harness, warn, limits, network, grant
     };
   }
 
-  async function inspected(command: string, cwd: string, api: Asking, context: Context, only?: Set<string>) {
+  type Within = { only?: Set<string>; sites: string[]; wants?: (host: string) => void };
+
+  async function inspected(command: string, cwd: string, api: Asking, context: Context, within: Within) {
+    const { only, sites, wants } = within;
+    const allowed = async () => [
+      ...((await granted?.(context)) ?? []),
+      ...sites.map((value) => grantKey({ kind: "site", value })),
+    ];
     const progress = progressOf(api, nounOf(broughtIn(command, cwd)));
     try {
       return await inspect(command, cwd, {
-        limits: await inspectLimits(limits, async () => (await granted?.(context)) ?? []),
+        limits: await inspectLimits(limits, { granted: allowed, wants }),
         network,
         home: guard!.home,
         inspector: guard!.inspector,
@@ -182,15 +192,21 @@ export function createInspections({ guard, harness, warn, limits, network, grant
 
   const askedOf = (index: number) => `${INSPECTION}.asked.${index - 1}`;
 
-  async function look(command: string, cwd: string, api: HookApi, context: Context) {
+  type Looked = { canAsk: boolean; sites: string[] };
+
+  async function look(command: string, cwd: string, api: HookApi, context: Context, { canAsk, sites }: Looked) {
     const { memo, index } = await latest(api, context);
-    if (memo && (await isUnchanged(memo.sources))) return memo.held ?? undefined;
+    const isOpen = canAsk && memo?.held?.wanted !== undefined;
+    if (memo && !isOpen && (await isUnchanged(memo.sources))) return memo.held ?? undefined;
     if (!memo && (!guard || broughtIn(command, cwd).length === 0 || !(await guard.isOn()))) return undefined;
     const installs = broughtIn(command, cwd);
     const before = snapshots(installs);
     const sources = await sourcesOf(installs);
-    const inspection = await inspected(command, cwd, api, context);
-    const held = heldOf(command, cwd, installs, inspection);
+    let host: string | undefined;
+    const inspection = await inspected(command, cwd, api, context, { sites, wants: (one) => (host ??= one) });
+    const found = heldOf(command, cwd, installs, inspection);
+    const held = found && host !== undefined ? { ...found, wanted: { host, reason: reasonFor(installs) } } : found;
+    if (canAsk && held?.wanted) return held;
     const copies = held?.runs && "asRead" in inspection && inspection.asRead ? [inspection.asRead.path] : [];
     const kept = JSON.parse(
       JSON.stringify({ held, before, sources: [...sources, ...(await sourced(copies))] }),
@@ -238,6 +254,8 @@ export function createInspections({ guard, harness, warn, limits, network, grant
     }
   }
 
+  const notedSite = (host: string, command: string) => note({ kind: "connect", place: host, command });
+
   async function note(block: Omit<Block, "task">) {
     try {
       await noteUnrun?.(block);
@@ -249,28 +267,33 @@ export function createInspections({ guard, harness, warn, limits, network, grant
   const shownBy = async (held: Held | null, api: Pick<HookApi, "memo">, context: Context) =>
     (await isAsked(api, context)) ? (held?.findings.map((one) => one.name) ?? []) : [];
 
-  async function installedSince(before: Snapshot[], api: Asking, context: Context) {
+  async function installedSince({ before, sites = [] }: Handed, api: Asking, context: Context) {
     const findings: Finding[] = [];
     for (const { folder, manager, keys } of before) {
       const added = new Set(lockedKeys(folder)).difference(new Set(keys));
       if (added.size === 0) continue;
       const command = manager === "npm" ? "npm ci" : `${manager} install --frozen-lockfile`;
-      const found = await inspected(command, folder, api, context, added);
+      const found = await inspected(command, folder, api, context, { only: added, sites });
       if (found.kind === "unsafe" || found.kind === "unsure") findings.push(...found.findings);
     }
     return findings;
   }
 
-  async function newSince({ before, shown }: Handed, api: Asking, context: Context) {
-    const findings = (await installedSince(before, api, context)).filter((one) => !shown.includes(one.name));
+  async function newSince(handed: Handed, api: Asking, context: Context) {
+    const since = await installedSince(handed, api, context);
+    const findings = since.filter((one) => !handed.shown.includes(one.name));
     if (findings.length > 0) warn(`Installed, and not found safe. ${toldAgent(findings.slice(0, 1))}`);
     return findings;
   }
 
-  async function handOver(api: Pick<HookApi, "memo">, context: Context): Promise<Handed | undefined> {
+  async function handedOf({ before, held }: Memo, api: Pick<HookApi, "memo">, context: Context): Promise<Handed> {
+    const sites = await allowedSites(api, context);
+    return { before, shown: await shownBy(held, api, context), ...(sites.length > 0 && { sites }) };
+  }
+
+  async function handOver(api: Pick<HookApi, "memo">, context: Context) {
     const { memo } = await latest(api, context);
-    if (!memo || memo.before.length === 0) return undefined;
-    return { before: memo.before, shown: await shownBy(memo.held, api, context) };
+    return memo && memo.before.length > 0 ? handedOf(memo, api, context) : undefined;
   }
 
   const markHanded = async (api: Pick<HookApi, "memo">, context: Context) =>
@@ -285,7 +308,7 @@ export function createInspections({ guard, harness, warn, limits, network, grant
     const { memo } = await latest(api, context);
     if (!memo) return undefined;
     const isRunHere = didRun && (await api.memo<boolean>(HANDED, context)) !== true;
-    const handed = { before: memo.before, shown: await shownBy(memo.held, api, context) };
+    const handed = await handedOf(memo, api, context);
     const findings = isRunHere ? await newSince(handed, api, context) : [];
     const row = memo.held?.row;
     if (!row && findings.length === 0) return undefined;
@@ -296,7 +319,21 @@ export function createInspections({ guard, harness, warn, limits, network, grant
     return { ...marked, diagnostics: [...(result.diagnostics ?? []), told] };
   }
 
-  return { look, recall, wakeKey, isCurrent, markAsked, isAsked, accept, noted, after, handOver, markHanded, ended };
+  return {
+    look,
+    notedSite,
+    recall,
+    wakeKey,
+    isCurrent,
+    markAsked,
+    isAsked,
+    accept,
+    noted,
+    after,
+    handOver,
+    markHanded,
+    ended,
+  };
 }
 
 export type Inspections = ReturnType<typeof createInspections>;

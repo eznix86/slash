@@ -4,15 +4,21 @@ description: Let commands work in your project, see what was blocked, and write 
 
 # Sandbox
 
-The sandbox lets the agent run commands with fewer worries. A command works in your project, and you decide which other files and sites it may use. It is experimental and off by default.
+The sandbox lets the agent run commands with fewer worries. A command works in your project, and you decide which other files and sites it may use.
+
+It is on by default on macOS. On Linux, install three programs to have it on, for example:
 
 ```bash
-/ sandbox on            # every run
-/ sandbox background    # only / -b jobs
-/ sandbox off
+apt install bubblewrap socat ripgrep
 ```
 
-On Linux, install `bubblewrap`, `socat` and `ripgrep` first. macOS needs nothing more.
+You can change it at any time, and slash keeps your choice:
+
+```bash
+/ sandbox off           # never
+/ sandbox background    # only / -b jobs
+/ sandbox on            # every run
+```
 
 In the sandbox, a command writes in your project, the temporary folders and the usual caches. It reads everything but places with secrets, such as `~/.ssh` keys and `~/.aws`. `ssh` and `git` still use your SSH agent.
 
@@ -29,6 +35,20 @@ When you are there, slash asks:
 
 y once · a in this session · g everywhere · n no
 ```
+
+Before a [package or a script](./inspect) from a new site, slash asks for the site once, so that it can read the code:
+
+```text
+⚠ Allow this?
+
+  registry.npmjs.org
+
+  To read and install is-odd.
+
+y once · a in this session · g everywhere · n no
+```
+
+A yes counts for the reading and for the command. After a no, the command does not run.
 
 A connection waits for your answer. For a file, the command runs again after a yes. `n` keeps it blocked and puts it on the list of `/ sandbox`.
 
@@ -118,6 +138,7 @@ Run these yourself with `!`:
 | Linux    | `git add -A` and `git add .`. Name the files                           |
 | Linux    | reaching a server that an earlier command started                      |
 
-- When the sandbox cannot run, slash says so and runs commands without it. In Docker, start the container with `--security-opt seccomp=unconfined --security-opt systempaths=unconfined`.
+- When the sandbox cannot run, commands run without it, and `/ sandbox` says why. If you turned it on yourself, a run says so too.
+- In Docker, start the container with `--security-opt seccomp=unconfined --security-opt systempaths=unconfined`.
 - On macOS, a command reaches servers on your own computer without a question, and `deny` does not cover them.
 - On Linux, a rule for a file counts once the file is there. A hidden folder looks empty: run `git add`, `commit` and `stash` yourself when it holds tracked files.

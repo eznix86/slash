@@ -117,6 +117,10 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     return ((await load())?.[SETTINGS[name].key] ?? SETTINGS[name].default) as OptionValue<Name>;
   }
 
+  async function savedOption(name: OptionName) {
+    return (await load())?.[SETTINGS[name].key] ?? undefined;
+  }
+
   async function searchOff() {
     return (await load())?.webSearchOff ?? [];
   }
@@ -137,6 +141,7 @@ function settingsIn(path: string, lockPath: string, replaced?: SettingName) {
     isOn,
     setOn,
     optionOf,
+    savedOption,
     updates: () => optionOf("updates"),
     saveOption: (name: OptionName, value: OptionValue) => save(() => ({ [SETTINGS[name].key]: value })),
     savedChoiceOf,

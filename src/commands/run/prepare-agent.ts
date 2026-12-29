@@ -126,7 +126,11 @@ const guardOf = (
     from: inspectFrom,
   },
   allowed: openAllowed(home.allowedFile, home.allowedLockFile),
-  sandbox: { mode: () => settings.optionOf("sandbox"), slashHome: home.directory },
+  sandbox: {
+    mode: () => settings.optionOf("sandbox"),
+    isByDefault: async () => (await settings.savedOption("sandbox")) === undefined,
+    slashHome: home.directory,
+  },
   asksBeforeRisky: () => settings.isOn("ask-first"),
   costLimit: () => settings.costLimit(),
 });

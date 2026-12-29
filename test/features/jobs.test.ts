@@ -86,7 +86,7 @@ test("a run that is not a job hears nothing about one", async () => {
 
 test("the notification of an ended job is the first line of its report", async () => {
   await repository();
-  await writeFile(join(project.home, "settings.json"), JSON.stringify({ notifications: true }));
+  await project.save({ notifications: true });
   await ran();
   await until(() => alertsIn(alerts()).length === 1 || undefined);
   expect(alertsIn(alerts())).toEqual([{ title: "change it", line: "Finished · The work is done." }]);

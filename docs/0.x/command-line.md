@@ -63,7 +63,7 @@ Lists such as `/ sessions`, `/ tasks`, `/ todos` and `/ settings` print plain te
 | `/ todos done <id>`         | check off a todo        |
 | `/ todos remove <id>`       | remove a todo           |
 | `/ settings <name> <value>` | change a setting        |
-| `/ sandbox on`              | or `background`, `off`  |
+| `/ sandbox off`             | or `on`, `background`   |
 
 ## Exit codes
 

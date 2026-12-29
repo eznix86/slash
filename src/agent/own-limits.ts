@@ -5,20 +5,21 @@ import { siteRuling } from "~/sandbox/sites.ts";
 
 type Given = {
   isOn: () => Promise<boolean>;
+  isUp: () => Promise<boolean>;
   ruleFiles: readonly string[];
   slashHome: string;
   project: string | undefined;
   copy?: Copy;
 };
 
-export function ownLimits({ isOn, ruleFiles, slashHome, project, copy }: Given) {
+export function ownLimits({ isOn, isUp, ruleFiles, slashHome, project, copy }: Given) {
   async function read() {
     if (!(await isOn())) return { kind: "off" } as const;
     const found = await readOwnRules(ruleFiles);
     if (found.kind === "broken")
       return { kind: "broken", say: `[sandbox: the call did not run. ${found.say}]` } as const;
     const hidden = hiddenPlaces({ hide: found.hide, slashHome, project, copy });
-    return { kind: "on", hidden, rules: found } as const;
+    return { kind: "on", isUp: await isUp(), hidden, rules: found } as const;
   }
 
   async function siteRefusal(host: string) {

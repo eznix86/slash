@@ -79,8 +79,9 @@ async function gathered(install: Install, registry: Registry, run: Gathering): P
     switch (install.kind) {
       case "npm": {
         if (isKnownSafe(install, run.answers)) return { candidates: [], refused: [] };
-        const denied = services.limits.deniedBy(new URL(services.registry).hostname);
-        if (denied !== undefined) throw new Refusal(denied);
+        const host = new URL(services.registry).hostname;
+        const barred = services.limits.deniedBy(host) ?? (await services.limits.siteBar(host));
+        if (barred !== undefined) throw new Refusal(barred);
         const isKnown = (known: Known) => run.answers(known) !== undefined;
         return await npmSource(install, { registry, services, scratch, isKnown });
       }

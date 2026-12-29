@@ -63,7 +63,7 @@ There is no row when every package was checked before. After an install, slash a
 - shell scripts that a command runs, with the scripts that they call directly, and the files that `npx` or `bunx` run with a tool such as `tsx`
 - scripts that go from `curl` or `wget` into a shell. After your yes, the copy that was read runs. A command with more to it, such as `2>/dev/null` before the pipe, downloads again, and the question says so
 
-A script that changed since it was read is read again before it runs. slash downloads scripts from public sites. With the [sandbox](./sandbox) on, it downloads them only from sites that you allowed, asks no denied site, and reads no hidden file.
+A script that changed since it was read is read again before it runs. slash downloads scripts from public sites. With the [sandbox](./sandbox) on, it first asks you for a new site, such as `registry.npmjs.org`, and then reads the code. Press `g` to open that site everywhere. It asks no denied site, and reads no hidden file.
 
 Each package gets a quick check of its files, and a model reads the ones that matter. The list of known harmful packages on [osv.dev](https://osv.dev) is asked too. An answer is kept in `~/.slash/inspected.jsonl`, so the same version is read once.
 

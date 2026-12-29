@@ -22,6 +22,8 @@ export type SandboxOptions = {
   copy?: Copy;
   person: () => boolean;
   isOn: () => Promise<boolean>;
+  isByDefault?: () => Promise<boolean>;
+  approvedFor?: (line: string) => readonly string[];
   granted: (context: Context) => Promise<string[]>;
   ask: Ask;
   warn: (message: string) => void;
@@ -176,8 +178,10 @@ export function createSandbox(options: SandboxOptions) {
   async function available() {
     const state = await runtime.start(mayReach);
     if (state.kind === "ready") return true;
-    if (!hasWarned) warn(state.say);
-    hasWarned = true;
+    if (!hasWarned && !(await options.isByDefault?.())) {
+      warn(state.say);
+      hasWarned = true;
+    }
     return false;
   }
 
@@ -199,7 +203,7 @@ export function createSandbox(options: SandboxOptions) {
     }
     const ended = new AbortController();
     const marks = {
-      once: new Set<string>(),
+      once: new Set<string>(options.approvedFor?.(line)),
       refused: new Set<string>(),
       unattended: new Set<string>(),
       denied: new Map<string, Entry>(),
