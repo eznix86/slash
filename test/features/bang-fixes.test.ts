@@ -61,7 +61,7 @@ test("a program that takes ctrl+c itself and ends much later was not stopped", a
   const run = start("report", ["!", `trap : INT; touch up; ${gate}; echo went`]);
   while (!(await Bun.file(`${project.folder}/up`).exists())) await Bun.sleep(20);
   run.type("\x03");
-  await Bun.sleep(2300);
+  await Bun.sleep(4000);
   await release();
   expect(await finished(run)).toContain("· exit 0");
 });
