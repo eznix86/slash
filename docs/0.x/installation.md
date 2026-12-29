@@ -14,7 +14,7 @@ There is a program for macOS on Apple and Intel chips, and for Linux on arm64 an
 
 ## Install script
 
-The script takes the newest finished version. While there is none, it takes the newest release candidate. It does this:
+The script installs the newest finished version. For a version that is still being tested, see [prereleases](#try-a-prerelease). It does this:
 
 1. Downloads the release and checks its checksum.
 2. Puts `slash` in `~/.local/bin`.
@@ -40,18 +40,18 @@ In all shells, put quotes around a prompt that has `'` in it. In bash, also arou
 
 ### Options
 
-| Variable            | Effect                                               |
-| ------------------- | ---------------------------------------------------- |
-| `PRERELEASE=true`   | take the newest version, release candidates included |
-| `SLASH_VERSION`     | install this release tag instead of the latest one   |
-| `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin`   |
-| `SLASH_HOME`        | write the starter `AGENTS.md` to this directory      |
+| Variable            | Effect                                                                |
+| ------------------- | --------------------------------------------------------------------- |
+| `PRERELEASE=true`   | install the newest version, [prereleases](#try-a-prerelease) included |
+| `SLASH_VERSION`     | install this release tag instead of the latest one                    |
+| `SLASH_INSTALL_DIR` | install into this folder instead of `~/.local/bin`                    |
+| `SLASH_HOME`        | write the starter `AGENTS.md` to this directory                       |
 
 Set a variable for the `sh` that runs the script:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh \
-  | PRERELEASE=true sh
+  | SLASH_INSTALL_DIR="$HOME/bin" sh
 ```
 
 ## First start
@@ -99,6 +99,19 @@ Each release is signed, and an update is installed only when the signature is ri
 slash must be able to write in the folder of the program. If it cannot, run the install script again as a user who can, with `SLASH_INSTALL_DIR` set to that folder.
 
 The install script also updates: run it again. To stay on a version that you installed with `SLASH_VERSION`, run `/ settings updates off`.
+
+## Try a prerelease
+
+A prerelease has the next features before the finished version. Its number ends in `-rc.` and a number, such as `v0.2.0-rc.1`. Install the newest one with the `PRERELEASE=true` flag:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh \
+  | PRERELEASE=true sh
+```
+
+You need the flag only once. From then on, slash updates to newer prereleases, and to the finished version when it is out. After that you get finished versions only.
+
+To go back earlier, run the [install line](#installation) without the flag.
 
 ## When the command is not found
 

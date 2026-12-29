@@ -51,17 +51,17 @@ The folder name comes from the folder path: `/Users/ada/My Project` becomes `use
 
 ## Environment variables
 
-| Variable             | What it does                                       |
-| -------------------- | -------------------------------------------------- |
-| `SLASH_HOME`         | use this directory instead of `~/.slash`           |
-| `SLASH_SSH_CONFIG`   | the SSH config file for [machines](./machines)     |
-| `SLASH_INSTALL_DIR`  | install script: the folder for the program         |
-| `SLASH_VERSION`      | install script: the release tag to install         |
-| `PRERELEASE=true`    | install script: take release candidates too        |
-| `SLASH_RELEASES_URL` | where install and update read the list of releases |
-| `SLASH_DOWNLOAD_URL` | where install and update download releases         |
-| `SHELL`              | the shell that runs commands, else `/bin/sh`       |
-| `TZ`                 | the time zone of [schedules](./schedules)          |
+| Variable             | What it does                                                            |
+| -------------------- | ----------------------------------------------------------------------- |
+| `SLASH_HOME`         | use this directory instead of `~/.slash`                                |
+| `SLASH_SSH_CONFIG`   | the SSH config file for [machines](./machines)                          |
+| `SLASH_INSTALL_DIR`  | install script: the folder for the program                              |
+| `SLASH_VERSION`      | install script: the release tag to install                              |
+| `PRERELEASE=true`    | install script: take [prereleases](./installation#try-a-prerelease) too |
+| `SLASH_RELEASES_URL` | where install and update read the list of releases                      |
+| `SLASH_DOWNLOAD_URL` | where install and update download releases                              |
+| `SHELL`              | the shell that runs commands, else `/bin/sh`                            |
+| `TZ`                 | the time zone of [schedules](./schedules)                               |
 
 For `NO_COLOR` and `TERM`, see [colors and simple terminals](./display).
 

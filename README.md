@@ -26,7 +26,7 @@ This project is a small web server ...
 curl -fsSL https://raw.githubusercontent.com/eznix86/slash/main/install.sh | sh
 ```
 
-For macOS and Linux, on Arm and x64 chips. It updates itself, and `/ settings updates off` stops that. See [Installation](https://eznix86.github.io/slash/docs/installation) for what the script changes.
+For macOS and Linux, on Arm and x64 chips. It updates itself, and `/ settings updates off` stops that. See [Installation](https://eznix86.github.io/slash/docs/installation) for what the script changes, and for how to try a [prerelease](https://eznix86.github.io/slash/docs/installation#try-a-prerelease) with `PRERELEASE=true`.
 
 ## Build
 
